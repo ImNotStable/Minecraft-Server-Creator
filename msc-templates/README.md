@@ -62,7 +62,7 @@ Invalid values throw `IllegalArgumentException` when the variables are built, in
 - Binary files (`.jar`, `.png`, ...) are copied as is. `gradlew` is made executable.
 - Text a template ships (CLAUDE.md, README.md, Javadoc, comments) speaks to the author of that one project. Rules about keeping templates alike belong here and in this module's tests, not in a scaffold.
 - Every Java name a template's CLAUDE.md or README.md writes in backticks must be in the template's own code (`TemplateDocNamesTest`). A template ships only its entry point as Java code and no tests (`TemplatesTest.aProjectHasOnlyItsEntryPointAsCode`, ADR 0073).
-- The `packTemplates` task copies the sources into the jar under `msc/templates/`, adds the repo's Gradle wrapper to every project template, the Minestom agent jar to `minestom-server`, nests `paper-server` under the `run/` of `paper-plugin`, `fabric-mod`, `neoforge-mod` and `forge-mod`, and writes `index.txt`, `<id>/files.txt` and `versions.properties`.
+- The `packTemplates` task copies the sources into the jar under `msc/templates/`, fails when a project template's own Gradle wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/`, kept in its folder) differs from the repo's, adds the Minestom agent jar to `minestom-server`, nests `paper-server` under the `run/` of `paper-plugin`, `fabric-mod`, `neoforge-mod` and `forge-mod`, and writes `index.txt`, `<id>/files.txt` and `versions.properties`.
 
 ## Tests
 

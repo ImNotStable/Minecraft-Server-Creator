@@ -45,3 +45,10 @@ template with conventions, recipes and an msc-stdlib tour telling the AI how to 
   runs before this ADR. `HiddenTestsCompileTest` compiles the hidden tests against stubs of that API in
   `msc-bench/src/test/resources/prompt-api/`.
 - Agents look up more (`api_search`, `api_class`) where they used to copy template code.
+
+## Addendum: the wrapper lives in each template (2026-11-22)
+
+Jeremiah asked for the Gradle wrapper in the templates themselves. Each project template folder now holds
+`gradlew`, `gradlew.bat` and `gradle/wrapper/`, so a template reads as the whole project it scaffolds.
+`packTemplates` no longer adds the repository's wrapper; it fails when a template's copy differs from it, so a
+wrapper upgrade updates all of them together.
