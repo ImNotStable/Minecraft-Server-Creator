@@ -48,5 +48,7 @@ It is a camera fix, not guidance: no target, no style, nothing the agent builds 
 
 Opus 5.5's best and worst villages (v2-a, v1-b) were re-toured on a core with this change, beside the judged images
 (`logs-0126` on the PC; the judged `logs` were not touched). Most frames became streets with a building in full view,
-a tower or a plaza. Two faults showed and are fixed: a street view stood on a neighbour's roof (the ground column under
-it was a building), and "inside the door" looked out at a garden because a tree's leaves above it counted as a roof.
+a tower or a plaza. Two faults showed. A street view stood on a neighbour's roof (the ground column under it was a building): fixed, and
+re-toured, every street view now stands on the ground. "Inside the door" views of three doors look out at a garden
+instead of into a room: leaves above a spot no longer count as a roof, but these three still pick the wrong side
+(likely a porch or overhang over the outside). Open: choose the inside by walls on both sides, not by a roof above.
