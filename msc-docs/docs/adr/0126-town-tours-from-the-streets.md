@@ -43,3 +43,10 @@ It is a camera fix, not guidance: no target, no style, nothing the agent builds 
   re-touring both.
 - Not done: direction 2's settlement checks (focal point, height variety) wait for looks scores judged on street
   tours, since today's verdicts mix the tour's framing into every reason.
+
+## Checked on saved villages (2026-11-28)
+
+Opus 5.5's best and worst villages (v2-a, v1-b) were re-toured on a core with this change, beside the judged images
+(`logs-0126` on the PC; the judged `logs` were not touched). Most frames became streets with a building in full view,
+a tower or a plaza. Two faults showed and are fixed: a street view stood on a neighbour's roof (the ground column under
+it was a building), and "inside the door" looked out at a garden because a tree's leaves above it counted as a roof.

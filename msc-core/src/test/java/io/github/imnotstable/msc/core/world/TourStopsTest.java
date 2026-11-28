@@ -44,6 +44,11 @@ class TourStopsTest {
 
     /** A 64x64 grass town: a 12x10 plank house with a south door, an 8x8 one to the south-east with a north door. */
     private static BlockGrid town() {
+        return town(false);
+    }
+
+    /** {@link #town()}, with a shed 10 blocks south of the big house where its street view would first stand. */
+    private static BlockGrid town(boolean shed) {
         Region r = Region.of("world", 0, 0, 0, 63, 9, 63);
         int[] b = new int[Math.toIntExact(r.volume())];
         for (int z = 0; z <= 63; z++) {
@@ -53,6 +58,9 @@ class TourStopsTest {
         }
         house(r, b, 10, 10, 21, 19);
         house(r, b, 40, 40, 47, 47);
+        if (shed) {
+            house(r, b, 12, 30, 20, 37);
+        }
         b[r.index(15, 1, 19)] = 3;
         b[r.index(15, 2, 19)] = 0;
         b[r.index(44, 1, 40)] = 4;
@@ -83,5 +91,13 @@ class TourStopsTest {
         assertThat(stops.subList(2, 4)).extracting(TourStops.Stop::label)
                 .containsExactly("inside the door at 15,1,19", "inside the door at 44,1,40");
         assertThat(stops).extracting(TourStops.Stop::label).noneMatch(l -> l.contains("from outside"));
+    }
+
+    @Test
+    void aStreetViewStandsOnTheGroundNotOnANeighboursRoof() {
+        TourStops.Stop first = TourStops.plan(town(true), List.of(), 6).get(0);
+        assertThat(first.label()).endsWith("from the south");
+        assertThat(first.ey()).isEqualTo(1 + TourStops.EYE);
+        assertThat(first.ez()).isLessThan(29);
     }
 }

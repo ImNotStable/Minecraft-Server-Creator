@@ -136,7 +136,8 @@ public final class TourStops {
                 for (int dist : STREET_DISTANCES) {
                     int ex = (int) Math.floor(bx + d[0] * (half + dist));
                     int ez = (int) Math.floor(bz + d[1] * (half + dist));
-                    if (ex < r.min().x() || ex > r.max().x() || ez < r.min().z() || ez > r.max().z()) {
+                    if (ex < r.min().x() || ex > r.max().x() || ez < r.min().z() || ez > r.max().z()
+                            || inAny(buildings, ex, ez)) { // a street view stood on a neighbour's roof
                         continue;
                     }
                     int ground = top(grid, names, ex, ez);
@@ -152,6 +153,15 @@ public final class TourStops {
                 out.add(found);
             }
         }
+    }
+
+    private static boolean inAny(List<Region> boxes, int x, int z) {
+        for (Region b : boxes) {
+            if (x >= b.min().x() && x <= b.max().x() && z >= b.min().z() && z <= b.max().z()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A stop 3 blocks from a flagged spot, on a side with room to stand, looking at it. */
@@ -222,7 +232,8 @@ public final class TourStops {
 
     private static boolean covered(BlockGrid grid, String[] names, int x, int y, int z) {
         for (int up = y + 2; up <= Math.min(grid.region().max().y(), y + 10); up++) {
-            if (name(grid, names, x, up, z) != null) {
+            String n = name(grid, names, x, up, z);
+            if (n != null && !n.contains("leaves")) { // a tree over a garden is not a roof
                 return true;
             }
         }
