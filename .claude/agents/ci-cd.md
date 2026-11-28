@@ -17,7 +17,7 @@ Read ADR 0012 (CI and releases), 0022 (Minestom e2e in CI), 0025 (CI cost) and 0
 
 ## Rules
 
-- Stay in `.github/` and `msc-docs/releases/`. `gradle/`, `build-logic/`, `settings.gradle.kts` and `gradle.properties` are shared files owned by the foundation thread. If CI needs a change there, say what and why, don't make it.
+- Stay in `.github/` and `msc-docs/releases/`. `gradle/`, `build-logic/`, `settings.gradle.kts` and `gradle.properties` are shared files every module depends on (ADR 0127). If CI needs a change there, say what and why, don't make it.
 - Actions minutes cost money on this private repo, and Windows costs twice as much. Keep PR runs cheap: Ubuntu only, `paths-ignore` for docs, `concurrency` cancelling older runs, only main writing the Gradle cache. Don't add a matrix entry, a job or a schedule without saying what it costs.
 - Pin actions to a major version (`actions/checkout@v7`); Renovate's `actions` group bumps them.
 - Never accept the Mojang EULA in CI: no Paper, Purpur, Fabric, Quilt, NeoForge or Forge server starts there. Minestom (no EULA) is the only real server CI may run.
