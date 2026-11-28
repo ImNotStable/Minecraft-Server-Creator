@@ -108,14 +108,4 @@ with open(tmp, "w") as f:
 os.replace(tmp, path)
 EOF
 
-# 6. This repository's skills (ADR 0128), linked into the user skills for the same reason. A skill of the same name
-# that is not one of these links is left alone.
-mkdir -p "$HOME/.claude/skills"
-for skill in "$repo"/.claude/skills/*/; do
-  name="$(basename "$skill")"
-  link="$HOME/.claude/skills/$name"
-  if [ -L "$link" ] || [ ! -e "$link" ]; then
-    ln -sfn "${skill%/}" "$link"
-  fi
-done
 exit 0

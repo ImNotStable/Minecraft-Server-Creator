@@ -36,7 +36,9 @@ What the sources agree on, and what this repository lacked:
 2. Project skills in `.claude/skills/`: `adr` (with `next-adr-number.sh`, which reads every local and remote branch),
    `ship` (checks, ponytail review, Jeremiah as author, push with retries, Gitea hand-over) and `minecraft-source`
    (with `mc-source.sh`: `find`, `grep`, `show` over the Loom-decompiled server classes; local reference only, never
-   copied into the repository). `agent-tools.sh` links them into `~/.claude/skills/` for cloud threads.
+   copied into the repository). Cloud threads find them too: Claude Code discovers `.claude/skills/` in the checkout
+   once the session works there, so they need no copy in the user folder (a first try linked them and listed each
+   skill twice).
 3. ADR status convention: `Supersedes [ADR NNNN](...)` on the new record, `Superseded by` or `Partly superseded by
    [ADR NNNN](...): <what is gone>` on the old one. `DecisionsIndexTest` now also fails when an ADR has no `Status:`
    before its first section or when a superseded ADR isn't marked. The six unmarked ADRs above are marked.
@@ -48,8 +50,8 @@ What the sources agree on, and what this repository lacked:
    for this build; not in cloud; Java 25 not listed), a formatter hook (no formatter configured, a repo-wide reformat
    would conflict with every branch), Minecraft-source MCP servers (Loom covers it), Context7, `AGENTS.md`.
 7. A permissions allowlist (`Bash(./gradlew *)`, `Bash(graphify *)`, read-only git, the two skill scripts; deny
-   `git push --force`/`-f` and `git config`) would cut prompts on the PC, but a session may not grant itself
-   permissions: auto mode refused the edit. It is Jeremiah's to add.
+   `git push --force`/`-f` and `git config`) cuts prompts on the PC. Auto mode refused a session granting itself
+   permissions, so it went in only after Jeremiah approved it ("Sure.", 2026-11-28), in `.claude/settings.json`.
 
 ## Consequences
 

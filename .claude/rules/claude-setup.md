@@ -12,8 +12,8 @@ paths:
   session reads or edits a matching file. A procedure goes in a skill (`.claude/skills/<name>/SKILL.md`, a
   `description` that starts with when to use it, under 500 lines, scripts beside it).
 - Cloud threads start outside the checkout, so `.claude/settings.json` doesn't load there: `agent-tools.sh` copies the
-  hooks into the user settings behind `user-hook.sh` and links the skills into `~/.claude/skills/`. A new hook or skill
-  goes in both places.
+  hooks into the user settings behind `user-hook.sh`; a new hook goes in both places. Skills and rules need no copy:
+  Claude Code finds `.claude/skills/` and `.claude/rules/` in the checkout once the session works in it.
 - Hooks are advisory and fast (under a second, timeout 10): they add context, they don't block legitimate work. The
   Stop hook asks once per change set, never twice.
 - Record a new tool, hook or rule in `msc-docs/docs/agent-efficiency.md` (In use, or Looked at and left out).

@@ -1,4 +1,26 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew *)",
+      "Bash(graphify *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git ls-tree *)",
+      "Bash(git fetch *)",
+      "Bash(git branch *)",
+      "Bash(bash .claude/skills/adr/next-adr-number.sh)",
+      "Bash(bash .claude/skills/minecraft-source/mc-source.sh *)",
+      "Bash(python3 .claude/hooks/hooks-selftest.py)"
+    ],
+    "deny": [
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push --force-with-lease *)",
+      "Bash(git config *)"
+    ]
+  },
   "enabledPlugins": {
     "serena@claude-plugins-official": true
   },

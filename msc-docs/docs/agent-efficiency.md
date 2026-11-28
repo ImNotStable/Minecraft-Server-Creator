@@ -17,8 +17,9 @@ session finds a tool or habit that saves tokens, it checks it against the rules 
 | Quiet Gradle hook | Adds `-q` to `./gradlew` runs; failures, warnings and failed tests still print. `MSC_GRADLE_VERBOSE=1` opts out | `.claude/hooks/gradle-quiet.sh` |
 | graphify guard hook | Before a Grep, a search command, or a Read/Glob of source, adds a short note pointing at the graph with the nodes it already has for that call. Advisory, never blocks, at most 5 notes per agent | `.claude/hooks/graphify-guard.sh`, registered in `.claude/settings.json` |
 | Path-scoped rules | `.claude/rules/<area>.md` with `paths:` globs: area knowledge (ADRs, build files, tests, from-scratch files, agents, the Claude setup) loads only when a session reads or edits a matching file, so root `CLAUDE.md` stays short. Verified in a cloud thread: a rule loads on the first Read of a matching file | `.claude/rules/` ([ADR 0128](adr/0128-claude-code-rules-skills-and-checks.md)) |
-| Project skills | `adr` (next free number across branches, file, plan.md row), `ship` (checks, review, author, push, Gitea hand-over), `minecraft-source` (search and print Minecraft's classes, decompiled locally by Loom, instead of guessing a signature). Only each description sits in context until one is used | `.claude/skills/`; `agent-tools.sh` links them into `~/.claude/skills/` for cloud threads |
+| Project skills | `adr` (next free number across branches, file, plan.md row), `ship` (checks, review, author, push, Gitea hand-over), `minecraft-source` (search and print Minecraft's classes, decompiled locally by Loom, instead of guessing a signature). Only each description sits in context until one is used | `.claude/skills/`; cloud threads discover them in the checkout |
 | Tests Stop hook | When a session stops with production code changed on its branch and no test file changed, asks once to add a test or say why none is needed | `.claude/hooks/tests-check.sh`; self-check `python3 .claude/hooks/hooks-selftest.py` |
+| Permissions allowlist | `allow` for `./gradlew`, `graphify`, read-only git and the skill scripts; `deny` for force pushes and `git config`. Fewer prompts on the PC | `.claude/settings.json` `permissions` (Jeremiah approved, ADR 0128) |
 | Deferred tool loading | MCP tool schemas load only when used | User settings `ENABLE_TOOL_SEARCH` |
 | MSC's own output caps | msc tools cap their results and ask for a narrower request instead of more characters | msc-core (`Budget`, `Output`) |
 
@@ -81,7 +82,6 @@ follows the model tier, so match the tier to the task, not to habit. As it appli
 | Minecraft source MCP servers (`@mcdxai/minecraft-dev-mcp`, `mcdev-mcp`) | Decompile and search Minecraft classes as MCP tools | Node servers from single maintainers, mcdev-mcp is client-only; Loom already decompiles the server for `msc-agent-fabric`, so the `minecraft-source` skill reads that with no new dependency |
 | Context7 MCP | Current library docs on request | Sends queries to a third party, and Paper, Fabric and Minestom docs change less than their jars, which are already local (`javap`) |
 | `AGENTS.md` | Tool-neutral instructions file | Jeremiah uses Claude Code only; `CLAUDE.md` plus rules is the native form |
-| Permissions allowlist in `.claude/settings.json` | `permissions.allow` for `./gradlew`, `graphify`, read-only git, the skill scripts; `deny` for force pushes | Not written by a session: changing its own permission settings was refused by auto mode, rightly. Jeremiah can add it (ADR 0128 lists the rules) |
 
 ## Adding a tool
 
