@@ -65,6 +65,18 @@ public final class BuildReview {
         return review(grid, devFloor, true);
     }
 
+    /** The buildings in {@code grid} as a town review splits them (ADR 0097), for a tour of a town (ADR 0126). */
+    static List<Region> buildings(BlockGrid grid) {
+        String[] names = new String[grid.palette().size()];
+        boolean[] soil = new boolean[names.length];
+        for (int i = 0; i < names.length; i++) {
+            String id = BlockNames.brief(BlockNames.id(grid.palette().get(i)));
+            names[i] = BlockNames.isAir(grid.palette().get(i)) || FLUIDS.contains(id) ? null : id;
+            soil[i] = names[i] != null && LandReview.SOIL.contains(id);
+        }
+        return buildings(grid, names, ground(grid, names, soil));
+    }
+
     /** {@code split}: in a region the size of a town, also judge each building on its own (ADR 0097). */
     private static String review(BlockGrid grid, boolean devFloor, boolean split) {
         Region r = grid.region();

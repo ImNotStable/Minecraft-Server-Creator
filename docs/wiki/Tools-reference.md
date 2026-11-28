@@ -44,7 +44,7 @@ Coordinates are text: a position is `x,y,z`, a region is `x1,y1,z1 x2,y2,z2`, an
 | `world_entities` | Lists the entities in a region with name, position, health and tags. |
 | `world_heightmap` | Shows the ground height of an area, one character per column. |
 | `world_render` | Draws a region as a PNG picture from any angle. |
-| `world_tour` | Walks a build at eye height: views of its doors, rooms and flagged spots, with its review. |
+| `world_tour` | Walks a build at eye height: views of its streets, doors, rooms and flagged spots, with its review. |
 
 ## Building
 
