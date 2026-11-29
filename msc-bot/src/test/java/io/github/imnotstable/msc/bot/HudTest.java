@@ -245,4 +245,30 @@ class HudTest {
                 .isEqualTo("sidebar 0.1 s, title 0.4 s (\"Arena\"), first chat 0.4 s");
         assertThat(timed.firstSeen(2_000_000_000L)).startsWith("sidebar 0.0 s"); // seen before the join: at once
     }
+
+    @Test
+    void aScreenHoldsWhatIsOnItNowForTheViewAction() {
+        AtomicLong now = new AtomicLong();
+        Hud h = new Hud(now::get);
+        h.accept(new ClientboundBossEventPacket(UUID.randomUUID(), Component.text("Boss"), 0.5f, BossBarColor.RED,
+                BossBarDivision.NONE, false, false, false));
+        h.accept(new ClientboundSetObjectivePacket("side", ObjectiveAction.ADD, Component.text("Game"),
+                ScoreType.INTEGER, null));
+        h.accept(new ClientboundSetDisplayObjectivePacket(ScoreboardPosition.SIDEBAR, "side"));
+        h.accept(new ClientboundSetScorePacket("Kills", "side", 3));
+        h.accept(new ClientboundSetTitleTextPacket(Component.text("Round 2")));
+        h.accept(new ClientboundSetActionBarTextPacket(Component.text("Go")));
+        List<String> hotbar = List.of("bow", "", "", "", "", "", "", "", "");
+        Screen on = h.screen("world", 1, 2.62, 3, 90, 10, hotbar, 0);
+        assertThat(on.sidebar()).containsExactly("Game", "Kills 3");
+        assertThat(on.bossBars()).containsExactly(new Screen.Bar("Boss", 0.5f));
+        assertThat(on.title()).isEqualTo("Round 2");
+        assertThat(on.actionBar()).isEqualTo("Go");
+        assertThat(on.summary()).isEqualTo("sidebar 1 line, 1 boss bar, title shown, action bar shown");
+        now.addAndGet(6_000_000_000L); // past the default 5 s title and the 3 s action bar
+        Screen later = h.screen("world", 1, 2.62, 3, 90, 10, hotbar, 0);
+        assertThat(later.title()).isNull();
+        assertThat(later.actionBar()).isNull();
+        assertThat(later.summary()).isEqualTo("sidebar 1 line, 1 boss bar");
+    }
 }
