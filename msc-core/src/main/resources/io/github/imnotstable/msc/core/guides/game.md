@@ -51,7 +51,7 @@ KEEP IT PLAYED THROUGH
 - A jump the bot misses is hard for players too: widen it or say how in the game.
 
 RESET BEFORE EACH PLAYTHROUGH
-- Scores and objectives that accumulate (wins, coins, kills, round reached) keep their value between runs, and an objective already met before a run is reported as not done by it. Before each player_test, put them back: server_command "scoreboard players reset MscTester <objective>" (or set 0; the bot's name is MscTester unless player_test name= says otherwise), clear the bot's items, put blocks the game changes (doors, levers, broken walls) back.
+- Scores and objectives that accumulate (wins, coins, kills, round reached) keep their value between runs, and an objective already met before a run is reported as not done by it. Before each player_test, put them back: server_command "scoreboard players reset MscTester <objective>" (or set 0; the bot's name is MscTester unless player_test name= says otherwise; Minestom has no vanilla commands, so reset through a command your game registers), clear the bot's items, put blocks the game changes (doors, levers, broken walls) back.
 - Better: give the game its own round reset (scores to zero, arena rebuilt, players back at spawn) and play through it, so a bot run tests the reset players will meet too. Saved progress that must survive a restart is not round state: reset only what a new round starts fresh.
 - Test each part of the craft with a run: a loss and the retry after it, a full round to its end and time it, and a second round after the reset.
 
