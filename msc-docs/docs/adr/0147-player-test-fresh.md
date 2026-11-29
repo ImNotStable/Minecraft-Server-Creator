@@ -1,4 +1,4 @@
-# ADR 0146: player_test fresh=true resets its bots' player state before the actions
+# ADR 0147: player_test fresh=true resets its bots' player state before the actions
 
 Status: accepted, 2026-11-29. Decided by Claude (card MSC-28, from Ryan's proposal 22). Extends
 [ADR 0016](0016-test-player.md) and [ADR 0142](0142-player-test-keeps-several-named-bots.md).

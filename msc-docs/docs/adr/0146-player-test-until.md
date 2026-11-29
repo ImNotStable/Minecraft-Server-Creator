@@ -1,4 +1,4 @@
-# ADR 0145: player_test waits with until for what a game shows, not a guessed tick count
+# ADR 0146: player_test waits with until for what a game shows, not a guessed tick count
 
 Status: accepted, 2026-11-29. Decided by Claude (card MSC-27, from Ryan's proposal 21). Extends
 [ADR 0016](0016-test-player.md) and [ADR 0142](0142-player-test-keeps-several-named-bots.md).

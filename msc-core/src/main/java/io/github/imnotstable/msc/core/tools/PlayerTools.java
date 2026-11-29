@@ -226,7 +226,7 @@ public final class PlayerTools implements AutoCloseable {
     }
 
     /**
-     * fresh=true: puts each bot's player state back before the actions (ADR 0146), at the objectives' spawn line, else
+     * fresh=true: puts each bot's player state back before the actions (ADR 0147), at the objectives' spawn line, else
      * at the world spawn the bot was sent. Blocks the game changed stay the game's to reset.
      */
     private String fresh(Collection<Bot> bots) throws Exception {
