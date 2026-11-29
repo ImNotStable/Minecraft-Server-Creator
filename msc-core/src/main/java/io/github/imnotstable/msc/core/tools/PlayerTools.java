@@ -19,9 +19,13 @@ import io.github.imnotstable.msc.protocol.op.Ops;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** A headless test player, so the AI can play what it built: walk, jump gaps, press buttons, fight, and read back. */
@@ -31,6 +35,8 @@ public final class PlayerTools implements AutoCloseable {
     /** How far from where the bot thinks it stands the agent looks for it: the server's position may lag a little. */
     static final int LOCATE_REACH = 4;
     private static final String PLAYER = "minecraft:player";
+    /** In the workspace's .msc folder: every name player_test joined as, one per line; server_export drops them. */
+    static final String BOTS_FILE = "test-bots.txt";
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
     private final CoreConfig config;
     private final AgentHub hub;
@@ -156,6 +162,7 @@ public final class PlayerTools implements AutoCloseable {
             // A dev-server test player: op so commands and tp work, in the mode real players will have.
             // Minestom has only the commands the server registered, so these may not exist there.
             boolean op = !proxy && console("op " + name);
+            remember(name);
             String mode = gamemode == null ? "the game's own mode" : gamemode(gamemode, name);
             out.append("joined as ").append(name).append(" (").append(mode)
                     .append(op ? ", op" : proxy ? ", through the proxy; not op: server_command \"@<backend> op "
@@ -167,6 +174,9 @@ public final class PlayerTools implements AutoCloseable {
                 out.append(mode).append('\n');
             }
         }
+        // Block, item and score objectives already met count only if this run changes them (ADR 0132).
+        GameObjectives.Probe probe = proxy ? null : probe(bot, world);
+        Set<String> metBefore = proxy ? Set.of() : this.worlds.objectives().metBefore(probe);
         try {
             out.append(bot.run(actions, world));
         } catch (IllegalArgumentException e) {
@@ -187,7 +197,7 @@ public final class PlayerTools implements AutoCloseable {
                     .text(Budget.DEFAULT_CHARS - "error: ".length(), null, FEWER));
         }
         // Which declared objectives this run reached (ADR 0132); behind a proxy there is no agent to check with.
-        String goals = proxy ? "" : this.worlds.objectives().record(probe(bot, world));
+        String goals = proxy ? "" : this.worlds.objectives().record(probe, metBefore);
         if (!goals.isEmpty()) {
             out.append(goals).append('\n');
         }
@@ -260,6 +270,9 @@ public final class PlayerTools implements AutoCloseable {
             @Override
             public String walk(BlockPos spawn, Region goal) throws Exception {
                 Region area = around(goal.world(), spawn, goal.min(), goal.max());
+                if (area.volume() > WorldService.MAX_BULK_VOLUME) {
+                    throw new Walk.Unchecked(null); // too far apart to read in one go: no finding, nothing to say
+                }
                 return new Walk(worlds.readAll(area, WorldService.MAX_BULK_VOLUME, "objective walk")).reaches(spawn, goal);
             }
         };
@@ -287,6 +300,21 @@ public final class PlayerTools implements AutoCloseable {
             // The region is ours, not the caller's: drop the advice about it.
             throw new ToolException(e.getMessage().replace(", and include the floor layer in the region", ""));
         }
+    }
+
+    /** Adds the name to {@link #BOTS_FILE} unless it is there. */
+    private void remember(String name) throws IOException {
+        Path file = config.dataDir().resolve(BOTS_FILE);
+        if (!testBots(file).contains(name)) {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, name + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        }
+    }
+
+    /** The names {@link #BOTS_FILE} holds; none when it does not exist. */
+    static Set<String> testBots(Path file) throws IOException {
+        return Files.isRegularFile(file) ? Set.copyOf(Files.readAllLines(file).stream().filter(l -> !l.isBlank())
+                .toList()) : Set.of();
     }
 
     /** Runs a console command; false only when the server has no such command (a repeated op also fails). */

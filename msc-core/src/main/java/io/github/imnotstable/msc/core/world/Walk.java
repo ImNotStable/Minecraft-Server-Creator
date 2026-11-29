@@ -151,7 +151,7 @@ public final class Walk {
      * Null when a player at {@code from} can walk into some block of {@code goal} (inside this region), else where it
      * gets closest and what stops it there: the check for a game objective's region (ADR 0132).
      */
-    public String reaches(BlockPos from, Region goal) {
+    public String reaches(BlockPos from, Region goal) throws Unchecked {
         BlockPos aim = new BlockPos(Math.floorDiv(goal.min().x() + goal.max().x(), 2), goal.min().y(),
                 Math.floorDiv(goal.min().z() + goal.max().z(), 2));
         Search found = search(feet(from, "spawn"), aim, false);
@@ -165,7 +165,23 @@ public final class Walk {
                 }
             }
         }
-        return blocked(found.start(), aim, pos(found.best(), layer, sx));
+        BlockPos best = pos(found.best(), layer, sx);
+        // At a side or the top of the blocks read, the way may go on beyond them (over a tower, around a lake).
+        if (best.x() == region.min().x() || best.x() == region.max().x() || best.z() == region.min().z()
+                || best.z() == region.max().z() || best.y() + 1 >= region.max().y()) {
+            throw new Unchecked("area too large: the walk gets closest at " + Coords.show(best)
+                    + ", the edge of the blocks read");
+        }
+        return blocked(found.start(), aim, best);
+    }
+
+    /** A walk check that cannot tell; a null message when there is nothing worth saying. */
+    public static final class Unchecked extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        public Unchecked(String why) {
+            super(why);
+        }
     }
 
     private Search search(BlockPos from, BlockPos to) {

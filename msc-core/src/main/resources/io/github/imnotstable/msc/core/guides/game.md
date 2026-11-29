@@ -1,7 +1,7 @@
 GAME GUIDE: how to know a game plays, not only that it compiles. Unit tests and test players inside the server prove pieces; a game is done only when a player_test bot has reached each of its objectives after the last code change. MSC measures; the objectives, the rules and every line of the game are yours.
 
 DECLARE OBJECTIVES FIRST
-- Before writing game code, save what a player must be able to do: msc_status objectives=, one line per objective, "name: check", in your game's own words. Add a "spawn: x,y,z" line with where players start.
+- Before writing game code, save what a player must be able to do: msc_status objectives=, one line per objective, "name: check", in your game's own words. Add a "spawn: x,y,z [world]" line with where players start. A block, item or score objective counts only when the run changes it, so reset it before replaying.
 - Pick the check that proves the objective, not the easiest one to pass:
   - region x,y,z x,y,z [world]: the bot stood in that box during the run (the finish of a parkour course, the boss arena, the shop).
   - block x,y,z id[props] [world]: a block is in that state after the run (lever[powered=true], a door opened, an altar lit).
