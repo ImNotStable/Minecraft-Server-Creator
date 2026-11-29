@@ -4,6 +4,7 @@ import io.github.imnotstable.msc.core.agent.AgentHub;
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.core.world.Coords;
 import io.github.imnotstable.msc.core.world.Footprint;
+import io.github.imnotstable.msc.core.world.OpenReviews;
 import io.github.imnotstable.msc.core.world.WorldService;
 import io.github.imnotstable.msc.protocol.Limits;
 import io.github.imnotstable.msc.protocol.message.ErrorCodes;
@@ -66,6 +67,10 @@ public final class Builder {
         if (bounds == null) {
             throw new ToolException("nothing to build");
         }
+        String gate = dryRun ? null : world.reviews().gate(bounds);
+        if (gate != null) {
+            throw new ToolException(gate);
+        }
         if (bounds.volume() > MAX_VOLUME) {
             throw new ToolException("the steps span " + Coords.show(bounds) + " = " + bounds.volume() + " blocks; "
                     + tool + " covers at most " + MAX_VOLUME + ". Split it into calls over smaller areas.");
@@ -91,7 +96,8 @@ public final class Builder {
         return world.oneAtATime(() -> build(box, steps, physics, tool));
     }
 
-    private static final String NOTHING = "nothing to place: every step was empty or masked out by replace=";
+    private static final String NOTHING = "nothing to place: every step was empty or masked out by replace= (light "
+            + "finds no spot darker than level=; decorate, scatter and flora no open spot)";
 
     /** Draw the steps, reading the world where a step needs it. */
     private Canvas draw(Region bounds, List<Step> steps, String tool) throws InterruptedException {
@@ -154,12 +160,51 @@ public final class Builder {
             return "edit " + id + ": no blocks" + ran + (backup.isEmpty() ? "" : "\n" + backup);
         }
         String counts = counts(canvas.counts());
+        if (changed == 0 && commands.isEmpty()) {
+            // Every block was already what the batch places: nothing a review saw has moved, so a passed review stays
+            // passed instead of asking for a re-review that can only say the same (ADR 0119).
+            return "edit " + id + ": nothing changed: all " + canvas.placed() + " blocks in " + Coords.show(used)
+                    + " already were what this batch places. Running it again does the same; change the steps, or "
+                    + "move on" + (backup.isEmpty() ? "" : "\n" + backup)
+                    + (world.reviews().count().isEmpty() ? "" : "\n" + world.reviews().count());
+        }
+        java.util.Set<Region> same = unchanged(world.reviews().touched(used));
+        world.reviews().edited(used, (int) Math.min(changed, Integer.MAX_VALUE), same);
+        world.ledger().edited(used, same);
         String drops = clearDrops(run, used);
         // One kind of block, or nothing left unchanged: the extra numbers say nothing new.
         return "edit " + id + ": " + changed + " blocks changed"
                 + (changed == canvas.placed() ? "" : " (" + canvas.placed() + " placed)") + ", region "
                 + Coords.show(used) + (canvas.counts().size() > 1 ? "\n" + counts : "") + ran
-                + (backup.isEmpty() ? "" : "\n" + backup) + drops;
+                + (backup.isEmpty() ? "" : "\n" + backup) + drops
+                + (world.reviews().count().isEmpty() ? "" : "\n" + world.reviews().count());
+    }
+
+    /** Blocks read at most to check passed reviews after an edit; past it they reopen as before. */
+    static final long CHECKED_BLOCKS = 2_000_000;
+
+    /**
+     * The passed regions among {@code touched} whose blocks are still those they passed with (ADR 0119): an edit's box
+     * reaching over a build does not mean it changed it.
+     */
+    private java.util.Set<Region> unchanged(List<OpenReviews.Passed> touched) throws InterruptedException {
+        java.util.Set<Region> same = new java.util.HashSet<>();
+        long read = 0;
+        for (OpenReviews.Passed p : touched) {
+            read += p.region().volume();
+            if (read > CHECKED_BLOCKS) {
+                break;
+            }
+            try {
+                BlockGrid grid = world.readAll(p.region(), WorldService.MAX_BULK_VOLUME, "build_batch");
+                if (OpenReviews.print(grid, p.devFloor()) == p.print()) {
+                    same.add(p.region());
+                }
+            } catch (RuntimeException e) {
+                // Not read: the review reopens, as it did before the check.
+            }
+        }
+        return same;
     }
 
     private static final Pattern KILLED = Pattern.compile("Killed (\\d+) entities");
@@ -301,7 +346,9 @@ public final class Builder {
             return null;
         } catch (OpException e) {
             if (!e.code().equals(ErrorCodes.INVALID_PARAMS) || palette.size() == 1 || e.detail().contains("build height")) {
-                throw new ToolException("nothing placed: " + e.detail());
+                throw new ToolException("nothing placed: " + e.detail() + (e.detail().contains("build height")
+                        ? "; a step reaches past it (a river's or path's depth= and banks dig below its points, a "
+                        + "dome or sphere's radius): move it up or down, or make it smaller" : ""));
             }
         }
         Region one = Region.of(used.world(), used.min().x(), used.min().y(), used.min().z(), used.min().x(),
@@ -324,7 +371,10 @@ public final class Builder {
         world.call(run, Ops.WORLD_WRITE, new Ops.WriteParams(new BlockGrid(region, palette, none), false));
     }
 
-    private static String counts(Map<String, Long> counts) {
+    private static String counts(Map<String, Long> placed) {
+        // waterlogged=false is every block's default and the bulk of a long state: leave it out (ADR 0121).
+        Map<String, Long> counts = new java.util.LinkedHashMap<>();
+        placed.forEach((state, n) -> counts.merge(brief(state), n, Long::sum));
         StringBuilder out = new StringBuilder("blocks:");
         int shown = 0;
         for (Map.Entry<String, Long> e : counts.entrySet()) {
@@ -336,5 +386,11 @@ public final class Builder {
             shown++;
         }
         return out.toString();
+    }
+
+    /** {@code state} without {@code waterlogged=false}, and without the brackets when nothing is left. */
+    static String brief(String state) {
+        String s = state.replaceAll("(?<=[\\[,])waterlogged=false(,|(?=]))", "").replace(",]", "]");
+        return s.endsWith("[]") ? s.substring(0, s.length() - 2) : s;
     }
 }

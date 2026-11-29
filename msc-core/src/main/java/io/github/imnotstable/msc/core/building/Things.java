@@ -46,6 +46,42 @@ final class Things {
         return t.contains(":") ? t : "minecraft:" + t;
     }
 
+    /**
+     * An item id, refused when it is a minecraft: id no bundled item list has: the game drops an unknown item from a
+     * chest, frame or stand with only a log warning, so the build reported success with the item missing.
+     * shortcut: checked against the item lists player_test bundles (msc-bot items/), so a newer Minecraft's new items
+     * are refused until its list is added there (ItemsTest has the command); with no list at all nothing is checked.
+     */
+    static String itemId(String text) {
+        String id = id(text, "item");
+        if (id.startsWith("minecraft:") && !VANILLA_ITEMS.isEmpty() && !VANILLA_ITEMS.contains(id.substring(10))) {
+            throw new ToolException("unknown item " + id + "; use the game's item id (api_search or /give names "
+                    + "it), and a modded item with its namespace");
+        }
+        return id;
+    }
+
+    private static final java.util.Set<String> VANILLA_ITEMS = vanillaItems();
+
+    private static java.util.Set<String> vanillaItems() {
+        java.util.Set<String> all = new java.util.HashSet<>();
+        // Every list msc-bot bundles, without naming them here: year versions 26 to 30, drops .0 to .20.
+        for (String version : java.util.stream.IntStream.rangeClosed(26, 30).boxed()
+                .flatMap(y -> java.util.stream.IntStream.rangeClosed(0, 20).mapToObj(d -> y + "." + d)).toList()) {
+            try (java.io.InputStream in = Things.class.getResourceAsStream(
+                    "/io/github/imnotstable/msc/bot/items/" + version + ".txt")) {
+                if (in != null) {
+                    new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines()
+                            .map(String::strip).filter(l -> !l.isEmpty()).forEach(all::add);
+                }
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+        all.remove("air");
+        return all;
+    }
+
     /** A string as SNBT, quoted and escaped. */
     static String quote(String text) {
         return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
@@ -162,7 +198,7 @@ final class Things {
             } else {
                 item = entry.trim();
             }
-            out.add("{Slot:" + slot++ + "b,id:" + quote(id(item, "item")) + ",count:" + count + "}");
+            out.add("{Slot:" + slot++ + "b,id:" + quote(itemId(item)) + ",count:" + count + "}");
         }
         if (slot > 54) {
             throw new ToolException("at most 54 item stacks, got " + slot);
@@ -212,7 +248,19 @@ final class Things {
     /** The summon command for one entity at a block's centre. */
     static String summon(String world, String type, double x, double y, double z, String nbt, String tag) {
         return "execute in " + dimension(world) + " run summon " + id(type, "entity type") + " " + x + " " + y + " " + z
-                + " " + tagged(nbt, tag);
+                + " " + tagged(nbt == null ? null : components(nbt), tag);
+    }
+
+    private static final java.util.regex.Pattern QUOTED_NAME =
+            java.util.regex.Pattern.compile("((?<![A-Za-z_])(?:CustomName|text):)'(\\{[^']*\\}|\\[[^']*\\]|\"[^'\"]*\")'");
+
+    /**
+     * A text component written as a quoted JSON string (the old format, CustomName:'{"text":"Vela"}') shows its JSON
+     * as the name in today's game, which reads components as SNBT; JSON is valid SNBT, so the quotes go (ADR 0093). A text
+     * display's text:'[...]' showed its JSON as Sonnet 5.5's hamlet hologram the same way (ADR 0109).
+     */
+    static String components(String nbt) {
+        return QUOTED_NAME.matcher(nbt).replaceAll("$1$2");
     }
 
     /** Data that makes a mob stay as placed: no AI, silent, never despawns, unhurt. */
@@ -233,7 +281,7 @@ final class Things {
 
     /** An item stack as SNBT. */
     static String item(String item) {
-        return "{id:" + quote(id(item, "item")) + ",count:1}";
+        return "{id:" + quote(itemId(item)) + ",count:1}";
     }
 
     /** Biome commands for a box, cut into pieces /fillbiome takes (at most 32768 blocks each). */
@@ -352,27 +400,5 @@ final class Things {
             c.set(x, y, z, state);
             sources.add(new int[] {x, y, z, strength});
         }
-    }
-
-    /** Ground spots for a feature: {@code count} spots within {@code spread} of the point, on the ground. */
-    static List<BlockPos> featureSpots(Canvas.Lookup at, Step.Feature f) {
-        List<BlockPos> out = new ArrayList<>();
-        BlockPos p = f.at();
-        if (f.spread() == 0) {
-            for (int i = 0; i < f.count(); i++) {
-                out.add(p);
-            }
-            return out;
-        }
-        for (int i = 0; i < f.count(); i++) {
-            long h = Noise.hash(f.seed() + 29, i, f.count());
-            int x = p.x() + (int) Math.round((Noise.unit(h) * 2 - 1) * f.spread());
-            int z = p.z() + (int) Math.round((Noise.unit(BlockPattern.mix(h)) * 2 - 1) * f.spread());
-            int y = Surface.top(at, x, z, p.y() + 16, p.y() - 16);
-            if (y != Surface.NONE && !Surface.fluid(at.at(x, y, z))) {
-                out.add(new BlockPos(x, y + 1, z));
-            }
-        }
-        return out;
     }
 }

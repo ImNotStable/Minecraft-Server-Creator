@@ -59,7 +59,8 @@ public final class ApiIndex {
                     "net.minecraftforge.eventbus.api.event.MutableEvent",
                     "net.minecraftforge.eventbus.api.event.InheritableEvent"),
             "minestom", EventRule.subtypeOf("net.minestom.server.event.Event"),
-            "velocity", EventRule.named("com.velocitypowered.api.event.", Set.of("class", "record"), "Event"));
+            "velocity", EventRule.named("com.velocitypowered.api.event.", Set.of("class", "record"), "Event"),
+            "waterfall", EventRule.subtypeOf("net.md_5.bungee.api.plugin.Event"));
 
     private final Map<String, ClassInfo> classes = new LinkedHashMap<>();
     private final List<Path> jars;
@@ -155,6 +156,13 @@ public final class ApiIndex {
                 addNewest(out, files.resolve("com.velocitypowered").resolve("velocity-api"));
                 addAdventure(out, files);
             }
+            case "waterfall" -> {
+                // Waterfall's API is split in modules; the events are in waterfall-api and waterfall-event.
+                for (String module : List.of("waterfall-api", "waterfall-event", "waterfall-chat", "waterfall-config")) {
+                    addNewest(out, files.resolve("io.github.waterfallmc").resolve(module));
+                }
+                addNewest(out, files.resolve("net.md-5").resolve("bungeecord-chat"));
+            }
             case "minestom" -> {
                 addNewest(out, files.resolve("net.minestom").resolve("minestom"));
                 // The test environment (Env, EnvTest) the template's tests use.
@@ -228,7 +236,9 @@ public final class ApiIndex {
                 return exactCase.get(0);
             }
             throw new ToolException(name + " is ambiguous: "
-                    + String.join(", ", matches.stream().map(ClassInfo::name).limit(8).toList()));
+                    + String.join(", ", matches.stream().map(ClassInfo::name).limit(8).toList())
+                    + (matches.size() > 8 ? " and " + (matches.size() - 8) + " more" : "")
+                    + "; pass the full name, such as name=" + matches.getFirst().name());
         }
         return matches.get(0);
     }
