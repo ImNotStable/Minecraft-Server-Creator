@@ -51,4 +51,6 @@ Opus 5.5's best and worst villages (v2-a, v1-b) were re-toured on a core with th
 a tower or a plaza. Two faults showed. A street view stood on a neighbour's roof (the ground column under it was a building): fixed, and
 re-toured, every street view now stands on the ground. "Inside the door" views of three doors look out at a garden
 instead of into a room: leaves above a spot no longer count as a roof, but these three still pick the wrong side
-(likely a porch or overhang over the outside). Open: choose the inside by walls on both sides, not by a roof above.
+(likely a porch or overhang over the outside). Fixed after: the inside of a door is the side walled in all round
+(blocks within 8 along the ground in more of the four ways, 2 blocks from the door), and the roof above only breaks a
+tie.

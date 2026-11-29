@@ -73,8 +73,10 @@ public final class TourStops {
                     boolean alongX = state.contains("facing=east") || state.contains("facing=west");
                     int dx = alongX ? 1 : 0;
                     int dz = alongX ? 0 : 1;
-                    // The side under the open sky is outside.
-                    boolean plusOutside = !covered(grid, names, x + dx, y, z + dz);
+                    // Inside is the side walled in all round; a porch roofs the outside too (ADR 0126). Tie: the roof.
+                    int walls = walls(grid, names, x + 2 * dx, y + 1, z + 2 * dz)
+                            - walls(grid, names, x - 2 * dx, y + 1, z - 2 * dz);
+                    boolean plusOutside = walls != 0 ? walls < 0 : !covered(grid, names, x + dx, y, z + dz);
                     int s = plusOutside ? 1 : -1;
                     for (int dist = 4; dist >= 2 && !town; dist--) {
                         Stop o = new Stop("door at " + x + "," + y + "," + z + ", from outside", x + 0.5 + s * dx * dist,
@@ -228,6 +230,21 @@ public final class TourStops {
             }
         }
         return false;
+    }
+
+    /** How many of the four ways along the ground from a spot meet a block within 8: a room is walled all round. */
+    private static int walls(BlockGrid grid, String[] names, int x, int y, int z) {
+        int n = 0;
+        for (int[] d : DIRS) {
+            for (int i = 1; i <= 8; i++) {
+                String b = name(grid, names, x + d[0] * i, y, z + d[1] * i);
+                if (b != null && !b.contains("leaves")) {
+                    n++;
+                    break;
+                }
+            }
+        }
+        return n;
     }
 
     private static boolean covered(BlockGrid grid, String[] names, int x, int y, int z) {

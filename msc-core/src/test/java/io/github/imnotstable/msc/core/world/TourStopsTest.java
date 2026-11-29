@@ -94,6 +94,21 @@ class TourStopsTest {
     }
 
     @Test
+    void insideADoorUnderAPorchRoofIsStillTheRoom() {
+        BlockGrid g = hut();
+        Region r = g.region();
+        int[] b = g.blocks().clone();
+        for (int z = 7; z <= 9; z++) {
+            for (int x = 1; x <= 5; x++) {
+                b[r.index(x, 5, z)] = 1; // a porch roof over the door's outside
+            }
+        }
+        List<TourStops.Stop> stops = TourStops.plan(new BlockGrid(r, g.palette(), b), List.of(), 6);
+        assertThat(stops).filteredOn(s -> s.label().startsWith("inside the door")).singleElement()
+                .satisfies(s -> assertThat(s.ez()).isEqualTo(5.0));
+    }
+
+    @Test
     void aStreetViewStandsOnTheGroundNotOnANeighboursRoof() {
         TourStops.Stop first = TourStops.plan(town(true), List.of(), 6).get(0);
         assertThat(first.label()).endsWith("from the south");
