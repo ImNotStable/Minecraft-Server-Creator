@@ -1,8 +1,8 @@
 # Minecraft Server Creator (MSC)
 
 A toolset that helps an AI build custom Minecraft servers: an MCP server (msc-core) plus an agent inside each dev
-server. One Gradle monorepo. The plan is `msc-docs/docs/plan.md`, decisions are in its Decisions table and in
-`msc-docs/docs/adr/`, the core-to-agent contract is `msc-protocol` (`Ops`, `Events`, messages; `msc-docs/docs/protocol.md`).
+server. One Gradle monorepo. The plan is `msc-docs/docs/plan.md`, decisions are in the Decisions table
+(`msc-docs/docs/decisions.md`) and in `msc-docs/docs/adr/`, the core-to-agent contract is `msc-protocol` (`Ops`, `Events`, messages; `msc-docs/docs/protocol.md`).
 
 ## Modules
 
@@ -38,7 +38,7 @@ server. One Gradle monorepo. The plan is `msc-docs/docs/plan.md`, decisions are 
 - **Code.** Package root `io.github.imnotstable.msc.<module>` (e.g. `...msc.agent.paper`). Prefer records and small
   classes. Every change comes with tests (JUnit 6 + AssertJ); keep test output short.
 - **Libraries.** None without a catalog entry and a row in `THIRD-PARTY-NOTICES.md`; Apache-2.0 compatible.
-- **Decisions.** A notable decision gets an ADR in `msc-docs/docs/adr/` and a plan.md row: use the `adr` skill.
+- **Decisions.** A notable decision gets an ADR in `msc-docs/docs/adr/` and a row in `decisions.md`: use the `adr` skill.
   Accepted ADRs bind; superseded ones say so in their status line.
 - **Autonomy.** Jeremiah hands over build and design decisions: decide, record notable ones in an ADR, don't ask.
 

@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.jar binary
+
+# Decisions table: each branch appends rows, so merge both sides (ADR 0138).
+msc-docs/docs/decisions.md merge=union

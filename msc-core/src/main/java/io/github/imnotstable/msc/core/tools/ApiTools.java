@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Platform API lookups from a local index, built on first use and rebuilt when the platform or its jars change
@@ -42,6 +43,8 @@ public final class ApiTools {
                         + "Gradle downloads it, or set MSC_API_JARS.");
             }
         }
+        jars = new ArrayList<>(jars);
+        jars.addAll(stdlibJars());
         List<JarStamp> stamps = new ArrayList<>();
         for (Path jar : jars) {
             stamps.add(new JarStamp(jar, Files.exists(jar) ? Files.getLastModifiedTime(jar).toMillis() : -1));
@@ -51,6 +54,18 @@ public final class ApiTools {
             builtFrom = stamps;
         }
         return index;
+    }
+
+    /** The jars of the workspace's libs/repo (msc-stdlib, ADR 0066), so api_search answers for it too; none without one. */
+    private List<Path> stdlibJars() throws IOException {
+        Path repo = config.workspace().resolve("libs").resolve("repo");
+        if (!Files.isDirectory(repo)) {
+            return List.of();
+        }
+        try (Stream<Path> files = Files.walk(repo)) {
+            return files.filter(f -> f.toString().endsWith(".jar") && !f.toString().endsWith("-sources.jar")
+                    && !f.toString().endsWith("-javadoc.jar")).sorted().toList();
+        }
     }
 
     public synchronized String status() {
