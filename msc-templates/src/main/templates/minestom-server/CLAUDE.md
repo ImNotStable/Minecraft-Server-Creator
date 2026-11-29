@@ -23,7 +23,7 @@ Minestom server for Minecraft {{minestomMcVersion}}, Java {{javaVersion}}, Gradl
 
 ## What Minestom does not do for you
 
-Minestom runs almost no vanilla gameplay. Before a round depends on a mechanic, write it or leave it out of the game on purpose. Checked against the Minestom version this project pins:
+Minestom runs almost no vanilla gameplay. Before a round depends on a mechanic, write it or leave it out of the game on purpose. Checked on Minestom 2026.10.07-26.2; re-check after a version bump:
 
 - Melee: attacking fires EntityAttackEvent and nothing else. No damage, no knockback until your listener applies them.
 - Fall damage, hunger and natural regeneration: none. Food only changes when you set it, and respawning refills it.
