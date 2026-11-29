@@ -368,8 +368,7 @@ final class DevCycle {
         // Read before the stop ends the run whose edits it names (ADR 0150).
         String lost = stopping ? run.lostBuilds() : null;
         if (lost != null) {
-            out.append(lost).append('
-');
+            out.append(lost).append('\n');
         }
         out.append("build ok in ").append(LogText.seconds(build.millis()));
         if (stopping) {
