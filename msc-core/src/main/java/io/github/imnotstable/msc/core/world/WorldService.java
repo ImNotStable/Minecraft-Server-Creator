@@ -72,7 +72,7 @@ public final class WorldService {
 
     private volatile GameObjectives objectives = GameObjectives.none();
 
-    /** The game's objectives and which a test player reached (ADR 0131). */
+    /** The game's objectives and which a test player reached (ADR 0132). */
     public GameObjectives objectives() {
         return objectives;
     }

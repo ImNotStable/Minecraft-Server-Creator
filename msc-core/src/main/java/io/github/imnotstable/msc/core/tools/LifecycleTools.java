@@ -113,7 +113,7 @@ public final class LifecycleTools {
                         .opt("restart", "boolean", "Default true. false still deploys")
                         .maxChars(),
                 args -> {
-                    // A code change: objectives reached before it must be reached again (ADR 0131).
+                    // A code change: objectives reached before it must be reached again (ADR 0132).
                     world.objectives().codeChanged();
                     return withOpenReviews(cycle.run(args), world);
                 });

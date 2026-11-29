@@ -85,7 +85,7 @@ class ArrayArgumentLinesTest {
     void msc_statusTakesOneObjectivePerLine() {
         assertThat(h.ok("msc_status", "objectives", "key: item tripwire_hook\nvault: region 0,1,0 4,3,4"))
                 .contains(": key, vault\n");
-        // A game is listed as not played through until a test player reaches each objective (ADR 0131).
+        // A game is listed as not played through until a test player reaches each objective (ADR 0132).
         assertThat(h.ok("msc_status")).contains("game objectives not played through (2;");
         assertThat(h.ok("msc_status", "builds", true)).contains("- vault (region 0,1,0 4,3,4): never reached");
     }

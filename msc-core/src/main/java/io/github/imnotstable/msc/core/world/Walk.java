@@ -149,7 +149,7 @@ public final class Walk {
 
     /**
      * Null when a player at {@code from} can walk into some block of {@code goal} (inside this region), else where it
-     * gets closest and what stops it there: the check for a game objective's region (ADR 0131).
+     * gets closest and what stops it there: the check for a game objective's region (ADR 0132).
      */
     public String reaches(BlockPos from, Region goal) {
         BlockPos aim = new BlockPos(Math.floorDiv(goal.min().x() + goal.max().x(), 2), goal.min().y(),

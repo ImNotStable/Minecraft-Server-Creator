@@ -21,7 +21,7 @@ public interface Bot extends AutoCloseable {
 
     /**
      * The blocks the player's feet stood in during the last {@link #run}, as "world x y z", for objective checks
-     * (ADR 0131). Empty for a bot that does not keep them.
+     * (ADR 0132). Empty for a bot that does not keep them.
      */
     default Set<String> visited() {
         return Set.of();

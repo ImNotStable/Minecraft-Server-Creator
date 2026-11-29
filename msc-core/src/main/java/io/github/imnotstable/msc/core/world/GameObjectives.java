@@ -23,7 +23,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A game's objectives (ADR 0131), in the plan ledger's folder ({@code .msc/objectives.json}): the agent names each in
+ * A game's objectives (ADR 0132), in the plan ledger's folder ({@code .msc/objectives.json}): the agent names each in
  * its own words with a check it picks, and {@code player_test} records which ones its bot reached. MSC only measures:
  * it never writes an objective. A code change ({@code dev_cycle}) reopens every reached objective, as an edit reopens a
  * passed build review (ADR 0096), and {@code msc_status} and {@code dev_cycle} list the open ones. List only, no gate.

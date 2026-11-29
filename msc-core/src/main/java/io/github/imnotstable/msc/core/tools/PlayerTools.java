@@ -186,7 +186,7 @@ public final class PlayerTools implements AutoCloseable {
                     .add("the test player was kicked" + (why != null ? ": " + why : "") + "\n").cut(cut(out))
                     .text(Budget.DEFAULT_CHARS - "error: ".length(), null, FEWER));
         }
-        // Which declared objectives this run reached (ADR 0131); behind a proxy there is no agent to check with.
+        // Which declared objectives this run reached (ADR 0132); behind a proxy there is no agent to check with.
         String goals = proxy ? "" : this.worlds.objectives().record(probe(bot, world));
         if (!goals.isEmpty()) {
             out.append(goals).append('\n');
