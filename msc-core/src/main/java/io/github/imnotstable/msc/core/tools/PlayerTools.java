@@ -6,6 +6,7 @@ import io.github.imnotstable.msc.bot.Screen;
 import io.github.imnotstable.msc.core.CoreConfig;
 import io.github.imnotstable.msc.core.agent.AgentHub;
 import io.github.imnotstable.msc.core.building.Things;
+import io.github.imnotstable.msc.core.tool.Args;
 import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.Schema;
 import io.github.imnotstable.msc.core.tool.Tool;
@@ -49,6 +50,7 @@ public final class PlayerTools implements AutoCloseable {
     private static final int ROUTE_MARGIN = 16;
     /** How far from where the bot thinks it stands the agent looks for it: the server's position may lag a little. */
     static final int LOCATE_REACH = 4;
+    static final String DEFAULT_BOT = "MscTester";
     private static final String PLAYER = "minecraft:player";
     /** In the workspace's .msc folder: every name player_test joined as, one per line; server_export drops them. */
     static final String BOTS_FILE = "test-bots.txt";
@@ -71,7 +73,7 @@ public final class PlayerTools implements AutoCloseable {
     private boolean closed;
     private final WorldRenderer renderer;
 
-    private PlayerTools(CoreConfig config, AgentHub hub, WorldService worlds, WorldBackups backups) {
+    PlayerTools(CoreConfig config, AgentHub hub, WorldService worlds, WorldBackups backups) {
         this.config = config;
         this.hub = hub;
         this.worlds = worlds;
@@ -79,14 +81,9 @@ public final class PlayerTools implements AutoCloseable {
         this.renderer = WorldTools.renderer(config);
     }
 
-    public static PlayerTools register(ToolRegistry registry, CoreConfig config, AgentHub hub, WorldService worlds,
-                                       WorldBackups backups) {
-        PlayerTools t = new PlayerTools(config, hub, worlds, backups);
+    public void register(ToolRegistry registry) {
         registry.addImage("player_test",
-                "Play-test: headless players (up to " + MAX_BOTS + ", they stay joined) join the dev server, run actions, "
-                        + "report results, damage, deaths, chat, titles. Vanilla-like moves: a jump it misses is hard "
-                        + "for players too. inventory/hud: items, menu, bossbars, sidebar, served pack lint, sounds, "
-                        + "glyphs it lacks.",
+                "Run up to " + MAX_BOTS + " bots. Reports steps, damage, deaths, chat and HUD.",
                 Schema.of().opt("actions", "strings", "\"Ann: jump\" runs on bot Ann. goto x,y,z|forward ticks [sprint] "
                                 + "[jump], walk x,y,z (path route), jump, look yaw pitch, lookat x,y,z, wait ticks, until chat|title|"
                                 + "actionbar|sidebar|bossbar text|health<=N|near x,y,z|dead, use "
@@ -96,12 +93,83 @@ public final class PlayerTools implements AutoCloseable {
                         .opt("join", "strings", "More bots")
                         .opt("gamemode", "string", "survival, adventure, creative. Default: the game's")
                         .opt("leave", "boolean", "Disconnect its bots after")
-                        .opt("fresh", "boolean", "Reset its bots first: scores, items, xp, health, spawn"),
-                t::run);
-        return t;
+                        .opt("fresh", "boolean", "Reset its bots first: scores, items, xp, health, spawn")
+                        .opt("save", "string", "Save passing actions to playtests/<name>.txt")
+                        .opt("replay", "string", "Run saved actions")
+                        .opt("project", "string", "Save/replay project (default .)"),
+                this::run);
     }
 
-    private synchronized Tool.Output run(io.github.imnotstable.msc.core.tool.Args args) throws Exception {
+    private synchronized Tool.Output run(Args args) throws Exception {
+        String save = args.str("save", null);
+        String replay = args.str("replay", null);
+        Playtest playtest = null;
+        try {
+            if (replay != null && (save != null || args.has("actions"))) {
+                throw new ToolException("give replay or actions (with optional save)");
+            }
+            List<String> actions = args.strings("actions");
+            Path file = null;
+            if (save != null || replay != null) {
+                Path project = args.path("project", ".", config.inWorkspace());
+                file = Playtest.file(project, save != null ? save : replay);
+                if (replay != null) {
+                    actions = Playtest.read(file);
+                } else if (actions.isEmpty()) {
+                    throw new ToolException("give actions to save");
+                }
+            }
+            playtest = save == null ? null : new Playtest(actions);
+            Tool.Output result = runActions(actions, args.strings("join"), args.str("name", DEFAULT_BOT),
+                    args.str("gamemode", null), args.bool("fresh", false), args.bool("leave", false),
+                    args.has("actions") || replay != null, playtest);
+            if (playtest == null) {
+                return result;
+            }
+            String failure = playtest.failure();
+            if (failure == null) {
+                Playtest.save(file, actions);
+            }
+            String note = failure == null ? "saved: playtests/" + file.getFileName() : "playtest not saved: " + failure;
+            return new Tool.Output(note + "\n" + Budget.truncate(result.text(), Budget.DEFAULT_CHARS - note.length() - 1,
+                    FEWER), result.png(), result.imageTokens());
+        } catch (InterruptedException e) {
+            throw e;
+        } catch (Exception e) {
+            if (save != null) {
+                String reason = Steps.reason(e);
+                throw new ToolException("playtest not saved: " + (playtest == null ? reason : playtest.refused(reason)));
+            }
+            if (replay != null && e instanceof IOException io) {
+                throw new ToolException("cannot replay " + replay + ": " + Steps.reason(io));
+            }
+            throw e;
+        }
+    }
+
+    synchronized String runSaved(Path file) throws InterruptedException {
+        long start = System.nanoTime();
+        Playtest playtest = null;
+        String result;
+        try {
+            List<String> actions = Playtest.read(file);
+            playtest = new Playtest(actions);
+            runActions(actions, List.of(), DEFAULT_BOT, null, true, true, true, playtest);
+            result = playtest.failure();
+            if (result == null) {
+                result = "ok (" + actions.size() + (actions.size() == 1 ? " step, " : " steps, ")
+                        + LogText.seconds((System.nanoTime() - start) / 1_000_000) + ")";
+            }
+        } catch (InterruptedException e) {
+            throw e;
+        } catch (Exception e) {
+            result = playtest == null ? Steps.reason(e) : playtest.refused(Steps.reason(e));
+        }
+        return Playtest.summary(file, result);
+    }
+
+    private Tool.Output runActions(List<String> actions, List<String> join, String name, String gamemode,
+                                   boolean fresh, boolean leave, boolean actionsGiven, Playtest playtest) throws Exception {
         synchronized (slot) {
             if (closed) {
                 throw ToolException.workspaceClosed("player_test did not run");
@@ -116,12 +184,9 @@ public final class PlayerTools implements AutoCloseable {
             throw new ToolException(refused != null ? refused
                     : "the server is not running with the agent. Start it with server_start first.");
         }
-        List<String> actions = args.strings("actions");
-        List<String> join = args.strings("join");
         if (actions.isEmpty() && join.isEmpty()) {
-            throw new ToolException("actions is empty" + (args.has("actions") ? "" : ": give actions, or join to only join"));
+            throw new ToolException("actions is empty" + (actionsGiven ? "" : ": give actions, or join to only join"));
         }
-        String name = args.str("name", "MscTester");
         for (String n : concat(List.of(name), join)) {
             if (!NAME.matcher(n).matches()) {
                 throw new ToolException("name must be 3 to 16 letters, digits or _: " + n);
@@ -139,12 +204,9 @@ public final class PlayerTools implements AutoCloseable {
         join.forEach(n -> bots.putIfAbsent(key(n), n));
         List<String> steps = turns.stream().flatMap(t -> t.lines().stream()).toList();
         // No game mode given: keep the one the game gives its players, which is what a play-test should see.
-        String gamemode = args.str("gamemode", null);
         if (gamemode != null && !List.of("survival", "adventure", "creative").contains(gamemode)) {
             throw new ToolException("gamemode must be survival, adventure or creative");
         }
-        boolean leave = args.bool("leave", false);
-        boolean fresh = args.bool("fresh", false);
         if (fresh && proxy) {
             throw new ToolException("fresh needs the backend's vanilla commands; behind the proxy reset with "
                     + "server_command \"@<backend> ...\"");
@@ -165,7 +227,11 @@ public final class PlayerTools implements AutoCloseable {
         // Every action is read before anything happens (#717): a refusal leaves no player joined, dropped, made op or
         // switched to another game mode, as build_batch checks every block name before it places one.
         try {
-            Bots.check(steps);
+            if (playtest == null) {
+                Bots.check(steps);
+            } else {
+                playtest.check(steps);
+            }
         } catch (IllegalArgumentException e) {
             throw new ToolException(e.getMessage());
         }
@@ -188,71 +254,84 @@ public final class PlayerTools implements AutoCloseable {
         String world = proxy ? null : worlds.isEmpty() ? "world" : worlds.getFirst();
         StringBuilder out = new StringBuilder(backup.isEmpty() ? "" : backup + "\n");
         Map<String, Bot> playing = new LinkedHashMap<>();
-        for (Map.Entry<String, String> b : bots.entrySet()) {
-            Bot bot = live.get(b.getKey());
-            if (bot == null) {
-                bot = join(b.getValue(), proxy, gamemode, out);
-            } else {
-                bot.clearSeen(); // seen objectives count this call's screens, a new bot's join included
-                if (gamemode != null && !proxy) {
-                    // Already joined: said only when the mode was not set, so the actions are not read as in that
-                    // mode (#626).
-                    String mode = gamemode(gamemode, bot.name());
-                    if (!mode.equals(gamemode)) {
-                        out.append(bot.name()).append(": ").append(mode).append('\n');
+        try {
+            for (Map.Entry<String, String> b : bots.entrySet()) {
+                Bot bot = live.get(b.getKey());
+                if (bot == null) {
+                    bot = joining.join(b.getValue(), proxy, gamemode, out);
+                } else {
+                    bot.clearSeen(); // seen objectives count this call's screens, a new bot's join included
+                    if (gamemode != null && !proxy) {
+                        // Already joined: said only when the mode was not set, so the actions are not read as in that
+                        // mode (#626).
+                        String mode = gamemode(gamemode, bot.name());
+                        if (!mode.equals(gamemode)) {
+                            out.append(bot.name()).append(": ").append(mode).append('\n');
+                        }
                     }
                 }
+                playing.put(b.getKey(), bot);
             }
-            playing.put(b.getKey(), bot);
-        }
-        if (fresh) {
-            out.append(Platform.current(config) == Platform.MINESTOM ? freshMinestom(playing, gamemode)
-                    : fresh(playing, gamemode)).append('\n');
-        }
-        // Block, item and score objectives already met count only if this run changes them (ADR 0132).
-        List<GameObjectives.Probe> probes = proxy ? List.of()
-                : playing.values().stream().map(bot -> probe(bot, world)).toList();
-        Set<String> metBefore = proxy ? Set.of() : this.worlds.objectives().metBefore(probes);
-        // One bot: its report as before. Several: a header per turn, each chat line once (the first bot that saw it).
-        Set<String> chat = playing.size() > 1 ? new HashSet<>() : null;
-        Set<String> played = new HashSet<>();
-        Screen shot = null;
-        int shots = 0;
-        for (Turn t : turns) {
-            Bot bot = playing.get(key(t.bot()));
-            play(bot, t.lines(), world, chat, out);
-            played.add(key(t.bot()));
-            List<Screen> views = bot.views();
-            shots += views.size();
-            shot = views.isEmpty() ? shot : views.getLast();
-        }
-        for (Map.Entry<String, Bot> b : playing.entrySet()) {
-            if (!played.contains(b.getKey())) {
-                play(b.getValue(), List.of(), world, chat, out); // joined only: what it saw and where it stands
+            if (fresh) {
+                out.append(Platform.current(config) == Platform.MINESTOM ? freshMinestom(playing, gamemode)
+                        : fresh(playing, gamemode)).append('\n');
+            }
+            // Block, item and score objectives already met count only if this run changes them (ADR 0132).
+            List<GameObjectives.Probe> probes = proxy ? List.of()
+                    : playing.values().stream().map(bot -> probe(bot, world)).toList();
+            Set<String> metBefore = proxy ? Set.of() : this.worlds.objectives().metBefore(probes);
+            // One bot: its report as before. Several: a header per turn, each chat line once (the first bot that saw it).
+            Set<String> chat = playing.size() > 1 ? new HashSet<>() : null;
+            Set<String> played = new HashSet<>();
+            Screen shot = null;
+            int shots = 0;
+            for (Turn t : turns) {
+                Bot bot = playing.get(key(t.bot()));
+                play(bot, t.lines(), world, chat, out, playtest);
+                played.add(key(t.bot()));
+                List<Screen> views = bot.views();
+                shots += views.size();
+                shot = views.isEmpty() ? shot : views.getLast();
+            }
+            for (Map.Entry<String, Bot> b : playing.entrySet()) {
+                if (!played.contains(b.getKey())) {
+                    play(b.getValue(), List.of(), world, chat, out, null); // joined only: what it saw and where it stands
+                }
+            }
+            // Which declared objectives this run reached (ADR 0132); behind a proxy there is no agent to check with.
+            String goals = proxy ? "" : this.worlds.objectives().record(probes, metBefore);
+            if (!goals.isEmpty()) {
+                out.append(goals).append('\n');
+            }
+            String left = null;
+            if (leave) {
+                playing.values().forEach(this::drop);
+                left = playing.size() == 1 ? "left the server" : String.join(", ", playing.values().stream()
+                        .map(Bot::name).toList()) + " left the server";
+            }
+            PlayerView view = shot == null || proxy ? null : screen(shot, world);
+            RenderResult image = view == null ? null : view.image();
+            String viewLine = shot == null ? null : image == null
+                    ? "view: no image behind a proxy (no agent reads the world); " + shot.summary()
+                    : "view: " + image.width() + "x" + image.height() + ", " + shot.summary()
+                            + (shots > 1 ? " (the last of " + shots + " view steps)" : "") + "; " + VIEW_CAPTION
+                            + view.markerLine()
+                            + "\nsaved: " + WorldTools.saveRender(config.dataDir().resolve("renders"), image.png());
+            String tail = viewLine == null ? left : left == null ? viewLine : viewLine + "\n" + left;
+            String text = new Budget.Parts().cut(cut(out)).text(Budget.DEFAULT_CHARS, tail, FEWER);
+            return image == null ? new Tool.Output(text, null, 0) : new Tool.Output(text, image.png(), image.estimatedTokens());
+        } finally {
+            if (leave) {
+                // Include a bot adopted before a join or a fresh rejoin failed.
+                Map<String, Bot> joined = live();
+                bots.keySet().forEach(n -> {
+                    Bot bot = joined.get(n);
+                    if (bot != null) {
+                        drop(bot);
+                    }
+                });
             }
         }
-        // Which declared objectives this run reached (ADR 0132); behind a proxy there is no agent to check with.
-        String goals = proxy ? "" : this.worlds.objectives().record(probes, metBefore);
-        if (!goals.isEmpty()) {
-            out.append(goals).append('\n');
-        }
-        String left = null;
-        if (leave) {
-            playing.values().forEach(this::drop);
-            left = playing.size() == 1 ? "left the server" : String.join(", ", playing.values().stream()
-                    .map(Bot::name).toList()) + " left the server";
-        }
-        PlayerView view = shot == null || proxy ? null : screen(shot, world);
-        RenderResult image = view == null ? null : view.image();
-        String viewLine = shot == null ? null : image == null
-                ? "view: no image behind a proxy (no agent reads the world); " + shot.summary()
-                : "view: " + image.width() + "x" + image.height() + ", " + shot.summary()
-                        + (shots > 1 ? " (the last of " + shots + " view steps)" : "") + "; " + VIEW_CAPTION
-                        + view.markerLine()
-                        + "\nsaved: " + WorldTools.saveRender(config.dataDir().resolve("renders"), image.png());
-        String tail = viewLine == null ? left : left == null ? viewLine : viewLine + "\n" + left;
-        String text = new Budget.Parts().cut(cut(out)).text(Budget.DEFAULT_CHARS, tail, FEWER);
-        return image == null ? new Tool.Output(text, null, 0) : new Tool.Output(text, image.png(), image.estimatedTokens());
     }
 
     /** What a view image shows and leaves out: blocks and signs are read when the call ends, entities at the view step. */
@@ -332,7 +411,7 @@ public final class PlayerTools implements AutoCloseable {
                 console(command);
             }
             drop(bot);
-            b.setValue(joining.join(bot.name(), gamemode));
+            b.setValue(joining.join(bot.name(), false, gamemode, new StringBuilder()));
             String at = spawn == null ? "not moved: no spawn known" : "at " + (saved != null ? "spawn " : "world spawn ")
                     + spawn;
             if (!where.contains(at)) {
@@ -356,7 +435,7 @@ public final class PlayerTools implements AutoCloseable {
         for (Map.Entry<String, Bot> b : playing.entrySet()) {
             Bot bot = b.getValue();
             drop(bot);
-            b.setValue(joining.join(bot.name(), gamemode));
+            b.setValue(joining.join(bot.name(), false, gamemode, new StringBuilder()));
             if (move) {
                 Ops.CommandResult tp = hub.call(Ops.SERVER_COMMAND,
                         new Ops.CommandParams("tp " + bot.name() + " " + spawn.replace(',', ' ')));
@@ -388,12 +467,12 @@ public final class PlayerTools implements AutoCloseable {
         return commands;
     }
 
-    /** Joins a bot again for fresh=true; tests swap in one that needs no server. */
+    /** Tests swap in a join that needs no game server. */
     interface Joining {
-        Bot join(String name, String gamemode) throws Exception;
+        Bot join(String name, boolean proxy, String gamemode, StringBuilder out) throws Exception;
     }
 
-    Joining joining = (name, gamemode) -> join(name, false, gamemode, new StringBuilder());
+    Joining joining = this::join;
 
     /** Consecutive action lines for one bot. */
     record Turn(String bot, List<String> lines) {
@@ -487,11 +566,16 @@ public final class PlayerTools implements AutoCloseable {
      * Runs one bot's lines and adds its report to {@code out}; with {@code chat} (several bots), under the bot's name
      * and without chat lines an earlier report of this call showed. A kick ends the call with what came before it.
      */
-    private void play(Bot bot, List<String> lines, String world, Set<String> chat, StringBuilder out)
-            throws Exception {
+    private void play(Bot bot, List<String> lines, String world, Set<String> chat, StringBuilder out,
+                      Playtest playtest) throws Exception {
         String report;
         try {
-            report = bot.run(lines, world);
+            if (playtest == null) {
+                report = bot.run(lines, world);
+            } else {
+                playtest.startTurn();
+                report = bot.run(lines, world, playtest::result);
+            }
         } catch (IllegalArgumentException e) {
             throw new ToolException(e.getMessage());
         }
@@ -514,6 +598,9 @@ public final class PlayerTools implements AutoCloseable {
                     .add("the test player " + (chat != null ? bot.name() + " " : "") + "was kicked"
                             + (why != null ? ": " + why : "") + "\n").cut(cut(out))
                     .text(Budget.DEFAULT_CHARS - "error: ".length(), null, FEWER));
+        }
+        if (playtest != null) {
+            playtest.finishTurn();
         }
     }
 
