@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
 import org.geysermc.mcprotocollib.network.packet.Packet;
@@ -27,6 +28,7 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.Clien
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetActionBarTextPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetSubtitleTextPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetTitleTextPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetTitlesAnimationPacket;
 
 /**
  * What is on the test player's screen besides the world: boss bars, the sidebar, the last action bar and title, the
@@ -34,6 +36,10 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.Clien
  */
 final class Hud {
     private static final int SIDEBAR_LINES = 15;
+    private static final int SIDEBAR_WIDTH = 40;
+    private static final long ACTIONBAR_MIN_MS = 1000;
+    private static final int TITLE_MAX_TICKS = 200;
+    private static final Pattern RAW_JSON = Pattern.compile("^\\s*[\\[{]\\s*\"(text|translate|color|extra)\"");
     private static final Pattern LEGACY_CODES = Pattern.compile("\u00a7.");
 
     private record Bar(String title, float health, BossBarColor color) {
@@ -56,6 +62,21 @@ final class Hud {
     private String subtitle;
     private String tabHeader;
     private String pack = "none offered";
+    private final LongSupplier clock;
+    private long actionBarAt;
+    private int actionBarFlicker;
+    private String flickerFrom;
+    private String flickerTo;
+    private int titleTicks;
+
+    Hud() {
+        this(System::nanoTime);
+    }
+
+    /** A clock in nanoseconds, so a test can place action bars in time. */
+    Hud(LongSupplier clock) {
+        this.clock = clock;
+    }
 
     /** Take in a packet; false when it is not about the screen. */
     synchronized boolean accept(Packet packet) {
@@ -84,18 +105,22 @@ final class Hud {
                 }
             }
             case ClientboundSetPlayerTeamPacket p -> team(p);
-            case ClientboundSetActionBarTextPacket p -> actionBar = Text.plain(p.getText());
+            case ClientboundSetActionBarTextPacket p -> actionBar(Text.plain(p.getText()));
             case ClientboundSystemChatPacket p -> {
                 if (!p.isOverlay()) {
                     return false;
                 }
-                actionBar = Text.plain(p.getContent());
+                actionBar(Text.plain(p.getContent()));
             }
+            case ClientboundSetTitlesAnimationPacket p -> titleTicks = p.getFadeIn() + p.getStay() + p.getFadeOut();
             // Like the client, a title keeps the subtitle: servers send the subtitle first (Adventure, /title).
             case ClientboundSetTitleTextPacket p -> title = Text.plain(p.getText());
             case ClientboundSetSubtitleTextPacket p -> subtitle = Text.plain(p.getText());
             // The last title stays reported; its subtitle is gone, so the next title shows without it.
-            case ClientboundClearTitlesPacket p -> subtitle = null;
+            case ClientboundClearTitlesPacket p -> {
+                subtitle = null;
+                titleTicks = 0;
+            }
             case ClientboundTabListPacket p -> {
                 String header = Text.plain(p.getHeader());
                 String footer = Text.plain(p.getFooter());
@@ -106,6 +131,20 @@ final class Hud {
             }
         }
         return true;
+    }
+
+    /** A different text inside a second of the last one is gone before a player reads it. */
+    private void actionBar(String text) {
+        long now = clock.getAsLong();
+        if (actionBar != null && !actionBar.equals(text) && (now - actionBarAt) / 1_000_000 < ACTIONBAR_MIN_MS) {
+            actionBarFlicker++;
+            flickerFrom = actionBar;
+            flickerTo = text;
+        }
+        if (!text.equals(actionBar)) {
+            actionBarAt = now;
+        }
+        actionBar = text;
     }
 
     synchronized void pack(String state) {
@@ -194,10 +233,71 @@ final class Hud {
             lines.add("tab list: " + tabHeader);
         }
         lines.add("pack: " + pack);
+        lines.addAll(findings());
         return String.join("\n", lines);
     }
 
+    /** What would read badly on a real client, each with its fix. Measured only: nothing is generated or refused. */
+    private List<String> findings() {
+        List<String> out = new ArrayList<>();
+        List<String> shown = new ArrayList<>(); // text a player reads, for legacy codes and raw JSON
+        for (Bar bar : bars.values()) {
+            shown.add(bar.title());
+            if (bar.title().isEmpty()) {
+                out.add("HUD FINDING: a boss bar has an empty title. Fix: give it a title, or remove the bar.");
+            }
+        }
+        if (sidebar != null) {
+            Map<String, Score> rows = scores.getOrDefault(sidebar, Map.of());
+            if (rows.size() > SIDEBAR_LINES) {
+                out.add("HUD FINDING: the sidebar has " + rows.size() + " lines and a client draws " + SIDEBAR_LINES
+                        + ". Fix: cut it to " + SIDEBAR_LINES + " or fewer, or move the rest to the tab list or a menu.");
+            }
+            int widest = 0;
+            for (Map.Entry<String, Score> row : rows.entrySet()) {
+                String text = lineText(row.getKey(), row.getValue(), false);
+                shown.add(text);
+                widest = Math.max(widest, LEGACY_CODES.matcher(text).replaceAll("").strip().length());
+            }
+            if (widest > SIDEBAR_WIDTH) {
+                out.add("HUD FINDING: a sidebar line is " + widest + " characters wide, over " + SIDEBAR_WIDTH
+                        + ". Fix: shorten it so it does not crowd the screen.");
+            }
+        }
+        shown.add(actionBar);
+        shown.add(title);
+        shown.add(subtitle);
+        shown.add(tabHeader);
+        if (shown.stream().anyMatch(t -> t != null && LEGACY_CODES.matcher(t).find())) {
+            out.add("HUD FINDING: legacy section-sign colour codes in HUD text. Fix: send Components with colours "
+                    + "(Component.text(..., NamedTextColor)), not strings with section signs.");
+        }
+        if (shown.stream().anyMatch(t -> t != null && RAW_JSON.matcher(t).find())) {
+            out.add("HUD FINDING: raw JSON shows as text in the HUD. Fix: deserialize it to a Component "
+                    + "(GsonComponentSerializer) before sending, not the JSON string as text.");
+        }
+        if (actionBarFlicker > 0) {
+            out.add("HUD FINDING: the action bar was replaced " + actionBarFlicker + " time"
+                    + (actionBarFlicker == 1 ? "" : "s") + " within 1 s (\"" + flickerFrom + "\" -> \"" + flickerTo
+                    + "\"). Fix: send it only when the text changes, at most once a second.");
+        }
+        if (title != null && !title.isEmpty() && titleTicks > TITLE_MAX_TICKS) {
+            out.add("HUD FINDING: the title stays " + titleTicks / 20 + " s and nothing cleared it. Fix: shorter "
+                    + "title times (stay 40 to 70 ticks), or clear it with clearTitle.");
+        }
+        if (pack.startsWith("FAILED")) {
+            out.add("HUD FINDING: the resource pack failed (" + pack + "). Fix: serve it at a URL a client reaches, "
+                    + "with the SHA-1 of the file you serve.");
+        }
+        return out;
+    }
+
     private String line(String owner, Score score) {
+        return LEGACY_CODES.matcher(lineText(owner, score, true)).replaceAll("").strip() + " " + score.value();
+    }
+
+    /** The line's words; a colour-code owner is how sidebar plugins name a line, so findings leave it out. */
+    private String lineText(String owner, Score score, boolean withOwner) {
         String text;
         // Sidebar plugins name their lines with colour codes and put the words in a team prefix.
         // Minestom's sidebar sends an empty display and puts the words in the team prefix.
@@ -205,8 +305,9 @@ final class Hud {
             text = score.display();
         } else {
             Team team = teams.get(teamOf.get(owner));
-            text = team == null ? owner : (team.prefix() + owner + team.suffix()).strip();
+            String name = withOwner || team == null ? owner : "";
+            text = team == null ? name : (team.prefix() + name + team.suffix()).strip();
         }
-        return LEGACY_CODES.matcher(text).replaceAll("").strip() + " " + score.value();
+        return text;
     }
 }
