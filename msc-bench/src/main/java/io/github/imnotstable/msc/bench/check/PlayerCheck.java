@@ -36,7 +36,7 @@ import java.util.stream.Stream;
  * previous one ({@code -Dmsc.bot.protocols}, set by the bench's Gradle run).
  *
  * <p>{@code scriptFile} reads the script from a workspace file the agent wrote instead (the game task's own
- * playthrough, ADR 0143): blank lines and {@code #} comments are skipped, and a line that skips play ({@code tp}, a
+ * playthrough, ADR 0144): blank lines and {@code #} comments are skipped, and a line that skips play ({@code tp}, a
  * command, a chat line that is a command) fails the check, so the replay proves the game can be played.
  */
 record PlayerCheck(

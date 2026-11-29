@@ -1,4 +1,4 @@
-# ADR 0143: The benchmark has a game brief, won by the agent's own replayed playthrough
+# ADR 0144: The benchmark has a game brief, won by the agent's own replayed playthrough
 
 Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 5/5 (card MSC-6), within the from-scratch rule
 (ADR 0106): the brief states requirements only, never a design.

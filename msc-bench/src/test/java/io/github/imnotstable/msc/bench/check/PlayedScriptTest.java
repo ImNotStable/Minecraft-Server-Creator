@@ -13,7 +13,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** A player check's {@code scriptFile}: the agent's own playthrough, replayed only when it plays (ADR 0143). */
+/** A player check's {@code scriptFile}: the agent's own playthrough, replayed only when it plays (ADR 0144). */
 class PlayedScriptTest {
 
     @TempDir
