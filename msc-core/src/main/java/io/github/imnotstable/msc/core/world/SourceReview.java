@@ -48,7 +48,7 @@ public final class SourceReview {
     /** A method header's name; constructors (capitalised) and control statements are skipped by the caller. */
     private static final Pattern METHOD = Pattern.compile("(\\w+)\\s*\\([^()]*\\)\\s*(?:throws\\s+[\\w.,\\s]+)?$");
     private static final Pattern CONTROL = Pattern.compile("if|for|while|switch|catch|synchronized|try|return|new");
-    private static final Pattern ROUND = Pattern.compile("(?i)(re)?start|begin|round|reset|countdown|wave|game");
+    private static final Pattern ROUND = Pattern.compile("(?i)restart|round|reset|countdown|wave|begin(?:round|game)|newgame|startgame");
     private static final Pattern STATE = Pattern.compile("(?:Map|Set)<\\s*(?:UUID|Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern PLAYER_KEY = Pattern.compile("(?:Map|Set)<\\s*(?:Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern QUIT = Pattern.compile("PlayerQuitEvent|PlayerDisconnectEvent|PlayerLoggedOutEvent|\\.DISCONNECT\\b|\\bDisconnectEvent");
@@ -188,9 +188,9 @@ public final class SourceReview {
         }
         Matcher rt = REPEATING.matcher(text);
         while (!STOPS.matcher(text).find() && rt.find()) {
-            String method = method(enclosing(blocks, rt.start()));
+            String method = roundMethod(blocks, rt.start());
             // "-".repeat(30) builds a banner line in many a round start; it is String.repeat, not a timer.
-            if (method != null && ROUND.matcher(method).find() && text.charAt(rt.start() - 1) != '"') {
+            if (method != null && text.charAt(Math.max(0, rt.start() - 1)) != '"') {
                 out.add(new Finding("round-timer", where(name, text, rt.start()), "a repeating task is started in " + method
                         + " and nothing cancels the previous one, so each restart adds another timer (a countdown ticks twice as fast after one restart)",
                         "keep the task in a field and cancel it before starting a new one, and when the round ends"));
@@ -290,12 +290,13 @@ public final class SourceReview {
         return out;
     }
 
-    /** The name of the innermost method among {@code headers}, or null; a constructor or anonymous class is not a method. */
-    private static String method(List<String> headers) {
+    /** The innermost method around {@code pos} when its name says it starts or resets a round, else null. */
+    private static String roundMethod(List<Block> blocks, int pos) {
+        List<String> headers = enclosing(blocks, pos);
         for (int i = headers.size() - 1; i >= 0; i--) {
             Matcher m = METHOD.matcher(headers.get(i));
             if (m.find() && !CONTROL.matcher(m.group(1)).matches() && Character.isLowerCase(m.group(1).charAt(0))) {
-                return m.group(1);
+                return ROUND.matcher(m.group(1)).find() ? m.group(1) : null;
             }
         }
         return null;

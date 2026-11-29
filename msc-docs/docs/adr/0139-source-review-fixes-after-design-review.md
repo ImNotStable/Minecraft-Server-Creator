@@ -32,9 +32,11 @@ have, the guide promising a way to keep a finding that did not exist, and `famil
 7. **`player-key`** (added later): a `Map` or `Set` field keyed by `Player`, `ServerPlayer` or `ServerPlayerEntity`
    (a `WeakHashMap` too), in a project with a join or quit handler, is listed: a rejoining player is a new object, so
    the state is lost and the old object leaks. The fix names the platform's UUID getter.
-8. **`round-timer`** (added later): a repeating task (the `task-leak` pattern) started in a method whose name has
-   start, restart, begin, round, reset, countdown, wave or game, in a file with no cancel, is listed: each restart
-   adds another timer. The method is the innermost enclosing one; constructors and `"...".repeat(` are skipped.
+8. **`round-timer`** (added later): a repeating task (the `task-leak` pattern) started in a round-scope method, in a
+   file with no cancel, is listed: each restart adds another timer. A round-scope method is the innermost enclosing
+   one whose name has restart, round, reset, countdown, wave, beginRound/beginGame, newGame or startGame; bare
+   `start` and `game` are left out, since `startScoreboard()` or `updateGameBoard()` run once for the server's life.
+   Constructors and `"...".repeat(` are skipped.
 
 ## Consequences
 

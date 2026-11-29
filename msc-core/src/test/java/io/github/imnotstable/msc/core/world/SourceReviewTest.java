@@ -43,9 +43,9 @@ class SourceReviewTest {
         assertThat(scan(paper("void load() { Files.readString(null); }"))).isEmpty();
     }
 
-    @Test
+    @Test // also: a server-lifetime start() timer is not a round timer
     void blockingInASyncRepeatingTaskIsFlagged() throws IOException {
-        assertThat(checks(scan(paper("void watch() { getServer().getScheduler().runTaskTimer(this, () -> {\n"
+        assertThat(checks(scan(paper("void start() { getServer().getScheduler().runTaskTimer(this, () -> {\n"
                 + " new URL(\"x\").openStream(); }, 0, 20); }")))).containsExactly("blocking");
     }
 
