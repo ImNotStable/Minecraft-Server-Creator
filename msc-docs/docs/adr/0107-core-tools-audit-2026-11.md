@@ -60,6 +60,8 @@ twice, waits, log modes, plugin ids, workspace switches, Minestom setup):
 
 13. A failed `dev_cycle` build no longer repeats `BUILD FAILED in`, nor carries Gradle's "[Incubating] Problems report"
     line or the "(registered by plugin class ...)" suffix: the compiler errors and the failed task stay.
+    Later (proposal 47): a failed object assert (JUnit `expected: <A> but was: <B>`, AssertJ's two lines) shows both
+    values from their first difference and says where; other lines over 300 characters are cut in the middle.
 14. `build_undo`'s description says it also lists, saves and restores world backups; `player_test`'s says what a
     missed jump means ("hard for players too").
 

@@ -179,12 +179,13 @@ downloaded with a matching SHA-1. 32 calls, 4,645 result tokens in total; the te
    `GameConfigTest` had to become an `@EnvTest`. Dropped (the game templates are gone: bare templates, ADR 0073, b2c557a3). Was: give `Kit` a `custom(material, model,
    name)` helper and make `GameConfigTest` an `@EnvTest` from the start.
 8. **`world_render` drew vanilla colours for retextured magma.** The pack overrides `minecraft:block/magma`, the
-   client's name for the magma block texture; the renderer probably looks up `block/magma_block`. Open, for the
-   renderer.
+   client's name for the magma block texture; the renderer looked up `block/magma_block`. Fixed: blockstate and
+   model from the pack and the client jar (MSC_CLIENT_JAR), else name rules incl. `<x>_block` -> `<x>` (proposal 46).
 9. **`dev_cycle` said "no agent connected"** once on a fast restart although the agent connected a moment later
    (the next `pack` call reached it). Fixed (#53: the start waits a little for an expected agent, `ServerManager.java:387`).
 10. **The `dev_cycle` failure output printed whole `ItemStack` dumps** (3,239 characters for two failed asserts).
-    Open, for R9.
+    Fixed (proposal 47): a failed object assert shows both values from their first difference and says where, and
+    any other line over 300 characters is cut in the middle, so every failed test's name stays in the budget.
 
 Not checked: how the pack looks in a real client (needs the owner's client).
 

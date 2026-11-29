@@ -39,10 +39,12 @@ final class Looks {
     private final TextureSource textures;
     private final Map<String, Optional<Look>> cache = new ConcurrentHashMap<>();
     private final Map<String, Optional<Tex>> texCache = new ConcurrentHashMap<>();
+    private volatile ModelTextures models;
     private long stamp;
 
     Looks(TextureSource textures) {
         this.textures = textures;
+        this.models = new ModelTextures(textures);
         this.stamp = textures.stamp();
     }
 
@@ -54,6 +56,7 @@ final class Looks {
                 // Textures were added or changed: forget every look and lookup, misses included.
                 cache.clear();
                 texCache.clear();
+                models = new ModelTextures(textures);
                 stamp = now;
             }
         }
@@ -94,6 +97,11 @@ final class Looks {
         if (name.equals("water") || name.equals("lava")) {
             return texture(state.namespace(), name + "_still");
         }
+        // The block's own model names its textures (magma_block uses block/magma); the name guess is the fallback.
+        Tex modelled = models.texture(state, kind).map(ref -> textureAt(ref.namespace(), ref.path())).orElse(null);
+        if (modelled != null) {
+            return modelled;
+        }
         for (String candidate : BlockColors.candidates(name)) {
             if (kind == BlockColors.SIDE && (state.is("half", "upper") || state.is("half", "lower"))) {
                 Tex half = texture(state.namespace(), candidate + (state.is("half", "upper") ? "_top" : "_bottom"));
@@ -112,9 +120,15 @@ final class Looks {
     }
 
     private Tex texture(String namespace, String blockTexture) {
-        return texCache.computeIfAbsent(namespace + ":" + blockTexture, key -> textures
-                .texture(namespace, "block/" + blockTexture)
-                .map(image -> toTex(image, TINTS.get(blockTexture)))).orElse(null);
+        return textureAt(namespace, "block/" + blockTexture);
+    }
+
+    /** A texture by its path below {@code textures/}; tinted when it is a grass, foliage or water texture. */
+    private Tex textureAt(String namespace, String path) {
+        Integer tint = path.startsWith("block/") ? TINTS.get(path.substring("block/".length())) : null;
+        return texCache.computeIfAbsent(namespace + ":" + path, key -> textures
+                .texture(namespace, path)
+                .map(image -> toTex(image, tint))).orElse(null);
     }
 
     /** Converts to ARGB pixels, keeps the first frame of animated strips, and applies a biome-style tint. */
