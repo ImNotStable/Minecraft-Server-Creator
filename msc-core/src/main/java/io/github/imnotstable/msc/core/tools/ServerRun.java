@@ -15,6 +15,8 @@ import io.github.imnotstable.msc.core.texture.ResourcePack;
 import io.github.imnotstable.msc.core.tool.Args;
 import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.ToolException;
+import io.github.imnotstable.msc.core.world.Coords;
+import io.github.imnotstable.msc.core.world.WorldService;
 import io.github.imnotstable.msc.process.ServerPropertiesFile;
 import io.github.imnotstable.msc.protocol.op.Ops;
 import io.github.imnotstable.msc.protocol.transport.CoreServer;
@@ -41,6 +43,7 @@ final class ServerRun {
     private final ServerSetup setup;
     private final EulaPrompts eula;
     private final LogMarks marks;
+    private final WorldService world;
 
     /**
      * A start report as parts of a result (#473): its header lines, then the startup log cut to its share; and how
@@ -53,7 +56,7 @@ final class ServerRun {
     static final String HEADER_CUT = "The startup log is in server_logs.";
 
     ServerRun(CoreConfig config, AgentHub hub, ServerManager server, ResourcePack pack, PackPublisher publisher,
-              ServerSetup setup, EulaPrompts eula, LogMarks marks) {
+              ServerSetup setup, EulaPrompts eula, LogMarks marks, WorldService world) {
         this.config = config;
         this.hub = hub;
         this.server = server;
@@ -62,6 +65,7 @@ final class ServerRun {
         this.setup = setup;
         this.eula = eula;
         this.marks = marks;
+        this.world = world;
     }
 
     static final String ACCEPT_EULA = "write the user's EULA acceptance";
@@ -197,6 +201,28 @@ final class ServerRun {
         return server.network().start(config.serverDir(), config.javaCommand(), Duration.ofSeconds(timeoutSeconds));
     }
 
+    /**
+     * Read before a stop of the running server: on Minestom, which keeps no world, the line naming the edits that
+     * stop loses (ADR 0150); otherwise null.
+     */
+    String lostBuilds() {
+        return lostBuilds(server.platform(), world.applied());
+    }
+
+    static String lostBuilds(Platform platform, WorldService.Applied applied) {
+        if (platform != Platform.MINESTOM || applied == null) {
+            return null;
+        }
+        List<String> ids = applied.ids();
+        String edits = ids.size() <= 3 ? String.join(", ", ids)
+                : ids.getFirst() + " to " + ids.getLast() + " (" + ids.size() + " edits)";
+        BlockPos min = applied.box().min();
+        return String.format(java.util.Locale.ROOT, "Minestom keeps no world: the %,d blocks build tools set this run "
+                + "(edits %s, region %s) are gone after this stop; structure_save that region to a .schem and place "
+                + "it in main with Structures.place at its min corner %d,%d,%d", applied.blocks(), edits,
+                Coords.show(applied.box()), min.x(), min.y(), min.z());
+    }
+
     String stop(Args args) throws InterruptedException {
         // Checked first: another live session's server and its pack host are that session's (ADR 0037).
         server.checkNoOtherSession();
@@ -209,12 +235,14 @@ final class ServerRun {
     }
 
     private String stopProxy() throws InterruptedException {
+        String lost = lostBuilds();
         // The whole stop again, also on a leftover that resisted before: the user asked for exactly this (#408).
         Ended ended = end(true, true);
         if (ended.own()) {
             // Detached earlier in this session: its pack host goes with it, as server_detach promises.
-            return LogText.join(ended.host().own() ? "server stopped, and the pack host it kept running"
-                    : "server stopped", ended.host().note());
+            String stopped = ended.host().own() ? "server stopped, and the pack host it kept running" : "server stopped";
+            // One line with the stop: server_stop's result keeps its documented line count.
+            return LogText.join(lost == null ? stopped : stopped + "; " + lost, ended.host().note());
         }
         String note = ended.note();
         return note != null ? note : "server was not running";

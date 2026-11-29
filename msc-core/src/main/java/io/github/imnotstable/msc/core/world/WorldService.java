@@ -10,6 +10,7 @@ import io.github.imnotstable.msc.protocol.op.Ops;
 import io.github.imnotstable.msc.protocol.transport.CoreServer;
 import io.github.imnotstable.msc.protocol.transport.OpException;
 import io.github.imnotstable.msc.protocol.world.BlockGrid;
+import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -646,6 +647,34 @@ public final class WorldService {
      */
     private void forgetEnded() {
         edits.values().removeIf(e -> ended(e.run()));
+    }
+
+    /** The edits still applied in the server run going on now: their ids, positions set, and the box around them. */
+    public record Applied(List<String> ids, long blocks, Region box) {
+    }
+
+    /** The edits of the current server run still applied (ADR 0150), or null when there are none. */
+    public synchronized Applied applied() {
+        forgetEnded();
+        List<String> ids = new ArrayList<>();
+        long blocks = 0;
+        Region box = null;
+        for (Map.Entry<String, Edit> e : edits.entrySet()) {
+            Region r = e.getValue().where().box();
+            ids.add(e.getKey());
+            blocks += e.getValue().where().cells().cardinality();
+            // The box is of the first edit's world; edits in another world still count in ids and blocks.
+            if (box == null) {
+                box = r;
+            } else if (box.world().equals(r.world())) {
+                BlockPos lo = new BlockPos(Math.min(box.min().x(), r.min().x()), Math.min(box.min().y(), r.min().y()),
+                        Math.min(box.min().z(), r.min().z()));
+                BlockPos hi = new BlockPos(Math.max(box.max().x(), r.max().x()), Math.max(box.max().y(), r.max().y()),
+                        Math.max(box.max().z(), r.max().z()));
+                box = new Region(box.world(), lo, hi);
+            }
+        }
+        return ids.isEmpty() ? null : new Applied(ids, blocks, box);
     }
 
     /**

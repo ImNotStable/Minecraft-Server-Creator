@@ -121,7 +121,9 @@ class MinestomEndToEndTest {
         Path main = workspace.resolve("game/src/main/java/com/example/e2egame/E2eGameServer.java");
         Files.writeString(main, Files.readString(main).replace("        server.start(",
                 "        System.out.println(\"e2e edit loaded\");\n        server.start("));
-        assertThat(ok(core, "dev_cycle", BUILD, "project", "game").text()).contains("server ready");
+        // The restart drops the build, and the result names it (ADR 0150).
+        assertThat(ok(core, "dev_cycle", BUILD, "project", "game").text()).contains("server ready")
+                .contains("Minestom keeps no world: the ");
         assertThat(ok(core, "world_slice", SHORT, "region", "6,-57,6 6,-57,6").text()).doesNotContain("glowstone");
 
         // The server's own output, as the AI reads it; the edit's line is in it.
