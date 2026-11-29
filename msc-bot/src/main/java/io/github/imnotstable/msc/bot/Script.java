@@ -280,7 +280,6 @@ final class Script {
         String run(TestPlayer p);
     }
 
-    /** An action done at once, then a few ticks of waiting so its effects show up in the report. */
     /** A report that, right after a join, first waits for the join kit: the inventory comes a tick or so later. */
     private static Step afterKit(String text, Act act) {
         return new Step(text) {
@@ -300,6 +299,7 @@ final class Script {
         };
     }
 
+    /** An action done at once, then a few ticks of waiting so its effects show up in the report. */
     private static Step once(String text, Act act, int settleTicks) {
         return new Step(text) {
             private String done;
