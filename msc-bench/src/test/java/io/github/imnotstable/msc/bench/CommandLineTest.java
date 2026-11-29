@@ -265,25 +265,25 @@ class CommandLineTest {
             "list", List.of("--tasks-dir"),
             "run", List.of("--tasks", "--modes", "--repeat", "--model", "--isolate", "--out", "--tasks-dir", "--config"),
             "check", List.of("--tasks-dir", "--config"),
-            "report", List.of()));
+            "report", List.of(), "village", List.of()));
     /** Every flag, and the ones that take no value. */
     private static final List<String> ALL_FLAGS = TAKES.get("run");
     private static final Set<String> NO_VALUE = Set.of("--isolate");
     /** Each command's positional arguments, given right. */
     private static final Map<String, List<String>> POSITIONAL = Map.of("list", List.of(), "run", List.of(),
-            "check", List.of("t1", "@ws"), "report", List.of("@good/crlf"));
+            "check", List.of("t1", "@ws"), "report", List.of("@good/crlf"), "village", List.of("pairs", "@field.json"));
 
     /** Arguments with {@code @x} as the path of {@code x} in the test folder; then what the refusal says. */
     static Stream<Arguments> refusals() {
         List<Arguments> rows = new ArrayList<>();
         // Wrong for every command alike.
-        for (String command : List.of("list", "run", "check", "report")) {
+        for (String command : List.of("list", "run", "check", "report", "village")) {
             rows.add(row(command + " --nope", "unknown option --nope", command, "--nope"));
         }
         rows.add(row("run --tasks", "--tasks needs a value", "run", "--tasks"));
         rows.add(row("run --config", "--config needs a value", "run", "--config"));
         rows.add(row("check --config", "--config needs a value", "check", "t1", "@ws", "--config"));
-        rows.add(row("unknown command", "unknown command lst; the commands are list, run, check, report", "lst"));
+        rows.add(row("unknown command", "unknown command lst; the commands are list, run, check, report, village", "lst"));
         rows.add(row("unknown command with a flag", "unknown command lst", "lst", "--repeat", "2"));
         // #609: every command crossed with every flag. A flag the command does not take is refused, even without its
         // value; one it takes is refused when given twice, naming how to give it once.
