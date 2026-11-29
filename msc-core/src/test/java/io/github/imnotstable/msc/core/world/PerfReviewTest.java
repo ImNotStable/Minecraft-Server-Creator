@@ -67,6 +67,15 @@ class PerfReviewTest {
         assertThat(PerfReview.dimension("mygame:arena", "world")).isEqualTo("mygame:arena");
         assertThat(PerfReview.dimension("Lobby", "world")).isEqualTo("minecraft:lobby");
         assertThat(PerfReview.heightBox("mygame:arena")).isEqualTo("y=-2032,dy=4063");
+        List<Ops.EntityInfo> farm = new ArrayList<>();
+        for (int i = 0; i < 51; i++) {
+            farm.add(entity("minecraft:cow", 1, 1));
+        }
+        assertThat(PerfReview.entities(farm, 51, "lobby", PerfReview.dimension("lobby", "world"))).singleElement()
+                .asString().contains("\"execute in minecraft:lobby run kill @e[type=minecraft:cow,x=0,z=0,"
+                        + "y=-2032,dy=4063,dx=15,dz=15]");
+        assertThat(PerfReview.summary(0, 0, List.of("w", "a", "b", "c", "d", "e", "f")))
+                .endsWith("in w, a, b, c, d and 2 more");
         assertThat(PerfReview.summary(70, 3, List.of("world", "world_nether")))
                 .isEqualTo("70 entities and 3 items in loaded chunks within 1024 blocks of 0,0 in world, world_nether");
     }

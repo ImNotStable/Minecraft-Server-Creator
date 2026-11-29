@@ -40,6 +40,8 @@ public final class PerfReview {
     static final int BLOCK_ENTITIES_PER_CHUNK = 100;
     static final int ITEM_ENTITIES = 200;
     static final int FORCED_CHUNKS = 64;
+    /** Worlds named in the summary line; more (many plugin lobbies) are counted. */
+    static final int SUMMARY_WORLDS = 5;
     /** Worst chunks named per finding. */
     static final int WORST = 3;
     /** Region files read in all, newest first: a big generated world has thousands, the loaded area is recent. */
@@ -81,8 +83,16 @@ public final class PerfReview {
             // are built far from spawn.
             Region around = new Region(name, new BlockPos(-SEARCH_HALF, -4096, -SEARCH_HALF),
                     new BlockPos(SEARCH_HALF - 1, 4095, SEARCH_HALF - 1));
-            Ops.EntitiesResult all = world.entityInfos(around, null, Ops.EntitiesResult.MAX_ENTITIES);
-            int dropped = world.entityInfos(around, "minecraft:item", 1).total();
+            Ops.EntitiesResult all;
+            int dropped;
+            try {
+                all = world.entityInfos(around, null, Ops.EntitiesResult.MAX_ENTITIES);
+                dropped = world.entityInfos(around, "minecraft:item", 1).total();
+            } catch (RuntimeException e) {
+                // One world the agent cannot search (unloaded, a mod's odd level) must not hide the others' findings.
+                measured.add(name + ": entities not read (" + e.getMessage() + ")");
+                continue;
+            }
             String dimension = dimension(name, worlds.getFirst());
             findings.addAll(entities(all.entities(), all.total(), name, dimension));
             findings.addAll(items(dropped, name, dimension));
@@ -152,7 +162,9 @@ public final class PerfReview {
     /** What the entity counts cover: loaded chunks near 0,0 only, so a farm far out is not seen. */
     static String summary(int entities, int items, List<String> worlds) {
         return entities + " entities and " + items + " items in loaded chunks within " + SEARCH_HALF
-                + " blocks of 0,0 in " + String.join(", ", worlds);
+                + " blocks of 0,0 in " + (worlds.size() <= SUMMARY_WORLDS ? String.join(", ", worlds)
+                : String.join(", ", worlds.subList(0, SUMMARY_WORLDS)) + " and " + (worlds.size() - SUMMARY_WORLDS)
+                        + " more");
     }
 
     /**
