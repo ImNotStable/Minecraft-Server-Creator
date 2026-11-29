@@ -1,0 +1,435 @@
+package io.github.imnotstable.msc.core.world;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import io.github.imnotstable.msc.process.AtomicFile;
+import io.github.imnotstable.msc.protocol.world.BlockPos;
+import io.github.imnotstable.msc.protocol.world.Region;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * A game's objectives (ADR 0131), in the plan ledger's folder ({@code .msc/objectives.json}): the agent names each in
+ * its own words with a check it picks, and {@code player_test} records which ones its bot reached. MSC only measures:
+ * it never writes an objective. A code change ({@code dev_cycle}) reopens every reached objective, as an edit reopens a
+ * passed build review (ADR 0096), and {@code msc_status} and {@code dev_cycle} list the open ones. List only, no gate.
+ */
+public final class GameObjectives {
+    /** The file in a workspace's {@code .msc} folder, beside the build ledger. */
+    public static final String FILE = "objectives.json";
+    static final int MAX = 30;
+    static final int MAX_NAME = 40;
+    static final int MAX_CHECK = 200;
+    /** Open objectives a status line names before it points at the full list. */
+    static final int SHOWN = 8;
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final Pattern LINE = Pattern.compile("^\\s*(?:[-*]|\\d+[.)])?\\s*([^:\\n]{1,40}):\\s*(.+)$");
+    private static final Pattern SCORE = Pattern.compile("(\\S+)\\s+(\\S+)\\s*(>=|<=|=|>|<)\\s*(-?\\d+)");
+    private static final Pattern SCORE_ANSWER = Pattern.compile("has (-?\\d+) \\[");
+    private static final String CHECKS = "region x,y,z x,y,z [world], block x,y,z id[props] [world], item id, "
+            + "or score objective holder >=N (holder @bot is the test player)";
+    static final String REOPENED = "reached before the last code change";
+
+    /**
+     * One objective. {@code reached}: the date a bot last reached it, null if never; {@code stale}: a code change came
+     * after; {@code walk}: why no walkable path leads from spawn to its region, null when one does or it is no region.
+     */
+    record Objective(String name, String check, String reached, boolean stale, String walk) {
+        boolean open() {
+            return reached == null || stale;
+        }
+    }
+
+    /** What the file holds: where players start (for the walk check) and the objectives. */
+    record Data(String spawn, List<Objective> objectives) {
+        Data {
+            objectives = objectives == null ? new ArrayList<>() : new ArrayList<>(objectives);
+        }
+    }
+
+    /** What a check needs from the game after a {@code player_test} run. */
+    public interface Probe {
+        /** The test player's name, for {@code @bot}. */
+        String player();
+
+        /** The world the test player plays in, for checks that name none. */
+        String world();
+
+        /** Feet blocks the player stood in this run, as "world x y z". */
+        Set<String> visited();
+
+        /** Item ids the player carries. */
+        Set<String> carried();
+
+        /** The block state at one position. */
+        String block(String world, BlockPos pos) throws Exception;
+
+        /** A console command's answer. */
+        String command(String line) throws Exception;
+
+        /** Null when a player at {@code spawn} can walk into {@code goal}, else why not. */
+        String walk(BlockPos spawn, Region goal) throws Exception;
+    }
+
+    private final Supplier<Path> file;
+    private final Clock clock;
+
+    /** {@code file} gives the path each time (the workspace can change); null keeps nothing. */
+    public GameObjectives(Supplier<Path> file) {
+        this(file, Clock.systemUTC());
+    }
+
+    GameObjectives(Supplier<Path> file, Clock clock) {
+        this.file = file;
+        this.clock = clock;
+    }
+
+    public static GameObjectives none() {
+        return new GameObjectives(() -> null);
+    }
+
+    /**
+     * Saves the objectives, one per line {@code "name: check"}, with an optional {@code "spawn: x,y,z"} line. An
+     * objective kept under the same name and check keeps what was reached. Throws with the line it cannot read.
+     */
+    public synchronized String declare(String text) {
+        Path path = file.get();
+        if (path == null) {
+            throw new IllegalArgumentException("no workspace: objectives are kept in its .msc folder");
+        }
+        String spawn = null;
+        Map<String, String> checks = new LinkedHashMap<>();
+        for (String raw : text.split("\\R")) {
+            if (raw.isBlank()) {
+                continue;
+            }
+            Matcher m = LINE.matcher(raw);
+            if (!m.matches()) {
+                throw new IllegalArgumentException("\"" + raw.strip() + "\": write \"name: check\", the check one of "
+                        + CHECKS);
+            }
+            String name = m.group(1).strip();
+            String check = m.group(2).strip();
+            if (name.equalsIgnoreCase("spawn")) {
+                BlockPos at = Coords.pos(check);
+                spawn = Coords.show(at);
+                continue;
+            }
+            if (check.length() > MAX_CHECK) {
+                throw new IllegalArgumentException(name + ": the check is longer than " + MAX_CHECK + " characters");
+            }
+            parse(check, "world");
+            if (checks.put(name, check) != null) {
+                throw new IllegalArgumentException("two objectives named " + name);
+            }
+        }
+        if (checks.isEmpty()) {
+            throw new IllegalArgumentException("no objectives: one line per objective, \"name: check\", the check one "
+                    + "of " + CHECKS);
+        }
+        if (checks.size() > MAX) {
+            throw new IllegalArgumentException(checks.size() + " objectives; at most " + MAX);
+        }
+        Data old = readOrEmpty(path);
+        List<Objective> kept = new ArrayList<>();
+        checks.forEach((name, check) -> {
+            Objective same = old.objectives().stream().filter(o -> o.name().equals(name) && o.check().equals(check))
+                    .findFirst().orElse(null);
+            kept.add(same != null ? same : new Objective(name, check, null, false, null));
+        });
+        String failed = write(path, new Data(spawn, kept));
+        if (failed != null) {
+            throw new IllegalArgumentException("objectives not saved: " + failed);
+        }
+        return "objectives saved in " + path + ": " + String.join(", ", checks.keySet())
+                + (spawn == null ? "\nadd \"spawn: x,y,z\" (where players start) for a walk check of each region" : "")
+                + "\nplayer_test records which ones the bot reaches; msc_status lists the rest";
+    }
+
+    /** Every objective with its state; empty when none were declared. */
+    public synchronized String list() {
+        Data data = readQuietly();
+        if (data == null || data.objectives().isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder("game objectives" + (data.spawn() == null ? "" : " (spawn "
+                + data.spawn() + ")") + ":");
+        for (Objective o : data.objectives()) {
+            out.append("\n- ").append(o.name()).append(" (").append(o.check()).append("): ").append(state(o));
+            if (o.walk() != null) {
+                out.append("; no walkable path from spawn: ").append(firstLine(o.walk()));
+            }
+        }
+        return out.toString();
+    }
+
+    /** The open objectives and walk findings for msc_status and dev_cycle; empty when there are none. */
+    public synchronized String line() {
+        Data data = readQuietly();
+        if (data == null) {
+            return "";
+        }
+        List<Objective> open = data.objectives().stream().filter(o -> o.open() || o.walk() != null).toList();
+        if (open.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder("game objectives not played through (" + open.size() + "; the game is "
+                + "not done until a player_test bot reaches each after the last code change):");
+        for (int i = 0; i < open.size(); i++) {
+            if (i == SHOWN) {
+                out.append("\n- ").append(open.size() - SHOWN).append(" more: msc_status builds=true");
+                break;
+            }
+            Objective o = open.get(i);
+            out.append("\n- ").append(o.name()).append(": ").append(o.open() ? state(o) : "reached");
+            if (o.walk() != null) {
+                out.append("; no walkable path from spawn: ").append(firstLine(o.walk()));
+            }
+        }
+        return out.toString();
+    }
+
+    /** A code change: every reached objective must be reached again. */
+    public synchronized void codeChanged() {
+        Path path = file.get();
+        Data data = readQuietly();
+        if (data == null || data.objectives().stream().noneMatch(o -> o.reached() != null && !o.stale())) {
+            return;
+        }
+        List<Objective> all = data.objectives().stream()
+                .map(o -> o.reached() == null ? o : new Objective(o.name(), o.check(), o.reached(), true, o.walk()))
+                .toList();
+        write(path, new Data(data.spawn(), all));
+    }
+
+    /**
+     * After a player_test run: checks each objective against the game, records the ones reached, and runs the walk
+     * check for each region. Returns lines for the result; empty when no objectives were declared.
+     */
+    public synchronized String record(Probe probe) {
+        Path path = file.get();
+        Data data = readQuietly();
+        if (data == null || data.objectives().isEmpty()) {
+            return "";
+        }
+        BlockPos spawn = data.spawn() == null ? null : Coords.pos(data.spawn());
+        List<Objective> all = new ArrayList<>();
+        List<String> reached = new ArrayList<>();
+        List<String> open = new ArrayList<>();
+        List<String> findings = new ArrayList<>();
+        for (Objective o : data.objectives()) {
+            Check check = parse(o.check(), probe.world());
+            String miss;
+            try {
+                miss = check.miss(probe);
+            } catch (Exception e) {
+                miss = "could not check: " + e.getMessage();
+            }
+            String walk = o.walk();
+            if (spawn != null && check instanceof InRegion r) {
+                try {
+                    walk = probe.walk(spawn, r.region());
+                } catch (Exception e) {
+                    walk = null; // not checkable (too far to read at once): no finding rather than a wrong one
+                }
+                if (walk != null) {
+                    findings.add(o.name() + ": no walkable path from spawn " + data.spawn() + ": " + firstLine(walk));
+                }
+            }
+            if (miss == null) {
+                reached.add(o.name());
+                all.add(new Objective(o.name(), o.check(), today(), false, walk));
+            } else {
+                open.add(o.name() + " (" + miss + ")");
+                all.add(new Objective(o.name(), o.check(), o.reached(), o.stale(), walk));
+            }
+        }
+        String failed = write(path, new Data(data.spawn(), all));
+        StringBuilder out = new StringBuilder("objectives reached: ")
+                .append(reached.isEmpty() ? "none" : String.join(", ", reached));
+        if (!open.isEmpty()) {
+            out.append("\nobjectives not reached: ").append(String.join("; ", open));
+        }
+        for (String f : findings) {
+            out.append('\n').append(f);
+        }
+        if (failed != null) {
+            out.append("\nobjectives not saved: ").append(failed);
+        }
+        return out.toString();
+    }
+
+    private static String state(Objective o) {
+        return o.reached() == null ? "never reached" : o.stale() ? REOPENED + " (" + o.reached() + ")"
+                : "reached " + o.reached();
+    }
+
+    private static String firstLine(String text) {
+        return text.replace('\n', ' ').strip();
+    }
+
+    /** A check the agent picked; {@code miss} is null when the game meets it, else what the bot found. */
+    sealed interface Check permits InRegion, HasItem, BlockIs, Score {
+        String miss(Probe probe) throws Exception;
+    }
+
+    record InRegion(Region region) implements Check {
+        @Override
+        public String miss(Probe probe) {
+            for (String v : probe.visited()) {
+                String[] p = v.split(" ");
+                if (p.length == 4 && p[0].equals(region.world()) && region.contains(Integer.parseInt(p[1]),
+                        Integer.parseInt(p[2]), Integer.parseInt(p[3]))) {
+                    return null;
+                }
+            }
+            return "the bot never stood in it this run";
+        }
+    }
+
+    record HasItem(String id) implements Check {
+        @Override
+        public String miss(Probe probe) {
+            return probe.carried().contains(id) ? null : "the bot does not carry " + id;
+        }
+    }
+
+    record BlockIs(String world, BlockPos pos, String id, List<String> props) implements Check {
+        @Override
+        public String miss(Probe probe) throws Exception {
+            String state = String.valueOf(probe.block(world, pos));
+            List<String> has = GameObjectives.props(state);
+            boolean same = BlockNames.brief(BlockNames.id(state)).equals(id) && has.containsAll(props);
+            return same ? null : Coords.show(pos) + " is " + BlockNames.brief(String.valueOf(state));
+        }
+    }
+
+    record Score(String objective, String holder, String op, int value) implements Check {
+        @Override
+        public String miss(Probe probe) throws Exception {
+            String who = holder.equals("@bot") ? probe.player() : holder;
+            String answer = String.valueOf(probe.command("scoreboard players get " + who + " " + objective));
+            Matcher m = SCORE_ANSWER.matcher(answer);
+            if (!m.find()) {
+                return "no " + objective + " score for " + who;
+            }
+            int v = Integer.parseInt(m.group(1));
+            boolean met = switch (op) {
+                case ">=" -> v >= value;
+                case "<=" -> v <= value;
+                case ">" -> v > value;
+                case "<" -> v < value;
+                default -> v == value;
+            };
+            return met ? null : objective + " is " + v;
+        }
+    }
+
+    /** Reads a check; {@code world} is used when the check names none. */
+    static Check parse(String check, String world) {
+        String[] w = check.strip().split("\\s+", 2);
+        String kind = w[0].toLowerCase(Locale.ROOT);
+        String rest = w.length > 1 ? w[1].strip() : "";
+        String[] p = rest.split("\\s+");
+        try {
+            switch (kind) {
+                case "region" -> {
+                    if (p.length < 2 || p.length > 3) {
+                        break;
+                    }
+                    return new InRegion(Coords.region(p.length == 3 ? p[2] : world, p[0] + " " + p[1]));
+                }
+                case "item" -> {
+                    if (p.length != 1 || p[0].isEmpty()) {
+                        break;
+                    }
+                    return new HasItem(BlockNames.brief(p[0]));
+                }
+                case "block" -> {
+                    if (p.length < 2 || p.length > 3) {
+                        break;
+                    }
+                    return new BlockIs(p.length == 3 ? p[2] : world, Coords.pos(p[0]),
+                            BlockNames.brief(BlockNames.id(p[1])), props(p[1]));
+                }
+                case "score" -> {
+                    Matcher m = SCORE.matcher(rest);
+                    if (!m.matches()) {
+                        break;
+                    }
+                    return new Score(m.group(1), m.group(2), m.group(3), Integer.parseInt(m.group(4)));
+                }
+                default -> {
+                }
+            }
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("\"" + check + "\": " + e.getMessage(), e);
+        }
+        throw new IllegalArgumentException("\"" + check + "\": the check is one of " + CHECKS);
+    }
+
+    /** A state's properties as "key=value", in any order. */
+    static List<String> props(String state) {
+        String s = BlockNames.withoutData(state);
+        int open = s.indexOf('[');
+        return open < 0 || !s.endsWith("]") || s.length() - open < 3 ? List.of()
+                : List.of(s.substring(open + 1, s.length() - 1).replace(" ", "").split(","));
+    }
+
+    private String today() {
+        return LocalDate.now(clock.withZone(ZoneOffset.UTC)).toString();
+    }
+
+    private Data readQuietly() {
+        Path path = file.get();
+        if (path == null || !Files.isRegularFile(path)) {
+            return null;
+        }
+        try {
+            return read(path);
+        } catch (IOException | RuntimeException e) {
+            return null; // an unreadable file is never overwritten by a status line
+        }
+    }
+
+    private static Data readOrEmpty(Path path) {
+        if (!Files.isRegularFile(path)) {
+            return new Data(null, null);
+        }
+        try {
+            return read(path);
+        } catch (IOException | RuntimeException e) {
+            throw new IllegalArgumentException(path + " cannot be read (" + e.getMessage() + "): fix or delete it");
+        }
+    }
+
+    private static Data read(Path path) throws IOException {
+        Data data = GSON.fromJson(Files.readString(path, StandardCharsets.UTF_8), Data.class);
+        return data == null ? new Data(null, null) : data;
+    }
+
+    /** Null when written, else why not. */
+    private static String write(Path path, Data data) {
+        try {
+            Files.createDirectories(path.getParent());
+            AtomicFile.write(path, to -> Files.writeString(to, GSON.toJson(data) + "\n", StandardCharsets.UTF_8));
+            return null;
+        } catch (IOException | RuntimeException e) {
+            return String.valueOf(e.getMessage());
+        }
+    }
+}
