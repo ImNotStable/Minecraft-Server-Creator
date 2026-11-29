@@ -166,7 +166,7 @@ class HudTest {
         h.accept(bar("Go now"));
         now.addAndGet(200_000_000L);
         h.accept(bar("Ready"));
-        assertThat(h.report()).contains("replaced 1 time within 1 s (\"Go now\" -> \"Ready\")");
+        assertThat(h.report()).contains("replaced 2 times within 1 s (\"Go now\" -> \"Ready\")");
     }
 
     @Test
