@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.imnotstable.msc.bot.Footing;
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
+import io.github.imnotstable.msc.protocol.world.Region;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -52,14 +53,32 @@ class WalkTest {
         assertThat(row("#####L####", ".....L....").path(FROM, TO)).endsWith("lava at 5,1,0 to the east");
     }
 
+    /** Three rows along x (z = 0 to 2) with the same floor and open air above, so the middle row is at no edge. */
+    private static Walk wide(String floor) {
+        StringBuilder text = new StringBuilder("legend: #=stone\ny=0\n").append((floor + "\n").repeat(3));
+        for (int y = 1; y <= 4; y++) {
+            text.append("y=").append(y).append('\n').append("..........\n".repeat(3));
+        }
+        return new Walk(TextGrid.parse(text.toString(), "world", new BlockPos(0, 0, 0)));
+    }
+
     @Test
-    void reachesAnyBlockOfAnObjectiveRegion() {
-        // The region's middle (7,3,0) is in the air; standing anywhere in it counts.
-        io.github.imnotstable.msc.protocol.world.Region goal =
-                io.github.imnotstable.msc.protocol.world.Region.of("world", 6, 1, 0, 8, 5, 0);
-        assertThat(row("##########").reaches(FROM, goal)).isNull();
-        assertThat(row("###.......").reaches(FROM, goal))
-                .startsWith("not reachable from 0,1,0 to 7,1,0. Closest: 2,1,0");
+    void reachesAnyBlockOfAnObjectiveRegion() throws Walk.Unchecked {
+        // The region's middle (7,3,1) is in the air; standing anywhere in it counts.
+        BlockPos from = new BlockPos(0, 1, 1);
+        Region goal = Region.of("world", 6, 1, 1, 8, 5, 1);
+        assertThat(wide("##########").reaches(from, goal)).isNull();
+        assertThat(wide("###.......").reaches(from, goal))
+                .startsWith("not reachable from 0,1,1 to 7,1,1. Closest: 2,1,1");
+    }
+
+    @Test
+    void cannotTellWhenTheWalkGetsClosestAtTheEdgeOfTheBlocksRead() {
+        // The goal lies past the blocks read: the way may go on beyond them, so no finding.
+        Region past = Region.of("world", 12, 1, 1, 14, 2, 1);
+        assertThatThrownBy(() -> wide("##########").reaches(new BlockPos(0, 1, 1), past))
+                .isInstanceOf(Walk.Unchecked.class)
+                .hasMessageStartingWith("area too large: the walk gets closest at 9,1,1");
     }
 
     @Test

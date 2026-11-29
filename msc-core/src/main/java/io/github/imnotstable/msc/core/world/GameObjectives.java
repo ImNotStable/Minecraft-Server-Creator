@@ -13,10 +13,12 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -38,7 +40,7 @@ public final class GameObjectives {
     static final int SHOWN = 8;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final Pattern LINE = Pattern.compile("^\\s*(?:[-*]|\\d+[.)])?\\s*([^:\\n]{1,40}):\\s*(.+)$");
-    private static final Pattern SCORE = Pattern.compile("(\\S+)\\s+(\\S+)\\s*(>=|<=|=|>|<)\\s*(-?\\d+)");
+    private static final Pattern SCORE = Pattern.compile("(\\S+)\\s+([^\\s<>=]+)\\s*(>=|<=|=|>|<)\\s*(-?\\d+)");
     private static final Pattern SCORE_ANSWER = Pattern.compile("has (-?\\d+) \\[");
     private static final String CHECKS = "region x,y,z x,y,z [world], block x,y,z id[props] [world], item id, "
             + "or score objective holder >=N (holder @bot is the test player)";
@@ -52,9 +54,13 @@ public final class GameObjectives {
         boolean open() {
             return reached == null || stale;
         }
+
+        Objective withWalk(String why) {
+            return new Objective(name, check, reached, stale, why);
+        }
     }
 
-    /** What the file holds: where players start (for the walk check) and the objectives. */
+    /** What the file holds: where players start ("x,y,z" or "x,y,z world", for the walk check) and the objectives. */
     record Data(String spawn, List<Objective> objectives) {
         Data {
             objectives = objectives == null ? new ArrayList<>() : new ArrayList<>(objectives);
@@ -81,7 +87,10 @@ public final class GameObjectives {
         /** A console command's answer. */
         String command(String line) throws Exception;
 
-        /** Null when a player at {@code spawn} can walk into {@code goal}, else why not. */
+        /**
+         * Null when a player at {@code spawn} can walk into {@code goal}, else why not; {@link Walk.Unchecked} when it
+         * cannot tell.
+         */
         String walk(BlockPos spawn, Region goal) throws Exception;
     }
 
@@ -103,8 +112,9 @@ public final class GameObjectives {
     }
 
     /**
-     * Saves the objectives, one per line {@code "name: check"}, with an optional {@code "spawn: x,y,z"} line. An
-     * objective kept under the same name and check keeps what was reached. Throws with the line it cannot read.
+     * Saves the objectives, one per line {@code "name: check"}, with an optional {@code "spawn: x,y,z [world]"} line.
+     * An objective kept under the same name and check keeps what was reached, and its walk finding while the spawn
+     * stays the same. Throws with the line it cannot read.
      */
     public synchronized String declare(String text) {
         Path path = file.get();
@@ -125,8 +135,11 @@ public final class GameObjectives {
             String name = m.group(1).strip();
             String check = m.group(2).strip();
             if (name.equalsIgnoreCase("spawn")) {
-                BlockPos at = Coords.pos(check);
-                spawn = Coords.show(at);
+                String[] at = check.split("\\s+");
+                if (at.length > 2) {
+                    throw new IllegalArgumentException("\"" + raw.strip() + "\": write \"spawn: x,y,z [world]\"");
+                }
+                spawn = Coords.show(Coords.pos(at[0])) + (at.length == 2 ? " " + at[1] : "");
                 continue;
             }
             if (check.length() > MAX_CHECK) {
@@ -146,10 +159,12 @@ public final class GameObjectives {
         }
         Data old = readOrEmpty(path);
         List<Objective> kept = new ArrayList<>();
+        boolean moved = !Objects.equals(old.spawn(), spawn);
         checks.forEach((name, check) -> {
             Objective same = old.objectives().stream().filter(o -> o.name().equals(name) && o.check().equals(check))
                     .findFirst().orElse(null);
-            kept.add(same != null ? same : new Objective(name, check, null, false, null));
+            // A walk finding was measured from the old spawn: a new or removed spawn drops it.
+            kept.add(same == null ? new Objective(name, check, null, false, null) : moved ? same.withWalk(null) : same);
         });
         String failed = write(path, new Data(spawn, kept));
         if (failed != null) {
@@ -217,17 +232,43 @@ public final class GameObjectives {
     }
 
     /**
-     * After a player_test run: checks each objective against the game, records the ones reached, and runs the walk
-     * check for each region. Returns lines for the result; empty when no objectives were declared.
+     * Before a player_test run: the objectives whose block, item or score check the game already meets. The run cannot
+     * count those, since blocks, scores and the bot's inventory carry over between runs and past a code change.
      */
-    public synchronized String record(Probe probe) {
-        Path path = file.get();
+    public Set<String> metBefore(Probe probe) {
+        Data data = readQuietly();
+        Set<String> met = new HashSet<>();
+        if (data == null) {
+            return met;
+        }
+        for (Objective o : data.objectives()) {
+            try {
+                Check check = parse(o.check(), probe.world());
+                if (!(check instanceof InRegion) && check.miss(probe) == null) {
+                    met.add(o.name());
+                }
+            } catch (Exception e) {
+                // Unknown before the run: counted as not met, so the run can still reach it.
+            }
+        }
+        return met;
+    }
+
+    /**
+     * After a player_test run: checks each objective against the game, records the ones reached (one in
+     * {@code metBefore}, from {@link #metBefore}, is not: this run did not change it), and runs the walk check for each
+     * region. Returns lines for the result; empty when no objectives were declared. The game is probed outside the
+     * lock, which covers only the merge and the write, so msc_status and dev_cycle do not wait on the walks.
+     */
+    public String record(Probe probe, Set<String> metBefore) {
         Data data = readQuietly();
         if (data == null || data.objectives().isEmpty()) {
             return "";
         }
-        BlockPos spawn = data.spawn() == null ? null : Coords.pos(data.spawn());
-        List<Objective> all = new ArrayList<>();
+        String[] at = data.spawn() == null ? null : data.spawn().split(" ", 2);
+        BlockPos spawn = at == null ? null : Coords.pos(at[0]);
+        String spawnWorld = at == null || at.length < 2 ? probe.world() : at[1];
+        List<Objective> results = new ArrayList<>();
         List<String> reached = new ArrayList<>();
         List<String> open = new ArrayList<>();
         List<String> findings = new ArrayList<>();
@@ -239,26 +280,39 @@ public final class GameObjectives {
             } catch (Exception e) {
                 miss = "could not check: " + e.getMessage();
             }
+            if (miss == null && metBefore.contains(o.name())) {
+                miss = "already met before this run, so this run did not do it: reset it, then play it";
+            }
             String walk = o.walk();
             if (spawn != null && check instanceof InRegion r) {
-                try {
-                    walk = probe.walk(spawn, r.region());
-                } catch (Exception e) {
-                    walk = null; // not checkable (too far to read at once): no finding rather than a wrong one
-                }
-                if (walk != null) {
-                    findings.add(o.name() + ": no walkable path from spawn " + data.spawn() + ": " + firstLine(walk));
+                if (!r.region().world().equals(spawnWorld)) {
+                    walk = null; // spawn is in another world: nothing to walk from
+                } else {
+                    try {
+                        walk = probe.walk(spawn, r.region());
+                        if (walk != null) {
+                            findings.add(o.name() + ": no walkable path from spawn " + data.spawn() + ": "
+                                    + firstLine(walk));
+                        }
+                    } catch (Walk.Unchecked e) {
+                        walk = null; // cannot tell: no finding rather than a wrong one
+                        if (e.getMessage() != null) {
+                            findings.add(o.name() + ": walk not checked: " + e.getMessage());
+                        }
+                    } catch (Exception e) {
+                        // An unusable spawn or an agent error: said, and the last finding stays.
+                        findings.add(o.name() + ": walk not checked: " + firstLine(String.valueOf(e.getMessage())));
+                    }
                 }
             }
             if (miss == null) {
                 reached.add(o.name());
-                all.add(new Objective(o.name(), o.check(), today(), false, walk));
             } else {
                 open.add(o.name() + " (" + miss + ")");
-                all.add(new Objective(o.name(), o.check(), o.reached(), o.stale(), walk));
             }
+            results.add(new Objective(o.name(), o.check(), miss == null ? today() : null, false, walk));
         }
-        String failed = write(path, new Data(data.spawn(), all));
+        String failed = merge(data.spawn(), results);
         StringBuilder out = new StringBuilder("objectives reached: ")
                 .append(reached.isEmpty() ? "none" : String.join(", ", reached));
         if (!open.isEmpty()) {
@@ -271,6 +325,27 @@ public final class GameObjectives {
             out.append("\nobjectives not saved: ").append(failed);
         }
         return out.toString();
+    }
+
+    /**
+     * Writes a run's results into the file as it is now: an objective declared again meanwhile with another check keeps
+     * its new state, and after a spawn change meanwhile the walk findings stay as declare left them. Null when written,
+     * else why not.
+     */
+    private synchronized String merge(String spawn, List<Objective> results) {
+        Data now = readQuietly();
+        if (now == null) {
+            return "the objectives file is gone or cannot be read";
+        }
+        boolean sameSpawn = Objects.equals(now.spawn(), spawn);
+        List<Objective> all = now.objectives().stream().map(o -> results.stream()
+                .filter(r -> r.name().equals(o.name()) && r.check().equals(o.check())).findFirst()
+                .map(r -> {
+                    String walk = sameSpawn ? r.walk() : o.walk();
+                    return r.reached() != null ? new Objective(o.name(), o.check(), r.reached(), false, walk)
+                            : o.withWalk(walk);
+                }).orElse(o)).toList();
+        return write(file.get(), new Data(now.spawn(), all));
     }
 
     private static String state(Objective o) {
