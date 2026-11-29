@@ -1,13 +1,13 @@
 ---
 paths:
   - "msc-docs/docs/adr/**"
-  - "msc-docs/docs/plan.md"
+  - "msc-docs/docs/decisions.md"
 ---
 
 # Decision records (ADR 0128)
 
 - New ADR: use the `adr` skill. It takes the next number not used on `main` or on any open branch, writes the file and
-  adds the plan.md row.
+  adds the decisions.md row.
 - Shape: `# ADR NNNN: <decision as a short sentence>`, then one status paragraph, then `## Context`, `## Decision`,
   `## Consequences`. The status paragraph starts `Status: accepted, YYYY-MM-DD.` and says who decided ("Decided by
   Claude", "on Jeremiah's word") with his words quoted when they set the rule.
@@ -19,7 +19,7 @@ paths:
   decisions recorded, not asked).
 - Keep the text current. Change an accepted ADR only for a substantive change and say so in its status ("Amended
   YYYY-MM-DD: ..."); git is the changelog. Results and measurements go in a short section at the end.
-- Every ADR needs a row (or a mention) in plan.md's Decisions table: `| <topic> (YYYY-MM-DD) | <decision in one line> |
+- Every ADR needs a row (or a mention) in the Decisions table (decisions.md): `| <topic> (YYYY-MM-DD) | <decision in one line> |
   [ADR NNNN](adr/NNNN-x.md) |`. Check with `./gradlew :msc-core:repoChecks --tests '*DecisionsIndexTest*'`.
 - Write plainly: short sentences, concrete names (classes, tools, files), numbers where they exist. An agent reads the
   status paragraph and the Decision section first, so those must stand alone.
