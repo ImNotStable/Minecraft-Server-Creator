@@ -11,7 +11,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipFile;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -88,6 +90,63 @@ class ServerExportTest {
             h.ok("server_export", "dir", "export/with-world", "world", true);
             assertThat(dir.resolve("paper/export/with-world/data/world/level.dat")).hasContent("level");
         }
+    }
+
+    @Test
+    void testBotsAreDroppedAndLeftoversListedNotChanged() throws Exception {
+        try (CoreHarness h = harness("leftovers")) {
+            h.ok("server_setup", "platform", "paper");
+            Path run = dir.resolve("leftovers/run");
+            paperServer(run);
+            Files.writeString(run.resolve("ops.json"), "[{\"name\":\"MscTester\",\"level\":4},{\"name\":\"Jeremiah\"}]");
+            Files.writeString(run.resolve("whitelist.json"), "[{\"name\":\"MscTester\"}]");
+            Map<String, Object> rules = new LinkedHashMap<>(Map.of("doDaylightCycle", "false", "pvp", "true"));
+            nbt(run.resolve("world/level.dat"), Map.of("Data", Map.of("GameRules", rules)));
+            Files.createDirectories(run.resolve("world/data"));
+            nbt(run.resolve("world/data/chunks.dat"), Map.of("data", Map.of("Forced", new long[] {1L, 2L})));
+            String out = h.ok("server_export");
+            assertThat(out).contains("test bots dropped from ops.json: MscTester")
+                    .contains("test bots dropped from whitelist.json: MscTester")
+                    .contains("server_command \"gamerule doDaylightCycle true\"").doesNotContain("gamerule pvp")
+                    .contains("2 forceloaded chunk(s) in world: server_command \"forceload remove all\"");
+            Path ex = dir.resolve("leftovers/export/docker/data");
+            assertThat(ex.resolve("ops.json")).content().contains("Jeremiah").doesNotContain("MscTester");
+            assertThat(ex.resolve("whitelist.json")).content().isEqualTo("[]");
+            // Listed, not changed: the dev server's files keep them.
+            assertThat(run.resolve("ops.json")).content().contains("MscTester");
+        }
+    }
+
+    /** Writes a gzipped NBT file of strings, compounds and long arrays (what the world files hold). */
+    private static void nbt(Path file, Map<String, Object> root) throws IOException {
+        try (java.io.DataOutputStream out = new java.io.DataOutputStream(new java.util.zip.GZIPOutputStream(
+                Files.newOutputStream(file)))) {
+            out.writeByte(10);
+            out.writeUTF("");
+            compound(out, root);
+        }
+    }
+
+    private static void compound(java.io.DataOutputStream out, Map<String, Object> map) throws IOException {
+        for (Map.Entry<String, Object> e : map.entrySet()) {
+            Object v = e.getValue();
+            out.writeByte(v instanceof String ? 8 : v instanceof long[] ? 12 : 10);
+            out.writeUTF(e.getKey());
+            switch (v) {
+                case String s -> out.writeUTF(s);
+                case long[] l -> {
+                    out.writeInt(l.length);
+                    for (long x : l) {
+                        out.writeLong(x);
+                    }
+                }
+                default -> {
+                    @SuppressWarnings("unchecked") Map<String, Object> m = (Map<String, Object>) v;
+                    compound(out, m);
+                }
+            }
+        }
+        out.writeByte(0);
     }
 
     @Test

@@ -31,6 +31,9 @@ public final class PlayerTools implements AutoCloseable {
     /** How far from where the bot thinks it stands the agent looks for it: the server's position may lag a little. */
     static final int LOCATE_REACH = 4;
     private static final String PLAYER = "minecraft:player";
+    /** Every test player's name starts with this (the default is {@link #DEFAULT_BOT}); server_export drops them. */
+    public static final String BOT_PREFIX = "Msc";
+    static final String DEFAULT_BOT = BOT_PREFIX + "Tester";
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
     private final CoreConfig config;
     private final AgentHub hub;
@@ -88,7 +91,7 @@ public final class PlayerTools implements AutoCloseable {
         if (actions.isEmpty()) {
             throw new ToolException("actions is empty");
         }
-        String name = args.str("name", "MscTester");
+        String name = args.str("name", DEFAULT_BOT);
         if (!NAME.matcher(name).matches()) {
             throw new ToolException("name must be 3 to 16 letters, digits or _");
         }
