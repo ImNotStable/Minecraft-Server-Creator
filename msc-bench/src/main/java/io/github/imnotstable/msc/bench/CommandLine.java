@@ -74,6 +74,7 @@ record CommandLine(String command, List<String> positional, Map<String, String> 
         out.put("report", List.of());
         out.put("diff", List.of());
         out.put("village", List.of());
+        out.put("game", List.of());
         return Collections.unmodifiableMap(out);
     }
 

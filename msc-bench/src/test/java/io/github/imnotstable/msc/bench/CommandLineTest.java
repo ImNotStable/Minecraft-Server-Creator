@@ -265,25 +265,26 @@ class CommandLineTest {
             "list", List.of("--tasks-dir"),
             "run", List.of("--tasks", "--modes", "--repeat", "--model", "--isolate", "--out", "--tasks-dir", "--config"),
             "check", List.of("--tasks-dir", "--config"),
-            "report", List.of(), "village", List.of()));
+            "report", List.of(), "village", List.of(), "game", List.of()));
     /** Every flag, and the ones that take no value. */
     private static final List<String> ALL_FLAGS = TAKES.get("run");
     private static final Set<String> NO_VALUE = Set.of("--isolate");
     /** Each command's positional arguments, given right. */
     private static final Map<String, List<String>> POSITIONAL = Map.of("list", List.of(), "run", List.of(),
-            "check", List.of("t1", "@ws"), "report", List.of("@good/crlf"), "village", List.of("pairs", "@field.json"));
+            "check", List.of("t1", "@ws"), "report", List.of("@good/crlf"), "village", List.of("pairs", "@field.json"),
+            "game", List.of("pairs", "@field.json"));
 
     /** Arguments with {@code @x} as the path of {@code x} in the test folder; then what the refusal says. */
     static Stream<Arguments> refusals() {
         List<Arguments> rows = new ArrayList<>();
         // Wrong for every command alike.
-        for (String command : List.of("list", "run", "check", "report", "village")) {
+        for (String command : List.of("list", "run", "check", "report", "village", "game")) {
             rows.add(row(command + " --nope", "unknown option --nope", command, "--nope"));
         }
         rows.add(row("run --tasks", "--tasks needs a value", "run", "--tasks"));
         rows.add(row("run --config", "--config needs a value", "run", "--config"));
         rows.add(row("check --config", "--config needs a value", "check", "t1", "@ws", "--config"));
-        rows.add(row("unknown command", "unknown command lst; the commands are list, run, check, report, diff, village", "lst"));
+        rows.add(row("unknown command", "unknown command lst; the commands are list, run, check, report, diff, village, game", "lst"));
         rows.add(row("unknown command with a flag", "unknown command lst", "lst", "--repeat", "2"));
         // #609: every command crossed with every flag. A flag the command does not take is refused, even without its
         // value; one it takes is refused when given twice, naming how to give it once.
@@ -319,6 +320,7 @@ class CommandLineTest {
         rows.add(row("run extra", "unexpected x", "run", "x", "--tasks-dir", "@tasks", "--config", "@bench.json"));
         rows.add(row("check 1 arg", "usage: check <task> <workspace>", "check", "t1", "--tasks-dir", "@tasks"));
         rows.add(row("report 0 args", "usage: report <runDir>", "report"));
+        rows.add(row("game 1 arg", "usage: game <review|pairs|score> <field.json>", "game", "pairs"));
         // The tasks folder: missing, a file, empty, a folder that holds no tasks (the module folder).
         for (String command : List.of("list", "run", "check")) {
             List<String> rest = command.equals("check") ? List.of("t1", "@ws") : List.of();
