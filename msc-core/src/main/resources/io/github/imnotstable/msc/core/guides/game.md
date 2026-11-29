@@ -58,7 +58,7 @@ KEEP IT PLAYED THROUGH
 
 RESET BEFORE EACH PLAYTHROUGH
 - Scores and objectives that accumulate (wins, coins, kills, round reached) keep their value between runs, and an objective already met before a run is reported as not done by it. Before each player_test, put them back: server_command "scoreboard players reset MscTester <objective>" (or set 0) for every bot that played (MscTester unless name= or "Ann: ..." lines named others; Minestom has no vanilla commands, so reset through a command your game registers), clear each bot's items, put blocks the game changes (doors, levers, broken walls) back.
-- player_test fresh=true does the bots' part in the same call: it resets every bot of the call (scores, items, effects, xp, health, food), puts it at the spawn: line and rejoins it, so your join handler gives the kit again. Blocks and your game's own state stay yours to reset. Not on Minestom.
+- player_test fresh=true does the bots' part in the same call: it resets every bot of the call (scores, items, effects, xp, health, food), puts it at the spawn: line and rejoins it, so your join handler gives the kit again. Blocks and your game's own state stay yours to reset. On Minestom it rejoins each bot, a new player (no items, effects or lost health), and moves it to the spawn: line.
 - Better: give the game its own round reset (scores to zero, arena rebuilt, players back at spawn) and play through it, so a bot run tests the reset players will meet too. Saved progress that must survive a restart is not round state: reset only what a new round starts fresh.
 - Test each part of the craft with a run: a loss and the retry after it, a full round to its end and time it, and a second round after the reset.
 

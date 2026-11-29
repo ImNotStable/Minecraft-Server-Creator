@@ -3,6 +3,11 @@
 Status: accepted, 2026-11-29. Decided by Claude (card MSC-28, from Ryan's proposal 22). Extends
 [ADR 0016](0016-test-player.md) and [ADR 0142](0142-player-test-keeps-several-named-bots.md).
 
+Amended 2026-11-29 (Ryan's proposal 35): point 5 no longer refuses Minestom. There each connection is a new player
+(empty inventory, no effects, full health), so fresh only rejoins each bot and then, when a `spawn:` line without a
+world is saved, runs the agent's dev `tp <bot> x y z`; a spawn naming a world answers "not moved: Minestom spawn has
+no world", none answers "not moved: no spawn known". The proxy stays refused.
+
 ## Context
 
 The game guide's RESET BEFORE EACH PLAYTHROUGH asks the agent to reset each bot by hand before a replay: scores, items,
