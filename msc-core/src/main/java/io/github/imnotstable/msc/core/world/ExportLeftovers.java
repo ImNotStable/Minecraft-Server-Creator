@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What dev work leaves in a world that a production server should not inherit (ADR 0135): non-default gamerules and
+ * What dev work leaves in a world that a production server should not inherit (ADR 0136): non-default gamerules and
  * forceloaded chunks, read from the world files. It lists, never changes: each line names the server_command that fixes it.
  */
 public final class ExportLeftovers {

@@ -1,4 +1,4 @@
-# ADR 0135: server_export drops test bots and lists the dev leftovers
+# ADR 0136: server_export drops test bots and lists the dev leftovers
 
 Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 6/10, within the from-scratch rule (ADR 0106):
 MSC measures what is in the world and never generates or changes it.
