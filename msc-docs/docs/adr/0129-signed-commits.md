@@ -20,6 +20,9 @@ the `claude/*` branches found:
 
 1. **Cloud: nothing to change.** The environment already signs and GitHub verifies it. Keep the committer the
    environment sets; only the author is overridden.
+   With vigilant mode on Jeremiah's GitHub account, these show as "Partially verified": the signer (Claude) is not
+   the author (ImNotStable). That label is accurate. Making them fully Verified would need his key in the cloud or
+   Claude as author, and both are ruled out, so it stays.
 2. **Flux: keep Jeremiah's key, add the noreply identity.** `gpg --quick-add-uid <fpr> "ImNotStable
    <51060503+ImNotStable@users.noreply.github.com>"`, then re-upload the public key to GitHub (and Gitea). The private
    key never leaves Flux. Using the noreply address also keeps his personal email out of new commits (ADR 0125).
