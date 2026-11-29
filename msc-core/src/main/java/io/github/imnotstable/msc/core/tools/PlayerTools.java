@@ -77,7 +77,8 @@ public final class PlayerTools implements AutoCloseable {
                         + "for players too. inventory/hud: items, menu, bossbars, sidebar, served pack lint, sounds, "
                         + "glyphs it lacks.",
                 Schema.of().opt("actions", "strings", "\"Ann: jump\" runs on bot Ann. goto x,y,z|forward ticks [sprint] "
-                                + "[jump], walk x,y,z (path route), jump, look yaw pitch, lookat x,y,z, wait ticks, use "
+                                + "[jump], walk x,y,z (path route), jump, look yaw pitch, lookat x,y,z, wait ticks, until chat|title|"
+                                + "actionbar|sidebar|bossbar text|health<=N|near x,y,z [r]|dead [max ticks], use "
                                 + "[x,y,z], attack|interact [type|name], click menu-slot|chat-text, slot 1-9, say text, "
                                 + "/command, tp x,y,z, entities, inventory, hud, close")
                         .opt("name", "string", "Bot of unnamed lines. Default MscTester")

@@ -6,11 +6,14 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** The test player's actions, one per script line. Each runs on the tick thread until it reports a result. */
 final class Script {
     static final String HELP = "goto x,y,z|x,z [sprint] [jump], walk x,y,z [sprint], forward ticks [sprint] [jump], jump, look yaw pitch, "
-            + "lookat x,y,z, wait ticks, use, use x,y,z, attack [type|name], interact [type|name], click slot|text, "
+            + "lookat x,y,z, wait ticks, until chat|title|actionbar|sidebar|bossbar text|health<=N|near x,y,z [r]|dead "
+            + "[max ticks], use, use x,y,z, attack [type|name], interact [type|name], click slot|text, "
             + "slot 1-9, say text, /command, tp x,y,z, entities, inventory, hud, close";
     /** How far from the eyes to an entity's middle attack and interact look, as before: hitbox reach is about 3. */
     private static final double REACH = 4.5;
@@ -23,7 +26,7 @@ final class Script {
         return eyeDistance <= REACH + 0.5 ? "clicked the block"
                 : String.format(Locale.ROOT, "clicked the block from %.1f blocks: beyond a player's reach (%.1f), goto closer", eyeDistance, REACH);
     }
-    private static final int MAX_TICKS = 20 * 60;
+    static final int MAX_TICKS = 20 * 60;
 
     private Script() {
     }
@@ -99,6 +102,9 @@ final class Script {
                 p.chat(command);
                 return "sent";
             }, 10);
+        }
+        if (line.matches("(?i)until(\\s.*)?")) {
+            return Until.of(line);
         }
         // Coordinates may be written "x,y,z", "x, y, z" or "x y z": join the numbers into one comma list.
         String[] tokens = line.split("[\\s,]+");
@@ -295,21 +301,160 @@ final class Script {
     }
 
     static final class Wait extends Step {
+        private final int asked;
         private final int ticks;
 
         Wait(String text, int ticks) {
             super(text);
+            this.asked = ticks;
             this.ticks = Math.min(ticks, MAX_TICKS);
         }
 
         @Override
         boolean check(TestPlayer p) {
             if (elapsed(p) >= ticks) {
-                finish(String.format("waited %.1fs", ticks / 20.0));
+                finish(String.format(Locale.ROOT, "waited %.1fs", ticks / 20.0) + (asked > ticks ? ", cut from " + asked
+                        + " ticks: wait is at most " + MAX_TICKS + "; for a timer use until" : ""));
             }
             return super.check(p);
         }
     }
+
+    /**
+     * Wait until something shows or happens, at most {@code max} ticks: ends on the first tick it holds. Chat and
+     * titles count from the step before this one began, so a command's answer is not missed; the action bar, sidebar
+     * and boss bars as they are on screen. A miss reports what the screen showed instead, so it reads as a finding.
+     */
+    static final class Until extends Step {
+        private static final Pattern MAX = Pattern.compile("(?i)(.*?)\\s*\\bmax\\s+(\\d+)");
+        private static final Pattern HEALTH = Pattern.compile("(?i)health\\s*<=\\s*(\\d+(?:\\.\\d+)?)");
+        private static final List<String> TEXTS = List.of("chat", "title", "actionbar", "sidebar", "bossbar");
+        static final String FORMS = "until chat|title|actionbar|sidebar|bossbar <text>, until health<=N, "
+                + "until near x,y,z [r], until dead; then max <ticks> optionally";
+
+        private final String kind;
+        private final String text;
+        private final double[] near;
+        private final long max;
+        private long deathsAtStart;
+
+        private Until(String line, String kind, String text, double[] near, long max) {
+            super(line);
+            this.kind = kind;
+            this.text = text;
+            this.near = near;
+            this.max = max;
+        }
+
+        static Until of(String line) {
+            String rest = line.strip().substring(5).strip();
+            long max = MAX_TICKS;
+            Matcher m = MAX.matcher(rest);
+            if (m.matches()) {
+                rest = m.group(1);
+                max = m.group(2).length() > 9 ? Long.MAX_VALUE : Long.parseLong(m.group(2));
+                if (max < 1 || max > MAX_TICKS) {
+                    throw new IllegalArgumentException("until waits at most " + MAX_TICKS + " ticks (60 s), not "
+                            + m.group(2) + ": " + line + ". Chain several until lines for a longer timer");
+                }
+            }
+            String kind = rest.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+            String arg = rest.substring(Math.min(rest.length(), kind.length())).strip();
+            Matcher health = HEALTH.matcher(rest);
+            if (health.matches()) {
+                return new Until(line, "health", health.group(1), null, max);
+            }
+            if (kind.equals("dead") && arg.isEmpty()) {
+                return new Until(line, kind, null, null, max);
+            }
+            if (kind.equals("near")) {
+                double[] v = numbers(String.join(",", arg.split("[\\s,]+")), 3, 4, line);
+                return new Until(line, kind, null, v.length == 4 ? v : new double[] {v[0], v[1], v[2], 2}, max);
+            }
+            if (TEXTS.contains(kind)) {
+                if (arg.isEmpty()) {
+                    throw new IllegalArgumentException("missing text: " + line);
+                }
+                return new Until(line, kind, arg.toLowerCase(Locale.ROOT), null, max);
+            }
+            throw new IllegalArgumentException("not an until: " + line + ". Forms: " + FORMS);
+        }
+
+        @Override
+        void start(TestPlayer p) {
+            super.start(p);
+            deathsAtStart = p.deaths();
+        }
+
+        private boolean has(String seen) {
+            return seen != null && seen.toLowerCase(Locale.ROOT).contains(text);
+        }
+
+        private boolean holds(TestPlayer p) {
+            return switch (kind) {
+                case "chat" -> p.heardSincePreviousStep().stream().anyMatch(l -> !l.startsWith(TestPlayer.TITLE) && has(l));
+                case "title" -> p.heardSincePreviousStep().stream()
+                        .anyMatch(l -> l.startsWith(TestPlayer.TITLE) && has(l.substring(TestPlayer.TITLE.length())));
+                case "actionbar" -> has(p.hud().actionBar());
+                case "sidebar" -> p.hud().sidebar().stream().anyMatch(this::has);
+                case "bossbar" -> p.hud().bossbars().stream().anyMatch(this::has);
+                case "health" -> p.health() <= Double.parseDouble(text);
+                case "dead" -> p.dead() || p.deaths() > deathsAtStart;
+                default -> distance(p) <= near[3];
+            };
+        }
+
+        private double distance(TestPlayer p) {
+            return Math.sqrt(Math.pow(p.body.x - near[0], 2) + Math.pow(p.body.y - near[1], 2)
+                    + Math.pow(p.body.z - near[2], 2));
+        }
+
+        @Override
+        boolean check(TestPlayer p) {
+            if (resultNow() == null) {
+                if (holds(p)) {
+                    finish(String.format(Locale.ROOT, "seen at tick %d (%.1fs)", elapsed(p), elapsed(p) / 20.0));
+                } else if (elapsed(p) >= max) {
+                    finish("not seen in " + max + " ticks; " + missed(p));
+                }
+            }
+            return super.check(p);
+        }
+
+        /** What the player had instead: its own state for health, dead and near, then the last title, sidebar and chat. */
+        private String missed(TestPlayer p) {
+            List<String> parts = new java.util.ArrayList<>();
+            switch (kind) {
+                case "health", "dead" -> parts.add(String.format(Locale.ROOT, "health %.1f", p.health()));
+                case "near" -> parts.add(String.format(Locale.ROOT, "at %.1f,%.1f,%.1f, %.1f blocks away", p.body.x,
+                        p.body.y, p.body.z, distance(p)));
+                case "actionbar" -> parts.add("actionbar " + quoted(p.hud().actionBar()));
+                case "bossbar" -> parts.add("bossbar " + quoted(String.join(" | ", p.hud().bossbars())));
+                default -> {
+                    // the title, sidebar and chat below are the state
+                }
+            }
+            String title = p.hud().title();
+            if (title != null && !title.isEmpty()) {
+                parts.add("last title " + quoted(title));
+            }
+            List<String> sidebar = p.hud().sidebar();
+            if (!sidebar.isEmpty()) {
+                parts.add("sidebar " + quoted(sidebar.getFirst())
+                        + (sidebar.size() > 1 ? " line 1 " + quoted(sidebar.get(1)) : " no lines"));
+            }
+            String chat = p.lastChat();
+            if (chat != null) {
+                parts.add("last chat " + quoted(chat));
+            }
+            return String.join(", ", parts.isEmpty() ? List.of("no title, sidebar or chat seen") : parts);
+        }
+
+        private static String quoted(String s) {
+            return s == null || s.isEmpty() ? "none" : "\"" + s + "\"";
+        }
+    }
+
 
     /** {@code /tp} the player, then wait for the server to move it: a server without the command answers nothing. */
     static final class Teleport extends Step {
