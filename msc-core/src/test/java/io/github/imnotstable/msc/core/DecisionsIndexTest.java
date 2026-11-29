@@ -82,7 +82,8 @@ class DecisionsIndexTest {
     @Test
     void noTwoAdrsShareANumber() {
         assertThat(clashes(RepoFiles.list(SET))).as("ADR numbers used by two files: renumber the newer one (file, "
-                + "decisions.md row and every 'ADR NNNN' mention); take numbers with .claude/skills/adr/next-adr-number.sh")
+                + "decisions.md row and every 'ADR NNNN' mention); take numbers with "
+                + ".claude/skills/adr/next-adr-number.sh")
                 .isEmpty();
     }
 
