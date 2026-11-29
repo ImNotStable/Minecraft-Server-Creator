@@ -52,7 +52,7 @@ public final class WorldTools {
     }
 
     /** A new {@code render-*.png} in {@code dir}, written whole. */
-    private static Path saveRender(Path dir, byte[] png) throws IOException {
+    static Path saveRender(Path dir, byte[] png) throws IOException {
         Path file = Files.createTempFile(Files.createDirectories(dir), "render-", ".png");
         try {
             return Files.write(file, png);
@@ -83,6 +83,17 @@ public final class WorldTools {
         return stall + "\n" + review;
     }
 
+    /** A renderer that draws the project's pack textures, and the client jar's when MSC_CLIENT_JAR names one. */
+    static WorldRenderer renderer(CoreConfig config) {
+        List<Path> textureRoots = new ArrayList<>(List.of(config.packDir()));
+        // shortcut: read straight from the environment, not CoreConfig; move it there if more renderer settings appear.
+        String clientJar = System.getenv("MSC_CLIENT_JAR");
+        if (clientJar != null && !clientJar.isBlank()) {
+            textureRoots.add(Path.of(clientJar));
+        }
+        return new WorldRenderer(new PackTextures(textureRoots));
+    }
+
     public static void register(ToolRegistry registry, CoreConfig config, WorldService world, WorldBackups backups) {
         registry.add("world_slice",
                 "See blocks as text: one grid per Y layer with a legend, in the structure text build_batch takes. "
@@ -99,13 +110,7 @@ public final class WorldTools {
                         .maxChars(),
                 args -> world.heightmap(Coords.area(world.world(args.str("world", null)), args.str("area")),
                         args.integer("step", 1), Budget.of(args)));
-        List<Path> textureRoots = new ArrayList<>(List.of(config.packDir()));
-        // shortcut: read straight from the environment, not CoreConfig; move it there if more renderer settings appear.
-        String clientJar = System.getenv("MSC_CLIENT_JAR");
-        if (clientJar != null && !clientJar.isBlank()) {
-            textureRoots.add(Path.of(clientJar));
-        }
-        WorldRenderer renderer = new WorldRenderer(new PackTextures(textureRoots));
+        WorldRenderer renderer = renderer(config);
         registry.addImage("world_render",
                 "See how a region looks, as a small PNG. Views: iso, top, north, "
                         + "south, east, west, iso-ne/nw/sw/se, \"eye x,y,z look x,y,z\".",

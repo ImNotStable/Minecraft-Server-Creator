@@ -14,7 +14,7 @@ final class Script {
     static final String HELP = "goto x,y,z|x,z [sprint] [jump], walk x,y,z [sprint], forward ticks [sprint] [jump], jump, look yaw pitch, "
             + "lookat x,y,z, wait ticks, until chat|title|actionbar|sidebar|bossbar text|health<=N|near x,y,z [r]|dead "
             + "[max ticks], use, use x,y,z, attack [type|name], interact [type|name], click slot|text, "
-            + "slot 1-9, say text, /command, tp x,y,z, entities, inventory, hud, close";
+            + "slot 1-9, say text, /command, tp x,y,z, entities, inventory, hud, view, close";
     /** How far from the eyes to an entity's middle attack and interact look, as before: hitbox reach is about 3. */
     private static final double REACH = 4.5;
 
@@ -206,6 +206,10 @@ final class Script {
             }
             case "inventory" -> once(line, p -> "\n" + indent(p.inventoryReport()), 0);
             case "hud" -> once(line, p -> "\n" + indent(p.hudReport()), 0);
+            case "view" -> once(line, p -> {
+                p.screen();
+                return "captured; its image and line follow the report";
+            }, 0);
             case "close" -> once(line, p -> p.closeMenu() ? "closed the menu" : "no menu open", 2);
             case "slot" -> {
                 int slot = (int) numbers(arg(w, line), 1, 1, line)[0];

@@ -148,12 +148,13 @@ public final class Bots {
 
     /**
      * Loads MCProtocolLib and the bot's own classes from its URLs first, so they link against that MCProtocolLib.
-     * {@link Bot}, {@link BlockSource}, {@link RoutePlanner} and {@link WorldLocator} stay shared with the core, and
-     * so does everything else (Netty, Adventure, msc-protocol).
+     * {@link Bot}, {@link BlockSource}, {@link RoutePlanner}, {@link WorldLocator} and {@link Screen} stay shared with
+     * the core, and so does everything else (Netty, Adventure, msc-protocol).
      */
     static final class ChildFirst extends URLClassLoader {
         private static final Set<String> SHARED = Set.of(Bot.class.getName(), BlockSource.class.getName(),
-                RoutePlanner.class.getName(), WorldLocator.class.getName());
+                RoutePlanner.class.getName(), WorldLocator.class.getName(), Screen.class.getName(),
+                Screen.Bar.class.getName());
 
         static {
             registerAsParallelCapable();
