@@ -141,6 +141,8 @@ class ProxyNetworkTest {
                     + "or jump; tp, /commands, use, interact, click, say, hud and inventory work");
             assertThat(proxy.error("player_test", "actions", "say hi", "gamemode", "creative"))
                     .startsWith("error: gamemode is set on a backend behind the proxy");
+            assertThat(proxy.error("player_test", "actions", "say hi", "fresh", true))
+                    .startsWith("error: fresh needs the backend's vanilla commands");
         }
     }
 }

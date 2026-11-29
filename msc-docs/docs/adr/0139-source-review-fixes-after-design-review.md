@@ -46,6 +46,12 @@ have, the guide promising a way to keep a finding that did not exist, and `famil
     `unregisterInstance(` or `unloadWorld(`, or a listener registration (the `listener-leak` pattern) in a project with
     no `removeListener(`, `removeChild(`, `HandlerList.unregisterAll(` or `.unregister(`, is listed: each restart keeps
     another world ticking, or handles every event once more.
+11. **`stdin-reader`** (added later, Minestom only, Ryan's proposal 36): a main source file that mentions `System.in`
+    is listed. When msc-core runs a Minestom server the MSC agent's `Console` reads standard input (ADR 0073); a second
+    reader on the same stream takes buffer-sized chunks, so `server_command` lines and msc's `stop` can go to the game
+    instead (seen in the bench, #142). The fix: register the command with the command manager. The minestom-server
+    template `CLAUDE.md` says who owns the console. Paper and the modded servers have their own console, so they are
+    not judged.
 
 ## Consequences
 

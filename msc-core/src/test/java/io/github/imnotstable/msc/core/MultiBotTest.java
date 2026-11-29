@@ -165,13 +165,57 @@ class MultiBotTest {
     }
 
     @Test
-    void freshIsRefusedOnMinestomBeforeAnythingRuns() throws Exception {
+    void freshOnMinestomRejoinsEachBotThenOnlyTeleportsItToSpawn() throws Exception {
+        io.github.imnotstable.msc.core.server.Platform.remember(h.core.config(),
+                io.github.imnotstable.msc.core.server.Platform.MINESTOM);
+        h.ok("msc_status", "objectives", "spawn: 0,41,0\nwin: item diamond");
+        FakeBot ann = adopt("Ann");
+        adopt("Bob");
+        List<FakeBot> rejoined = new ArrayList<>();
+        PlayerToolsAccess.rejoin(h.core.players(), name -> {
+            FakeBot bot = new FakeBot(name);
+            rejoined.add(bot);
+            return bot;
+        });
+        int before = h.agent.commands.size();
+        String out = h.ok("player_test", "actions", "Ann: jump", "join", List.of("Bob"), "fresh", true);
+        assertThat(out).startsWith("fresh: rejoined Ann, Bob (a new Minestom player: items, effects, health; "
+                + "at spawn 0,41,0)\n");
+        // No vanilla reset: the new player is the reset, and the agent's dev tp is the only command.
+        assertThat(h.agent.commands.subList(before, h.agent.commands.size()))
+                .filteredOn(c -> !c.startsWith("op ")).containsExactly("tp Ann 0 41 0", "tp Bob 0 41 0");
+        assertThat(ann.closed).isTrue();
+        assertThat(ann.runs).isEmpty();
+        assertThat(rejoined).extracting(b -> b.name).containsExactly("Ann", "Bob");
+        assertThat(rejoined.getFirst().runs).containsExactly(List.of("jump"));
+    }
+
+    @Test
+    void freshOnMinestomSaysWhenTheGamesOwnTpRefusesTheMove() throws Exception {
+        io.github.imnotstable.msc.core.server.Platform.remember(h.core.config(),
+                io.github.imnotstable.msc.core.server.Platform.MINESTOM);
+        h.ok("msc_status", "objectives", "spawn: 0,41,0\nwin: item diamond");
+        adopt("Ann");
+        PlayerToolsAccess.rejoin(h.core.players(), FakeBot::new);
+        // The game registered its own tp with another syntax: an error that is not "unknown command".
+        h.agent.reply = c -> c.startsWith("tp ") ? new io.github.imnotstable.msc.protocol.op.Ops.CommandResult(false,
+                List.of("Usage: /tp <arena>", "arenas: red, blue")) : null;
+        assertThat(h.ok("player_test", "actions", "Ann: jump", "fresh", true)).startsWith("fresh: rejoined Ann (a new "
+                + "Minestom player: items, effects, health; not moved: tp failed: Usage: /tp <arena>)\n");
+    }
+
+    @Test
+    void freshOnMinestomWithoutASpawnLineRunsNoCommand() throws Exception {
         io.github.imnotstable.msc.core.server.Platform.remember(h.core.config(),
                 io.github.imnotstable.msc.core.server.Platform.MINESTOM);
         FakeBot ann = adopt("Ann");
-        assertThat(h.error("player_test", "actions", "Ann: jump", "fresh", true))
-                .contains("fresh needs vanilla commands; use your game's own reset");
-        assertThat(ann.runs).isEmpty();
+        ann.worldSpawn = "3,-60,-4 minecraft:overworld";
+        PlayerToolsAccess.rejoin(h.core.players(), FakeBot::new);
+        int before = h.agent.commands.size();
+        assertThat(h.ok("player_test", "actions", "Ann: jump", "fresh", true))
+                .contains("fresh: rejoined Ann (a new Minestom player: items, effects, health; not moved: no spawn known)");
+        assertThat(h.agent.commands.subList(before, h.agent.commands.size())).noneMatch(c -> c.startsWith("tp "));
+        assertThat(ann.closed).isTrue();
     }
 
     private static final class FakeBot implements Bot {

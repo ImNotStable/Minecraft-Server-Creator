@@ -135,10 +135,9 @@ public final class PlayerTools implements AutoCloseable {
         }
         boolean leave = args.bool("leave", false);
         boolean fresh = args.bool("fresh", false);
-        if (fresh && (proxy || Platform.current(config) == Platform.MINESTOM)) {
-            throw new ToolException(proxy ? "fresh needs the backend's vanilla commands; behind the proxy reset with "
-                    + "server_command \"@<backend> ...\"" : "fresh needs vanilla commands; use your game's own reset "
-                    + "(Minestom has only the commands the project registers)");
+        if (fresh && proxy) {
+            throw new ToolException("fresh needs the backend's vanilla commands; behind the proxy reset with "
+                    + "server_command \"@<backend> ...\"");
         }
         if (proxy) {
             if (gamemode != null) {
@@ -197,7 +196,8 @@ public final class PlayerTools implements AutoCloseable {
             playing.put(b.getKey(), bot);
         }
         if (fresh) {
-            out.append(fresh(playing, gamemode)).append('\n');
+            out.append(Platform.current(config) == Platform.MINESTOM ? freshMinestom(playing, gamemode)
+                    : fresh(playing, gamemode)).append('\n');
         }
         // Block, item and score objectives already met count only if this run changes them (ADR 0132).
         List<GameObjectives.Probe> probes = proxy ? List.of()
@@ -253,6 +253,35 @@ public final class PlayerTools implements AutoCloseable {
         }
         return "fresh: reset and rejoined " + String.join(", ", playing.values().stream().map(Bot::name).toList())
                 + " (scores, items, effects, xp, health, food, " + String.join("; ", where) + ")";
+    }
+
+    /**
+     * fresh=true on Minestom (ADR 0147): it has no vanilla commands, but each connection is a new player (empty
+     * inventory, no effects, full health), so a rejoin is the reset. Then the agent's dev {@code tp} moves it to the
+     * objectives' spawn line; that tp takes no world, so a spawn naming one leaves the bot where it joined.
+     */
+    private String freshMinestom(Map<String, Bot> playing, String gamemode) throws Exception {
+        String spawn = worlds.objectives().spawn();
+        boolean move = spawn != null && !spawn.contains(" ");
+        String where = spawn == null ? "not moved: no spawn known"
+                : move ? "at spawn " + spawn : "not moved: Minestom spawn has no world";
+        for (Map.Entry<String, Bot> b : playing.entrySet()) {
+            Bot bot = b.getValue();
+            drop(bot);
+            b.setValue(joining.join(bot.name(), gamemode));
+            if (move) {
+                Ops.CommandResult tp = hub.call(Ops.SERVER_COMMAND,
+                        new Ops.CommandParams("tp " + bot.name() + " " + spawn.replace(',', ' ')));
+                if (unknownCommand(tp)) {
+                    where = "not moved: the server has no tp command (the agent registers one on dev servers)";
+                } else if (!tp.success()) {
+                    // A game's own tp with another syntax answers its own error (DevTeleport yields to it).
+                    where = "not moved: tp failed: " + (tp.output().isEmpty() ? "no reply" : tp.output().getFirst());
+                }
+            }
+        }
+        return "fresh: rejoined " + String.join(", ", playing.values().stream().map(Bot::name).toList())
+                + " (a new Minestom player: items, effects, health; " + where + ")";
     }
 
     /** The vanilla commands fresh=true runs for one bot; {@code spawn} is "x,y,z [world]" or null. */

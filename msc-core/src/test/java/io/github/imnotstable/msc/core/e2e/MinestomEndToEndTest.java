@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -33,6 +34,24 @@ class MinestomEndToEndTest {
 
     @Test
     void scaffoldsBuildsRunsBuildsInAndPlaysAMinestomGame(@TempDir Path workspace) throws Exception {
+        drive(workspace, this::run);
+    }
+
+    /**
+     * PR #145: player_test fresh=true on a real Minestom server. Off by default (a live check, not a CI one): run with
+     * {@code ./gradlew :msc-core:e2eTest -Pmsc.e2e.fresh=true --tests '*MinestomEndToEndTest.fresh*'}.
+     */
+    @Test
+    @EnabledIfSystemProperty(named = "msc.e2e.fresh", matches = "true")
+    void freshRejoinsTwiceWithOnlyTheJoinKitAtSpawn(@TempDir Path workspace) throws Exception {
+        drive(workspace, this::fresh);
+    }
+
+    private interface Body {
+        void run(McpStdioClient core, Path workspace) throws Exception;
+    }
+
+    private void drive(Path workspace, Body body) throws Exception {
         Path install = Path.of(System.getProperty("msc.e2e.install", "")).toAbsolutePath();
         assertThat(install.resolve("lib")).as("installDist output (set msc.e2e.install)").isDirectory();
         Path stderr = workspace.resolve("core-stderr.log");
@@ -46,7 +65,7 @@ class MinestomEndToEndTest {
         env.put("MSC_JAVA", java.toString());
         try (McpStdioClient core = new McpStdioClient(pb.start())) {
             try {
-                run(core, workspace);
+                body.run(core, workspace);
                 // Closing stdin ends the session; the core stops cleanly.
                 assertThat(core.closeAndWait(SHORT)).as("core exit code").isZero();
             } catch (Throwable t) {
@@ -129,6 +148,58 @@ class MinestomEndToEndTest {
 
         // The server's own output, as the AI reads it; the edit's line is in it.
         assertThat(ok(core, "server_logs", SHORT, "mode", "tail", "lines", 20, "all", true).text()).contains("e2e edit loaded");
+        assertThat(ok(core, "server_stop", SHORT).text()).contains("stopped");
+    }
+
+    /**
+     * A game whose join handler gives a compass and logs join and quit with the UUID; "loot" in chat adds a diamond.
+     * Two fresh runs in a row: each rejoins, the old player's quit is logged before the new join, the inventory is the
+     * join kit alone and the bot stands at the spawn line.
+     */
+    private void fresh(McpStdioClient core, Path workspace) throws Exception {
+        core.initialize();
+        ok(core, "project_scaffold", SHORT, "name", "E2eFresh", "dir", "game", "template", "minestom-server");
+        ok(core, "server_setup", SHORT, "platform", "minestom");
+        Path main = workspace.resolve("game/src/main/java/com/example/e2efresh/E2eFreshServer.java");
+        Files.writeString(main, Files.readString(main).replace("        // Minecraft Server Creator's agent", """
+                        var events = MinecraftServer.getGlobalEventHandler();
+                        events.addListener(net.minestom.server.event.player.PlayerSpawnEvent.class, e -> {
+                            if (e.isFirstSpawn()) {
+                                e.getPlayer().getInventory().addItemStack(net.minestom.server.item.ItemStack.of(
+                                        net.minestom.server.item.Material.COMPASS));
+                                System.out.println("e2e join " + e.getPlayer().getUsername() + " " + e.getPlayer().getUuid());
+                            }
+                        });
+                        events.addListener(net.minestom.server.event.player.PlayerDisconnectEvent.class, e ->
+                                System.out.println("e2e quit " + e.getPlayer().getUsername() + " " + e.getPlayer().getUuid()));
+                        events.addListener(net.minestom.server.event.player.PlayerChatEvent.class, e -> {
+                            if (e.getRawMessage().equals("loot")) {
+                                e.getPlayer().getInventory().addItemStack(net.minestom.server.item.ItemStack.of(
+                                        net.minestom.server.item.Material.DIAMOND));
+                            }
+                        });
+
+                        // Minecraft Server Creator's agent"""));
+        assertThat(ok(core, "dev_cycle", BUILD, "project", "game").text()).contains("server ready");
+        ok(core, "msc_status", SHORT, "objectives", new String[] {"spawn: 3,-60,3", "kit: item compass"});
+
+        String first = ok(core, "player_test", Duration.ofMinutes(2), "actions",
+                new String[] {"say loot", "wait 60", "inventory"}, "name", "MscFresh", "leave", false).text();
+        assertThat(first).contains("diamond").contains("compass");
+        for (int round = 1; round <= 2; round++) {
+            String again = ok(core, "player_test", Duration.ofMinutes(2), "actions",
+                    new String[] {"wait 40", "inventory"}, "name", "MscFresh", "fresh", true, "leave", false).text();
+            assertThat(again).as("round " + round).contains("fresh: rejoined MscFresh").contains("at spawn 3,-60,3")
+                    .contains("compass").doesNotContain("diamond");
+        }
+        String log = ok(core, "server_logs", SHORT, "mode", "tail", "lines", 200, "all", true).text();
+        List<String> lines = log.lines().filter(l -> l.contains("e2e join ") || l.contains("e2e quit ")).toList();
+        transcript.add("> join/quit order\n" + String.join("\n", lines));
+        // Three joins (first, two fresh) and two quits between them: join, quit, join, quit, join.
+        assertThat(lines).hasSize(5);
+        for (int i = 0; i < lines.size(); i++) {
+            assertThat(lines.get(i)).as("line " + i).contains(i % 2 == 0 ? "e2e join MscFresh " : "e2e quit MscFresh ");
+        }
         assertThat(ok(core, "server_stop", SHORT).text()).contains("stopped");
     }
 
