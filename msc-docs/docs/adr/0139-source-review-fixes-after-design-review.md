@@ -52,6 +52,21 @@ have, the guide promising a way to keep a finding that did not exist, and `famil
     instead (seen in the bench, #142). The fix: register the command with the command manager. The minestom-server
     template `CLAUDE.md` says who owns the console. Paper and the modded servers have their own console, so they are
     not judged.
+12. **`interact-hand`** (added later, Ryan's proposal 38): a handler for an event that fires once per hand is listed
+    when its block neither reads the hand (`getHand()`, `EquipmentSlot.HAND`, `PlayerHand.MAIN`,
+    `InteractionHand.MAIN_HAND`, or Fabric's `hand` parameter) nor cancels (`setCancelled(true)`, a non-PASS
+    `InteractionResult`). Events, checked in the pinned jars: Paper `PlayerInteractEvent`, `PlayerInteractEntityEvent`,
+    `PlayerInteractAtEntityEvent`; Minestom `PlayerBlockInteractEvent`, `PlayerUseItemEvent`,
+    `PlayerEntityInteractEvent`, `PlayerUseItemOnBlockEvent`; Forge and NeoForge `PlayerInteractEvent.RightClickBlock`,
+    `RightClickItem`, `EntityInteract(Specific)`; Fabric `UseBlockCallback`, `UseItemCallback`, `UseEntityCallback`
+    (each passes `InteractionHand hand` third). The handler is the block whose header names the event, the scoping the
+    join checks use. A real client sends a use for each hand until one is consumed, so an unguarded reward runs twice
+    per click (a playtest gave one item three times); the test bot sends one use, so only a review sees it. Handlers
+    bound by method reference to a Fabric callback are not judged. A Paper body that reads `Action.PHYSICAL` or
+    `Action.LEFT_CLICK_*` counts as handling the hand: pressure plates, tripwire and farmland (`getHand()` is null) and
+    left clicks fire once. A handler that cancels is assumed to deny, not reward: a server-side cancel does not stop the
+    client sending the off-hand use, so a cancel that rewards still runs twice; the cancel exemptions are a deliberate
+    trade against noise on protection handlers.
 
 ## Consequences
 
