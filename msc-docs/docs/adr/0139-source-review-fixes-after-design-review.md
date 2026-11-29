@@ -41,6 +41,11 @@ have, the guide promising a way to keep a finding that did not exist, and `famil
    `setDefaultExecutor(` is listed. Minestom's `CommandParserImpl` runs the default executor for input no syntax
    matches (checked in 2026.10.07-26.2), so without one a typo gets no answer. Paper's `onCommand` returning false
    already prints the `plugin.yml` usage.
+10. **`round-instance`, `round-listener`** (added later): in a round-scope method (item 8), a new instance or world
+    (`createInstanceContainer(`, `createSharedInstance(`, `createWorld(`, `new WorldCreator(`) in a project with no
+    `unregisterInstance(` or `unloadWorld(`, or a listener registration (the `listener-leak` pattern) in a project with
+    no `removeListener(`, `removeChild(`, `HandlerList.unregisterAll(` or `.unregister(`, is listed: each restart keeps
+    another world ticking, or handles every event once more.
 
 ## Consequences
 

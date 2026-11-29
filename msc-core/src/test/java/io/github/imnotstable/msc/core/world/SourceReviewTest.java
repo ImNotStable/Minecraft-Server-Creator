@@ -342,6 +342,34 @@ class SourceReviewTest {
     }
 
     @Test
+    void instanceMadeEveryRoundAndNeverRemovedIsFlagged() throws IOException {
+        String start = "void startRound() {\n arena = MinecraftServer.getInstanceManager().createInstanceContainer(); }";
+        assertThat(checks(scan(minestom(start)))).containsExactly("round-instance");
+        assertThat(scan(minestom(start + "\n void endRound() { MinecraftServer.getInstanceManager().unregisterInstance(arena); }"))).isEmpty();
+        assertThat(checks(scan(paper("public void resetArena() {\n arena = Bukkit.createWorld(new WorldCreator(\"arena\")); }"))))
+                .containsExactly("round-instance");
+    }
+
+    @Test
+    void listenerRegisteredEveryRoundAndNeverRemovedIsFlagged() throws IOException {
+        String add = "MinecraftServer.getGlobalEventHandler().addListener(PlayerDeathEvent.class, e -> score++);";
+        var found = scan(minestom("void newRound() {\n " + add + " }"));
+        assertThat(checks(found)).containsExactly("round-listener");
+        assertThat(found.get(0).problem()).contains("newRound");
+        assertThat(scan(minestom("public static void main(String[] args) {\n " + add + " }"))).isEmpty();
+        assertThat(scan(paper("public void onEnable() { getServer().getPluginManager().registerEvents(this, this); }"))).isEmpty();
+        assertThat(scan(minestom("void newRound() {\n " + add + " }\n void endRound() { handler.removeListener(listener); }"))).isEmpty();
+    }
+
+    @Test
+    void roundInstanceAndListenerHonourTheOkMarkers() throws IOException {
+        assertThat(scan(minestom("// msc-review-ok: round-instance, one arena per match by design\n"
+                + "// msc-review-ok: round-listener, the node dies with the instance\n"
+                + "void startRound() {\n arena = MinecraftServer.getInstanceManager().createInstanceContainer();\n"
+                + " MinecraftServer.getGlobalEventHandler().addListener(PlayerDeathEvent.class, e -> {}); }"))).isEmpty();
+    }
+
+    @Test
     void textBlocksAndCharLiteralsAreBlanked() {
         assertThat(SourceReview.blank("var s = \"\"\"\n Thread.sleep(5)\n \"\"\"; char q = '\"'; call();"))
                 .doesNotContain("sleep").contains("call();");

@@ -49,6 +49,9 @@ public final class SourceReview {
     private static final Pattern METHOD = Pattern.compile("(\\w+)\\s*\\([^()]*\\)\\s*(?:throws\\s+[\\w.,\\s]+)?$");
     private static final Pattern CONTROL = Pattern.compile("if|for|while|switch|catch|synchronized|try|return|new");
     private static final Pattern ROUND = Pattern.compile("(?i)restart|round|reset|countdown|wave|begin(?:round|game)|newgame|startgame");
+    private static final Pattern NEW_INSTANCE = Pattern.compile("createInstanceContainer\\(|createSharedInstance\\(|\\bcreateWorld\\(|new WorldCreator\\(");
+    private static final Pattern INSTANCE_REMOVED = Pattern.compile("unregisterInstance\\(|unloadWorld\\(");
+    private static final Pattern LISTENER_REMOVED = Pattern.compile("removeListener\\(|removeChild\\(|HandlerList\\.unregisterAll\\(|\\.unregister\\(");
     private static final Pattern COMMAND_CLASS = Pattern.compile("class\\s+(\\w+)\\s+extends\\s+(?:[\\w.]+\\.)?Command\\b");
     private static final Pattern STATE = Pattern.compile("(?:Map|Set)<\\s*(?:UUID|Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern PLAYER_KEY = Pattern.compile("(?:Map|Set)<\\s*(?:Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
@@ -133,9 +136,11 @@ public final class SourceReview {
         boolean yamlPermission = hasYamlPermission(src);
         String family = family(all);
         boolean joinOrQuit = JOIN.matcher(all).find() || QUIT.matcher(all).find();
+        boolean instanceRemoved = INSTANCE_REMOVED.matcher(all).find();
+        boolean listenerRemoved = LISTENER_REMOVED.matcher(all).find();
         for (Map.Entry<Path, String> e : files.entrySet()) {
             List<Finding> mine = new ArrayList<>();
-            fileChecks(src.relativize(e.getKey()).toString().replace('\\', '/').replaceFirst("^java/", ""), e.getValue(), family, yamlPermission, joinOrQuit, mine);
+            fileChecks(src.relativize(e.getKey()).toString().replace('\\', '/').replaceFirst("^java/", ""), e.getValue(), family, yamlPermission, joinOrQuit, instanceRemoved, listenerRemoved, mine);
             mine.removeIf(f -> okChecks.get(e.getKey()).contains(f.check()));
             out.addAll(mine);
         }
@@ -158,7 +163,7 @@ public final class SourceReview {
     }
 
     private static void fileChecks(String name, String text, String family, boolean yamlPermission, boolean joinOrQuit,
-            List<Finding> out) {
+            boolean instanceRemoved, boolean listenerRemoved, List<Finding> out) {
         List<Block> blocks = blocks(text);
         Matcher b = BLOCKING.matcher(text);
         // A proxy has no tick thread and Velocity's scheduler is a thread pool, so blocking is not judged there.
@@ -195,6 +200,26 @@ public final class SourceReview {
                 out.add(new Finding("round-timer", where(name, text, rt.start()), "a repeating task is started in " + method
                         + " and nothing cancels the previous one, so each restart adds another timer (a countdown ticks twice as fast after one restart)",
                         "keep the task in a field and cancel it before starting a new one, and when the round ends"));
+                break;
+            }
+        }
+        Matcher ni = NEW_INSTANCE.matcher(text);
+        while (!instanceRemoved && ni.find()) {
+            String method = roundMethod(blocks, ni.start());
+            if (method != null) {
+                out.add(new Finding("round-instance", where(name, text, ni.start()), "a new instance or world is made every round (in " + method
+                        + ") and the old one is never removed, so each restart keeps another world in memory and ticking",
+                        "unregister the previous instance (unregisterInstance / unloadWorld) when the round ends, or reuse one and reset its blocks"));
+                break;
+            }
+        }
+        Matcher rl = REGISTER.matcher(text);
+        while (!listenerRemoved && rl.find()) {
+            String method = roundMethod(blocks, rl.start());
+            if (method != null) {
+                out.add(new Finding("round-listener", where(name, text, rl.start()), "a listener is registered every round (in " + method
+                        + ") and never removed, so after a restart each event is handled twice",
+                        "register once at startup and check the round state inside, or keep the round's EventNode and remove it when the round ends"));
                 break;
             }
         }
