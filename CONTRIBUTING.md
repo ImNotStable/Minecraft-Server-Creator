@@ -31,7 +31,7 @@ Java 25 and the Gradle 9.9 wrapper (Gradle downloads Java 25 if it is missing):
   and quality review checks. It never adds prefabs, presets, one-line builders, canned templates or stock assets
   (builds, interiors, landforms, textures, models, themes, sounds, canned text, sample code). `FromScratchTest` fails
   on new ones.
-- A decision gets an ADR in `msc-docs/docs/adr/` and a row in the Decisions table of `msc-docs/docs/plan.md`.
+- A decision gets an ADR in `msc-docs/docs/adr/` and a row in the Decisions table, `msc-docs/docs/decisions.md`.
 - A new library needs an entry in the version catalog and a row in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
   with its license and where it ends up (`LicenseNoticesTest` checks this). Its license must be compatible with
   Apache-2.0 for the way MSC uses it.

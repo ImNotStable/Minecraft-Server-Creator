@@ -2,6 +2,7 @@ package io.github.imnotstable.msc.bot;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.geysermc.mcprotocollib.protocol.data.game.BossBarColor;
@@ -24,6 +25,7 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.Clien
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetActionBarTextPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetSubtitleTextPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetTitleTextPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetTitlesAnimationPacket;
 import org.junit.jupiter.api.Test;
 
 class HudTest {
@@ -82,7 +84,10 @@ class HudTest {
 
     @Test
     void keepsTheLastActionBarTitleTabListAndPack() {
+        AtomicLong now = new AtomicLong();
+        Hud hud = new Hud(now::get);
         hud.accept(new ClientboundSetActionBarTextPacket(Component.text("Mana 40")));
+        now.addAndGet(2_000_000_000L);
         hud.accept(new ClientboundSystemChatPacket(Component.text("Mana 35"), true));
         hud.accept(new ClientboundSetTitleTextPacket(Component.text("Wave 2")));
         hud.accept(new ClientboundSetSubtitleTextPacket(Component.text("Hold the gate")));
@@ -93,5 +98,92 @@ class HudTest {
                 last title: Wave 2 / Hold the gate
                 tab list: Lumen
                 pack: loaded (HTTP 200, 120 bytes, sha1 matches)""");
+    }
+
+    @Test
+    void listsWhatReadsBadlyEachWithItsFix() {
+        hud.accept(new ClientboundBossEventPacket(UUID.randomUUID(), Component.empty(), 1f, BossBarColor.RED,
+                BossBarDivision.NONE, false, false, false));
+        hud.accept(new ClientboundSetObjectivePacket("side", ObjectiveAction.ADD, Component.text("Siege"),
+                ScoreType.INTEGER, null));
+        hud.accept(new ClientboundSetDisplayObjectivePacket(ScoreboardPosition.SIDEBAR, "side"));
+        for (int i = 0; i < 16; i++) {
+            hud.accept(new ClientboundSetScorePacket("row" + i, "side", i));
+        }
+        hud.accept(new ClientboundSetScorePacket("wide", "side", 1)
+                .withDisplay(Component.text("§aThis line is far too long for a sidebar to hold")));
+        hud.accept(new ClientboundSetActionBarTextPacket(Component.text("{\"text\":\"Mana 3\"}")));
+        hud.accept(new ClientboundSetTitlesAnimationPacket(10, 400, 10));
+        hud.accept(new ClientboundSetTitleTextPacket(Component.text("Wave 2")));
+        hud.pack("FAILED (HTTP 404)");
+        String report = hud.report();
+        assertThat(report).contains("a boss bar has an empty title", "the sidebar has 17 lines", "characters wide",
+                "raw JSON", "the title stays 21 s", "the resource pack failed")
+                .doesNotContain("action bar was replaced", "section-sign");
+        assertThat(report.lines().filter(l -> l.startsWith("HUD FINDING")).allMatch(l -> l.contains("Fix:"))).isTrue();
+        hud.accept(new ClientboundClearTitlesPacket(true));
+        assertThat(hud.report()).doesNotContain("the title stays");
+    }
+
+    private static ClientboundSetActionBarTextPacket bar(String text) {
+        return new ClientboundSetActionBarTextPacket(Component.text(text));
+    }
+
+    @Test
+    void flagsAnUnrelatedActionBarWithinASecondButNotARepeatOrASlowUpdate() {
+        AtomicLong now = new AtomicLong();
+        Hud timed = new Hud(now::get);
+        timed.accept(bar("Mana low"));
+        now.addAndGet(500_000_000L);
+        timed.accept(bar("Mana low")); // a keep-alive repeat
+        timed.accept(bar("Wave 2 starts"));
+        assertThat(timed.report()).contains("replaced 1 time within 1 s (\"Mana low\" -> \"Wave 2 starts\")");
+        now.addAndGet(2_000_000_000L);
+        Hud slow = new Hud(now::get);
+        slow.accept(bar("a"));
+        now.addAndGet(1_500_000_000L);
+        slow.accept(bar("b"));
+        assertThat(slow.report()).doesNotContain("HUD FINDING");
+    }
+
+    @Test
+    void aTickingCountdownOrBarIsOneLiveMessageNotAFlicker() {
+        AtomicLong now = new AtomicLong();
+        Hud live = new Hud(now::get);
+        for (int i = 95; i > 0; i--) {
+            live.accept(bar("Time: " + i / 10 + "." + i % 10 + "s ███░░ " + i + "%"));
+            now.addAndGet(100_000_000L);
+        }
+        assertThat(live.report()).doesNotContain("action bar was replaced");
+    }
+
+    @Test
+    void flagsUnrelatedActionBarsGoingBackAndForthButNotALiveValueThatDips() {
+        AtomicLong now = new AtomicLong();
+        Hud h = new Hud(now::get);
+        h.accept(bar("Ready"));
+        now.addAndGet(200_000_000L);
+        h.accept(bar("Go now"));
+        now.addAndGet(200_000_000L);
+        h.accept(bar("Ready"));
+        assertThat(h.report()).contains("replaced 2 times within 1 s (\"Go now\" -> \"Ready\")");
+        Hud hp = new Hud(now::get);
+        hp.accept(bar("HP 10"));
+        hp.accept(bar("HP 9"));
+        hp.accept(bar("HP 10")); // damage, then regen: one live message
+        assertThat(hp.report()).doesNotContain("action bar was replaced");
+    }
+
+    @Test
+    void aTitleWithoutTimesRunsOnTheDefaultAndAFadedTitleIsNotStuck() {
+        AtomicLong now = new AtomicLong();
+        Hud h = new Hud(now::get);
+        h.accept(new ClientboundSetTitlesAnimationPacket(10, 400, 10));
+        h.accept(new ClientboundSetTitleTextPacket(Component.text("Long")));
+        assertThat(h.report()).contains("the title stays 21 s");
+        now.addAndGet(30_000_000_000L); // its 21 s are over
+        assertThat(h.report()).doesNotContain("the title stays");
+        h.accept(new ClientboundSetTitleTextPacket(Component.text("Next"))); // no times: the default 5 s
+        assertThat(h.report()).doesNotContain("the title stays");
     }
 }
