@@ -266,9 +266,9 @@ repoInputs.on(repoChecks).set("productionSources", rootProject.fileTree(rootDir)
     include("msc-*/src/main/**/*.java", "msc-*/src/main/**/*.kt")
     exclude("**/build/**", "msc-templates/src/main/templates/**")
 })
-// DecisionsIndexTest: the plan and every ADR, checked that each ADR has a row or mention in the plan (#411).
+// DecisionsIndexTest: the Decisions table and every ADR, checked that each ADR has a row or mention in decisions.md (#411).
 repoInputs.on(repoChecks).set("decisions", rootProject.fileTree(rootDir) {
-    include("msc-docs/docs/plan.md", "msc-docs/docs/adr/*.md")
+    include("msc-docs/docs/decisions.md", "msc-docs/docs/adr/*.md")
 })
 
 // LicenseNoticesTest: the license files and the version catalog, checked that every library is in the notices (ADR 0115).
