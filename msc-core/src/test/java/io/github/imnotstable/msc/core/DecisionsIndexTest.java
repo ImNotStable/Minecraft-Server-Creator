@@ -33,8 +33,10 @@ class DecisionsIndexTest {
     private static final Pattern ADR_FILE = Pattern.compile("msc-docs/docs/adr/(\\d{4})-[^/]+\\.md");
     private static final Pattern SUPERSEDES = Pattern.compile("\\bsupersedes\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern ADR_NUMBER = Pattern.compile("\\bADR (\\d{4})\\b");
-    /** Clashes older than this check, kept because many docs cite them by number (ADR 0151). */
-    private static final Set<String> OLD_CLASHES = Set.of("0056");
+    /** Clashes (file sets) older than this check, kept because many docs cite them by number (ADR 0151). */
+    private static final Set<Set<String>> OLD_CLASHES = Set.of(Set.of(
+            "msc-docs/docs/adr/0056-ci-speed-from-measurement.md",
+            "msc-docs/docs/adr/0056-linux-ci-gates-merges-while-windows-runner-is-unproven.md"));
 
     @Test
     void readsTheDecisionsFileAndEveryAdr() {
@@ -84,15 +86,17 @@ class DecisionsIndexTest {
                 .isEmpty();
     }
 
-    /** Must flag: two files with one number, naming both; must not flag distinct numbers or a non-ADR file. */
+    /** Must flag: two files with one number, naming both, and a third 0056; must not flag the old 0056 pair. */
     @Test
     void flagsASharedNumber() {
         String a = "msc-docs/docs/adr/0143-run-diff.md";
         String b = "msc-docs/docs/adr/0143-game-brief.md";
         assertThat(clashes(List.of(a, "msc-docs/docs/adr/0144-x.md", b, "msc-docs/docs/adr/README.md")))
                 .containsExactly("0143: " + a + ", " + b);
-        assertThat(clashes(List.of("msc-docs/docs/adr/0144-x.md", "msc-docs/docs/adr/0056-a.md",
-                "msc-docs/docs/adr/0056-b.md"))).isEmpty();
+        String old = "msc-docs/docs/adr/0056-ci-speed-from-measurement.md";
+        String older = "msc-docs/docs/adr/0056-linux-ci-gates-merges-while-windows-runner-is-unproven.md";
+        assertThat(clashes(List.of("msc-docs/docs/adr/0144-x.md", older, old))).isEmpty();
+        assertThat(clashes(List.of(old, older, "msc-docs/docs/adr/0056-new.md"))).hasSize(1);
     }
 
     /** "NNNN: file, file" for each number more than one ADR file uses, outside {@link #OLD_CLASHES}. */
@@ -106,7 +110,7 @@ class DecisionsIndexTest {
         }
         List<String> clashes = new ArrayList<>();
         byNumber.forEach((n, named) -> {
-            if (named.size() > 1 && !OLD_CLASHES.contains(n)) {
+            if (named.size() > 1 && !OLD_CLASHES.contains(Set.copyOf(named))) {
                 clashes.add(n + ": " + String.join(", ", named));
             }
         });

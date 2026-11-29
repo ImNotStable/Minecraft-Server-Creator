@@ -18,7 +18,7 @@ branches were never seen. Main also holds an older clash: two `0056-*` files.
    (cloud sessions) it fetches `origin`, checks what it has and prints a warning on stderr. The `adr` skill and
    `.claude/rules/adr.md` say so.
 2. `DecisionsIndexTest.noTwoAdrsShareANumber` (in `:msc-core:repoChecks`) fails when two files in
-   `msc-docs/docs/adr/` share a number, naming both. The two 0056 files stay, allowlisted in `OLD_CLASHES`: many docs,
+   `msc-docs/docs/adr/` share a number, naming both. The two 0056 files stay, allowlisted by file name in `OLD_CLASHES`: many docs,
    `CLAUDE.md` included, cite "ADR 0056" and renumbering one would make those citations ambiguous in history.
 
 ## Consequences
