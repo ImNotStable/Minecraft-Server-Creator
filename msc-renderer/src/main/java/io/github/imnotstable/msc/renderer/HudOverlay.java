@@ -130,7 +130,7 @@ public final class HudOverlay {
             Bar bar = bars.get(i);
             PixelFont.fill(pixels, width, height, px(left), px(top), px(182), Math.max(2, px(5)), BAR_BACK);
             float fill = Math.clamp(bar.progress(), 0f, 1f);
-            PixelFont.fill(pixels, width, height, px(left), px(top), (int) Math.round(px(182) * fill),
+            PixelFont.fill(pixels, width, height, px(left), px(top), Math.round(px(182) * fill),
                     Math.max(2, px(5)), BAR_FILL);
             centred(bar.title(), px(top - 9), font);
         }
