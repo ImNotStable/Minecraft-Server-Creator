@@ -54,8 +54,50 @@ class SourceReviewTest {
         assertThat(scan(paper("@EventHandler public void onJoin(PlayerJoinEvent e) {\n // Thread.sleep(5)\n log(\"Thread.sleep(5)\"); }"))).isEmpty();
     }
 
+    private static final String ASYNC_GIVE = "@EventHandler void onJoin(PlayerJoinEvent e) {\n"
+            + " Bukkit.getScheduler().runTaskAsynchronously(this, () -> {\n var kit = load(e.getPlayer());\n";
+
     @Test
-    void fabricTickEventWithHttpIsFlagged() throws IOException {
+    void inventoryChangeInsidePaperAsyncTaskIsFlaggedWithItsFix() throws IOException {
+        var found = scan(paper(ASYNC_GIVE + " e.getPlayer().getInventory().addItem(kit); }); }"));
+        assertThat(checks(found)).containsExactly("async-world");
+        assertThat(found.get(0).where()).endsWith(":5");
+        assertThat(found.get(0).problem()).contains("addItem", "runTaskAsynchronously");
+        assertThat(found.get(0).fix()).contains("runTask(plugin");
+    }
+
+    @Test
+    void changeHandedBackToTheServerThreadIsNotFlagged() throws IOException {
+        assertThat(scan(paper(ASYNC_GIVE + " Bukkit.getScheduler().runTask(this, () -> e.getPlayer().getInventory().addItem(kit)); }); }")))
+                .isEmpty();
+        assertThat(scan(paper(ASYNC_GIVE + " getServer().getGlobalRegionScheduler().run(this, t -> e.getPlayer().teleport(spawn)); }); }")))
+                .isEmpty();
+    }
+
+    @Test
+    void fabricContinuationOfAnAsyncStageNeedsTheServerExecutor() throws IOException {
+        String f = "package demo; import net.fabricmc.api.*; class M { void place(MinecraftServer server, ServerWorld world) {\n"
+                + " CompletableFuture.supplyAsync(() -> load())";
+        var found = scan(f + ".thenAccept(r -> world.setBlockState(r, STONE)); } }");
+        assertThat(checks(found)).containsExactly("async-world");
+        assertThat(found.get(0).fix()).contains("server.execute");
+        assertThat(scan(f + ".thenAcceptAsync(r -> world.setBlockState(r, STONE), server::execute); } }")).isEmpty();
+        assertThat(scan(f + ".thenAccept(r -> server.execute(() -> world.setBlockState(r, STONE))); } }")).isEmpty();
+    }
+
+    @Test
+    void asyncWorldLeavesBlockingCallsAndMessagesAlone() throws IOException {
+        assertThat(scan(paper(ASYNC_GIVE + " Files.readString(null); e.getPlayer().sendMessage(kit); }); }"))).isEmpty();
+    }
+
+    @Test
+    void asyncWorldHonoursTheOkMarker() throws IOException {
+        assertThat(scan("// msc-review-ok: async-world, the inventory is a detached copy\n"
+                + paper(ASYNC_GIVE + " e.getPlayer().getInventory().addItem(kit); }); }"))).isEmpty();
+    }
+
+    @Test
+    void fabricTickEventWithHttpIsFlagged()throws IOException {
         var found = scan("package demo; import net.fabricmc.api.*; class M { void init() {\n"
                 + " ServerTickEvents.END_SERVER_TICK.register(server -> {\n  HttpRequest.newBuilder(); });\n } }");
         assertThat(checks(found)).containsExactly("blocking");

@@ -61,6 +61,18 @@ have, the guide promising a way to keep a finding that did not exist, and `famil
     `InstanceContainer.setBlock` loads the chunk itself and waits, unless auto chunk load is off, when it throws. So a
     plain startup `setBlock` is not listed. A generator's `unit.modifier().setBlock` runs inside chunk loading and is
     skipped. The minestom-server template `CLAUDE.md` says to load the chunks first.
+13. **`async-world`** (added later, Paper, Fabric, Forge and NeoForge, Ryan's proposal 41): the `blocking` fix says to
+    move slow work off the server thread and apply the result back on it, and first-try code forgets the second half. A
+    world, entity or inventory change (`setType`, `setBlock`, `setBlockData`, `setBlockState`, `setBlockAndUpdate`,
+    `teleport`, `spawnEntity`, `spawn`, `addFreshEntity`, `addItem`, `setItem`, `setHealth`, `damage`, `addPassenger`,
+    `dropItem`, `dropItemNaturally`) is listed when the innermost call around it that decides the thread runs it on
+    another one: `...Asynchronously`, `supplyAsync`, `runAsync`, `new Thread`, an executor's `execute` or `submit`, an
+    async scheduler's `run...`, a `then...Async` without a server executor, or a plain `thenAccept` and its kin chained
+    on an async stage. A hop back first (`runTask...`, `callSyncMethod`, `scheduleSync...`, Folia's global, region and
+    entity schedulers, `server.execute` or `submit`, a `then...Async(..., server::execute)`) clears it. Paper throws
+    `Asynchronous ...!` for entity adds and chunk loads and races the rest; Fabric, Forge and NeoForge have no guard.
+    Minestom is left out: its instances and entities take changes from other threads. Limit: a future kept in a variable
+    and continued in a later statement, and a `BukkitRunnable` started async after its body, are not followed.
 
 ## Consequences
 

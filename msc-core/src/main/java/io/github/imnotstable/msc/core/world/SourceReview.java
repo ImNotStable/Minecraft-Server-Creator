@@ -33,7 +33,16 @@ public final class SourceReview {
             + "|\\.openConnection\\(|\\.openStream\\(|DriverManager\\.getConnection\\(|Files\\.(?:read\\w*|write\\w*|copy"
             + "|lines|list|walk|newBuffered(?:Reader|Writer))\\(|new (?:FileReader|FileWriter|FileInputStream|FileOutputStream)\\b");
     private static final Pattern ASYNC = Pattern.compile("Async|CompletableFuture|new Thread\\b|Executor|\\bsubmit\\(|\\bvirtual\\b|Thread\\.ofVirtual");
-    private static final Pattern TICK = Pattern.compile("@EventHandler|\\b(?!\\w*(?:Stopping|Stopped|Starting|Started|Shutdown|Initializ\\w*|Setup)\\w*Event\\b)\\w+Event\\s+\\w+\\s*\\)$|"
+    /** World, entity and inventory changes that must run on the server thread (Bukkit, Yarn and Mojang names). */
+    private static final Pattern WORLD_MUTATOR = Pattern.compile("\\.(?:setType|setBlock|setBlockData|setBlockState|setBlockAndUpdate|teleport"
+            + "|spawnEntity|spawn|addFreshEntity|addItem|setItem|setHealth|damage|addPassenger|dropItem|dropItemNaturally)\\(");
+    /** A call whose lambda runs on another thread. */
+    private static final Pattern ASYNC_CALL = Pattern.compile("\\w*Asynchronously|supplyAsync|runAsync|startVirtualThread|then\\w*Async");
+    /** A call whose lambda runs back on the server thread (Paper, Folia, modded); execute and submit count only on a server. */
+    private static final Pattern SYNC_CALL = Pattern.compile("runTask|runTaskLater|runTaskTimer|callSyncMethod|scheduleSyncDelayedTask|scheduleSyncRepeatingTask");
+    private static final Pattern CONTINUATION = Pattern.compile("then(?:Accept|Apply|Run|Compose|Combine|AcceptBoth)|whenComplete|handle");
+    private static final Pattern MAIN_EXECUTOR = Pattern.compile("(?i)server|::execute|mainthread|runTask\\(");
+    private static final Pattern TICK =Pattern.compile("@EventHandler|\\b(?!\\w*(?:Stopping|Stopped|Starting|Started|Shutdown|Initializ\\w*|Setup)\\w*Event\\b)\\w+Event\\s+\\w+\\s*\\)$|"
             + "\\baddListener\\(|ServerTickEvents|\\b(?!ServerLifecycleEvents|CommandRegistrationCallback)\\w+(?:Events|Callback)\\.[A-Z_]+\\.register\\(|"
             + "\\.(?:runTask|runTaskTimer|runTaskLater|scheduleSyncDelayedTask|scheduleSyncRepeatingTask|scheduleNextTick|buildTask)\\(|"
             + "getGlobalRegionScheduler|TickEvent|\\bBukkitRunnable\\b|\\bvoid run\\(\\)$");
@@ -182,6 +191,19 @@ public final class SourceReview {
                 out.add(new Finding("blocking", where(name, text, b.start()), "blocking call (" + b.group().replaceAll("[(\\\\]", "")
                         + ") on the tick thread or in an event handler, which freezes the server while it waits",
                         "run it " + off(family) + " and hand the result back to the server thread"));
+                break;
+            }
+        }
+        Matcher am = WORLD_MUTATOR.matcher(text);
+        // Minestom is left out: its instances and entities take changes from other threads (acquirable model).
+        while (Set.of("paper", "fabric", "forge", "neoforge").contains(family) && am.find()) {
+            String async = asyncCall(text, am.start());
+            if (async != null) {
+                out.add(new Finding("async-world", where(name, text, am.start()), am.group().substring(1, am.group().length() - 1)
+                        + " runs on another thread inside " + async + ": world, entity and inventory changes must run on the server thread "
+                        + "(Paper throws \"Asynchronous ...!\", modded servers race)", "do the slow part async and apply the result with "
+                        + (family.equals("paper") ? "Bukkit.getScheduler().runTask(plugin, () -> ...) (Folia: the region or entity scheduler)"
+                        : "server.execute(() -> ...)")));
                 break;
             }
         }
@@ -367,6 +389,97 @@ public final class SourceReview {
             }
         }
         return null;
+    }
+
+    /**
+     * The call whose lambda runs {@code pos} on another thread, judged innermost call first, or null when there is none or a
+     * hop back to the server thread comes first.
+     */
+    private static String asyncCall(String text, int pos) {
+        List<Integer> open = new ArrayList<>();
+        for (int i = 0; i < pos; i++) {
+            if (text.charAt(i) == '(') {
+                open.add(i);
+            } else if (text.charAt(i) == ')' && !open.isEmpty()) {
+                open.remove(open.size() - 1);
+            }
+        }
+        for (int k = open.size() - 1; k >= 0; k--) {
+            int paren = open.get(k);
+            int from = paren;
+            while (from > 0 && Character.isJavaIdentifierPart(text.charAt(from - 1))) {
+                from--;
+            }
+            String call = text.substring(from, paren);
+            String receiver = qualifier(text, from);
+            if (SYNC_CALL.matcher(call).matches()) {
+                return null;
+            }
+            if (call.matches("execute|submit|run|runDelayed|runAtFixedRate|runNow")) {
+                if (receiver.contains("Async")) {
+                    return call;
+                }
+                // Folia's global, region and entity schedulers, and a modded server's own executor.
+                if (MAIN_EXECUTOR.matcher(receiver).find() || receiver.contains("Scheduler")) {
+                    return null;
+                }
+                if (!call.startsWith("run")) {
+                    return "an executor's " + call;
+                }
+            } else if (call.endsWith("Async") && call.startsWith("then")) {
+                if (MAIN_EXECUTOR.matcher(lastArgument(text, paren)).find()) {
+                    return null;
+                }
+                return call;
+            } else if (ASYNC_CALL.matcher(call).matches()) {
+                return call;
+            } else if (call.equals("Thread") && text.substring(Math.max(0, from - 8), from).matches("(?s).*\bnew\s+")) {
+                return "new Thread";
+            } else if (CONTINUATION.matcher(call).matches() && ASYNC_CALL.matcher(receiver).find()) {
+                // A plain continuation runs on the thread that completed the async stage.
+                return call + " after an async stage";
+            }
+        }
+        return null;
+    }
+
+    /** The receiver chain written before the call name at {@code from}, such as {@code Bukkit.getScheduler().}; "" when there is none. */
+    private static String qualifier(String text, int from) {
+        int i = from;
+        while (i > 0) {
+            char c = text.charAt(i - 1);
+            if (Character.isJavaIdentifierPart(c) || c == '.' || Character.isWhitespace(c)) {
+                i--;
+            } else if (c == ')') {
+                int depth = 0;
+                do {
+                    char d = text.charAt(--i);
+                    depth += d == ')' ? 1 : d == '(' ? -1 : 0;
+                } while (depth > 0 && i > 0);
+            } else {
+                break;
+            }
+        }
+        return text.substring(i, from).strip();
+    }
+
+    /** The last top-level argument of the call opened at {@code paren}, or "" when it has fewer than two. */
+    private static String lastArgument(String text, int paren) {
+        int depth = 0;
+        int comma = -1;
+        for (int i = paren + 1; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '(' || c == '{' || c == '[') {
+                depth++;
+            } else if (c == ')' || c == '}' || c == ']') {
+                if (depth-- == 0) {
+                    return comma < 0 ? "" : text.substring(comma + 1, i);
+                }
+            } else if (c == ',' && depth == 0) {
+                comma = i;
+            }
+        }
+        return "";
     }
 
     /** Whether the call at {@code dot} is made on a block or chunk batch: a name declared as one, or a new batch. */
