@@ -2,11 +2,13 @@ package io.github.imnotstable.msc.core.tools;
 
 import io.github.imnotstable.msc.bot.Bot;
 import io.github.imnotstable.msc.bot.Bots;
+import io.github.imnotstable.msc.bot.Screen;
 import io.github.imnotstable.msc.core.CoreConfig;
 import io.github.imnotstable.msc.core.agent.AgentHub;
 import io.github.imnotstable.msc.core.building.Things;
 import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.Schema;
+import io.github.imnotstable.msc.core.tool.Tool;
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.core.tool.ToolRegistry;
 import io.github.imnotstable.msc.core.world.GameObjectives;
@@ -19,6 +21,10 @@ import io.github.imnotstable.msc.process.ServerPropertiesFile;
 import io.github.imnotstable.msc.protocol.op.Ops;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
+import io.github.imnotstable.msc.renderer.HudOverlay;
+import io.github.imnotstable.msc.renderer.RenderResult;
+import io.github.imnotstable.msc.renderer.View;
+import io.github.imnotstable.msc.renderer.WorldRenderer;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -61,18 +67,20 @@ public final class PlayerTools implements AutoCloseable {
     /** The joined test players by lowercased name, in joining order. */
     private final Map<String, Bot> players = new LinkedHashMap<>();
     private boolean closed;
+    private final WorldRenderer renderer;
 
     private PlayerTools(CoreConfig config, AgentHub hub, WorldService worlds, WorldBackups backups) {
         this.config = config;
         this.hub = hub;
         this.worlds = worlds;
         this.backups = backups;
+        this.renderer = WorldTools.renderer(config);
     }
 
     public static PlayerTools register(ToolRegistry registry, CoreConfig config, AgentHub hub, WorldService worlds,
                                        WorldBackups backups) {
         PlayerTools t = new PlayerTools(config, hub, worlds, backups);
-        registry.add("player_test",
+        registry.addImage("player_test",
                 "Play-test: headless players (up to " + MAX_BOTS + ", they stay joined) join the dev server, run actions, "
                         + "report results, damage, deaths, chat, titles. Vanilla-like moves: a jump it misses is hard "
                         + "for players too. inventory/hud: items, menu, bossbars, sidebar, served pack lint, sounds, "
@@ -81,7 +89,7 @@ public final class PlayerTools implements AutoCloseable {
                                 + "[jump], walk x,y,z (path route), jump, look yaw pitch, lookat x,y,z, wait ticks, until chat|title|"
                                 + "actionbar|sidebar|bossbar text|health<=N|near x,y,z|dead, use "
                                 + "[x,y,z], attack|interact [type|name], click menu-slot|chat-text, slot 1-9, say text, "
-                                + "/command, tp x,y,z, entities, inventory, hud, close")
+                                + "/command, tp x,y,z, entities, inventory, hud, view (screen image), close")
                         .opt("name", "string", "Bot of unnamed lines. Default MscTester")
                         .opt("join", "strings", "More bots")
                         .opt("gamemode", "string", "survival, adventure, creative. Default: the game's")
@@ -91,7 +99,7 @@ public final class PlayerTools implements AutoCloseable {
         return t;
     }
 
-    private synchronized String run(io.github.imnotstable.msc.core.tool.Args args) throws Exception {
+    private synchronized Tool.Output run(io.github.imnotstable.msc.core.tool.Args args) throws Exception {
         synchronized (slot) {
             if (closed) {
                 throw ToolException.workspaceClosed("player_test did not run");
@@ -206,9 +214,15 @@ public final class PlayerTools implements AutoCloseable {
         // One bot: its report as before. Several: a header per turn, each chat line once (the first bot that saw it).
         Set<String> chat = playing.size() > 1 ? new HashSet<>() : null;
         Set<String> played = new HashSet<>();
+        Screen shot = null;
+        int shots = 0;
         for (Turn t : turns) {
-            play(playing.get(key(t.bot())), t.lines(), world, chat, out);
+            Bot bot = playing.get(key(t.bot()));
+            play(bot, t.lines(), world, chat, out);
             played.add(key(t.bot()));
+            List<Screen> views = bot.views();
+            shots += views.size();
+            shot = views.isEmpty() ? shot : views.getLast();
         }
         for (Map.Entry<String, Bot> b : playing.entrySet()) {
             if (!played.contains(b.getKey())) {
@@ -226,7 +240,42 @@ public final class PlayerTools implements AutoCloseable {
             left = playing.size() == 1 ? "left the server" : String.join(", ", playing.values().stream()
                     .map(Bot::name).toList()) + " left the server";
         }
-        return new Budget.Parts().cut(cut(out)).text(Budget.DEFAULT_CHARS, left, FEWER);
+        RenderResult image = shot == null || proxy ? null : screen(shot, world);
+        String viewLine = shot == null ? null : image == null
+                ? "view: no image behind a proxy (no agent reads the world); " + shot.summary()
+                : "view: " + image.width() + "x" + image.height() + ", " + shot.summary()
+                        + (shots > 1 ? " (the last of " + shots + " view steps)" : "") + "; " + VIEW_CAPTION
+                        + "\nsaved: " + WorldTools.saveRender(config.dataDir().resolve("renders"), image.png());
+        String tail = viewLine == null ? left : left == null ? viewLine : viewLine + "\n" + left;
+        String text = new Budget.Parts().cut(cut(out)).text(Budget.DEFAULT_CHARS, tail, FEWER);
+        return image == null ? new Tool.Output(text, null, 0) : new Tool.Output(text, image.png(), image.estimatedTokens());
+    }
+
+    /** What a view image leaves out: blocks are read when the call ends, no entity markers, HUD bars not drawn. */
+    static final String VIEW_CAPTION = "approximate client screen: blocks as at the end of this call, no entities, "
+            + "pixel font; no health/xp bars or crosshair";
+
+    /** Blocks this far around the eye, and half as far up and down, are drawn in a view. */
+    static final int VIEW_REACH = 48;
+    /** 16:9 at world_render's default width: about 200 image tokens. */
+    static final int VIEW_WIDTH = 512;
+
+    /**
+     * The player's screen from a view step (ADR 0152): the eye view at 512x288 with the HUD drawn where a client at
+     * GUI scale 2 puts it. Plain shapes and a pixel font stand in for the client's; it judges nothing.
+     */
+    private RenderResult screen(Screen shot, String fallbackWorld) throws Exception {
+        String in = shot.world() != null ? shot.world() : fallbackWorld;
+        int x = (int) Math.floor(shot.x());
+        int y = (int) Math.floor(shot.eyeY());
+        int z = (int) Math.floor(shot.z());
+        int up = VIEW_REACH / 2;
+        Region region = Region.of(in, x - VIEW_REACH, y - up, z - VIEW_REACH, x + VIEW_REACH, y + up, z + VIEW_REACH);
+        HudOverlay.Screen hud = new HudOverlay.Screen(shot.sidebar(), shot.bossBars().stream()
+                .map(b -> new HudOverlay.Bar(b.title(), b.progress())).toList(), shot.title(), shot.subtitle(),
+                shot.actionBar(), shot.hotbar(), shot.selected());
+        return renderer.renderScreen(worlds.readAll(region, WorldTools.MAX_RENDER_BLOCKS, "player_test view"),
+                new View.Camera(shot.x(), shot.eyeY(), shot.z(), shot.yaw(), shot.pitch(), 70), hud, VIEW_WIDTH);
     }
 
     /**

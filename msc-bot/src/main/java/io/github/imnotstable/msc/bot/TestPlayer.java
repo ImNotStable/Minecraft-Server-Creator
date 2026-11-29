@@ -160,6 +160,7 @@ public final class TestPlayer implements Bot {
     final Physics body = new Physics();
     /** Feet blocks stood in during this run ("world x y z"), capped so a long run cannot fill the heap. */
     private final Set<String> visited = new LinkedHashSet<>();
+    private final List<Screen> views = new ArrayList<>();
     static final int MAX_VISITED = 100_000;
     private WorldView view;
     /** The world the core named in the last call: the server's first, its overworld. */
@@ -327,6 +328,7 @@ public final class TestPlayer implements Bot {
         long startTicks = gameTime;
         synchronized (this) {
             visited.clear();
+            views.clear();
             deathsAt.clear();
         }
         StringBuilder out = new StringBuilder();
@@ -666,6 +668,19 @@ public final class TestPlayer implements Bot {
     @Override
     public synchronized Set<String> visited() {
         return Set.copyOf(visited);
+    }
+
+    @Override
+    public synchronized List<Screen> views() {
+        return List.copyOf(views);
+    }
+
+    /** The view action: what is on screen now, kept for the core to render; its summary is the step's result. */
+    synchronized Screen screen() {
+        Screen shot = hud.screen(view == null ? null : view.world(), body.x, body.y + 1.62, body.z, yaw, pitch,
+                inventory.hotbar(), inventory.held());
+        views.add(shot);
+        return shot;
     }
 
     @Override

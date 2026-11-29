@@ -199,6 +199,19 @@ final class Inventory {
         return out;
     }
 
+    /** The nine hotbar slots' item names, "" for an empty slot, for the view action. */
+    synchronized List<String> hotbar() {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            out.add(empty(own[HOTBAR + i]) ? "" : items.describe(own[HOTBAR + i]));
+        }
+        return out;
+    }
+
+    synchronized int held() {
+        return held;
+    }
+
     synchronized String report() {
         List<String> lines = new ArrayList<>();
         ItemStack hand = own[HOTBAR + held];
