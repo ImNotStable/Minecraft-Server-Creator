@@ -147,13 +147,11 @@ class GameAgentE2eTest {
                 .withVersion(Workspaces.SCAFFOLD_VERSION).withServerPort(port));
         Files.writeString(workspace.resolve("src/main/java/bench/arena/ArenaServer.java"), arena(port));
         build(workspace);
-        // Straight at the goal, jumping at the wall: a 3-high wall stops it, flat ground would not.
-        Files.writeString(workspace.resolve("playthrough.txt"), "goto 12.5,0.5 jump\nwait 20\n");
-
         String java = ProcessHandle.current().info().command().orElse("java");
         PlayerCheck check = new PlayerCheck("wall e2e", "build/libs/arena-" + Workspaces.SCAFFOLD_VERSION + ".jar",
-                List.of(java, "-Xmx512M", "-jar", "server.jar"), Integer.toString(port), "Steve", List.of(),
-                "playthrough.txt", List.of("game state Steve", "game status Steve"),
+                List.of(java, "-Xmx512M", "-jar", "server.jar"), Integer.toString(port), "Steve",
+                // Straight at the goal, jumping at the wall: a 3-high wall stops it, flat ground would not.
+                List.of("goto 12.5,0.5 jump", "wait 20"), null, List.of("game state Steve", "game status Steve"),
                 Pattern.compile("Arena ready"),
                 List.of(Pattern.compile("blocked: no progress"), Pattern.compile("(?m)Steve: playing\\s*$"),
                         Pattern.compile("Steve: mode ADVENTURE, op 4")),

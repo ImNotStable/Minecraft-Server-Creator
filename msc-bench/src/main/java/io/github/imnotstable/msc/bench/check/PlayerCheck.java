@@ -153,13 +153,13 @@ record PlayerCheck(
             StringBuilder seen = new StringBuilder();
             // Only in the result detail, never in seen: the expect patterns must not match it.
             String blocksNote = "";
-            if (!lines.isEmpty()) {
+            if (!script.isEmpty()) {
                 int p = Integer.parseInt(port.strip());
                 GameAgent.Blocks blocks = agent.blocks(
                         Duration.ofNanos(Math.min(GameAgent.WAIT.toNanos(), deadline - System.nanoTime())), FLAT);
                 try (Bot bot = Bots.join(player, "127.0.0.1", p, blocks.source(), Duration.ofSeconds(30),
                         protocols())) {
-                    seen.append(bot.run(lines, "world")).append('\n');
+                    seen.append(bot.run(script, "world")).append('\n');
                 } finally {
                     blocksNote = blocks.note();
                 }
