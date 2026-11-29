@@ -13,11 +13,10 @@ install and workspace. `server_command` was called 81 times, mostly to poll game
 
 Triaged against main on 2026-11-29; every other item below is Fixed or Dropped.
 
-- Texture round 6: a `texture` result names the `item_model` only, not the block model it wrote.
-- In flight, not re-checked here: texture round 8 (magma render, proposal 46), texture round 10 (`ItemStack` dumps,
-  proposal 47).
 - Hollowroot 10 (rest): `goto` keeps walking after a server teleport and reports it as a fall; `tp` is sent as a
   vanilla command, which Minestom does not have.
+
+Next playtest: Lanternfall (proposal 50).
 
 ## Where the time went
 
@@ -172,8 +171,9 @@ downloaded with a matching SHA-1. 32 calls, 4,645 result tokens in total; the te
 5. **Re-animating failed** with "scroll needs a square texture" because the file was already a strip. Fixed: it
    starts from frame 1.
 6. **`texture_generate` for a block already writes a `cube_all` model**, which the result did not make clear, so
-   `model_create` was called for nothing. Open, confirmed 2026-11-29: the result still names the `item_model` only
-   (`TextureTools.java:409`), never the block model it wrote.
+   `model_create` was called for nothing. Fixed (proposal 49): a `model=block` result names the block model
+   (`block model <ns>:block/x (cube_all)`) beside the `item_model`, and for a non-`minecraft` namespace says that placed
+   blocks show it only where a blockstate points at it (`pack_asset blockstates/...`).
 7. **Template: items with components break plain unit tests.** `GameConfig.game()` building an `ItemStack` with
    `DataComponents.ITEM_MODEL` throws "Should have been bound" outside Minestom's test environment, so
    `GameConfigTest` had to become an `@EnvTest`. Dropped (the game templates are gone: bare templates, ADR 0073, b2c557a3). Was: give `Kit` a `custom(material, model,
