@@ -15,12 +15,12 @@ import io.github.imnotstable.msc.core.texture.ResourcePack;
 import io.github.imnotstable.msc.core.tool.Args;
 import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.ToolException;
+import io.github.imnotstable.msc.core.world.Coords;
 import io.github.imnotstable.msc.core.world.WorldService;
 import io.github.imnotstable.msc.process.ServerPropertiesFile;
 import io.github.imnotstable.msc.protocol.op.Ops;
 import io.github.imnotstable.msc.protocol.transport.CoreServer;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
-import io.github.imnotstable.msc.protocol.world.Region;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -218,7 +218,7 @@ final class ServerRun {
                 : ids.getFirst() + " to " + ids.getLast() + " (" + ids.size() + " edits)";
         return String.format(java.util.Locale.ROOT, "Minestom keeps no world: the %,d blocks build tools set this run "
                 + "(edits %s, region %s) are gone after this stop; structure_save them to a .schem and place it in "
-                + "main with Structures.place", applied.blocks(), edits, Region.show(applied.box()));
+                + "main with Structures.place", applied.blocks(), edits, Coords.show(applied.box()));
     }
 
     String stop(Args args) throws InterruptedException {

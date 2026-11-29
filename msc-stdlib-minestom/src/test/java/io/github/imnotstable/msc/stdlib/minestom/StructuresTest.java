@@ -67,7 +67,7 @@ class StructuresTest {
         assertThat(chest.stateId()).isEqualTo(Block.fromState(CHEST).stateId());
         assertThat(chest.nbt().getString("Lock")).isEqualTo("key");
         assertThat(chest.nbt().keySet()).doesNotContain("Pos", "Id");
-        assertThat(world.getBlock(17, 51, 1).isAir()).isTrue();
+        assertThat(world.getBlock(17, 51, 1).compare(Block.AIR)).isTrue();
     }
 
     @Test
