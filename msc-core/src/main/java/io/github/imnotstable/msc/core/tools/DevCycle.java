@@ -365,6 +365,12 @@ final class DevCycle {
             out.append(leftover).append('\n');
             time.add("leftover stop", millisSince(t));
         }
+        // Read before the stop ends the run whose edits it names (ADR 0150).
+        String lost = stopping ? run.lostBuilds() : null;
+        if (lost != null) {
+            out.append(lost).append('
+');
+        }
         out.append("build ok in ").append(LogText.seconds(build.millis()));
         if (stopping) {
             t = System.nanoTime();

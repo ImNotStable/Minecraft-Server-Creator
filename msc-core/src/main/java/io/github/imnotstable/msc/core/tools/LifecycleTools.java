@@ -39,7 +39,7 @@ public final class LifecycleTools {
         BuildWarmup warmup = new BuildWarmup(builder, background);
         Scaffold scaffold = new Scaffold(config, eula, warmup);
         ServerSetup setup = new ServerSetup(config, server, downloader, fabric, eula);
-        ServerRun run = new ServerRun(config, hub, server, pack, publisher, setup, eula, marks);
+        ServerRun run = new ServerRun(config, hub, server, pack, publisher, setup, eula, marks, world);
         // An agent that becomes ready after its start was reported (a slow start, a restart outside MSC) gets the
         // workspace's pack too, beside the call that runs then (#655).
         hub.onReady(() -> {
