@@ -4,6 +4,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -16,7 +17,7 @@ import java.util.zip.ZipFile;
 import javax.imageio.ImageIO;
 
 /**
- * Textures from resource packs: folders or zip/jar files that contain {@code assets/<namespace>/textures/}.
+ * Textures, blockstates and models from resource packs: folders or zip/jar files that contain {@code assets/<namespace>/}.
  * Earlier roots win, so put the project's generated pack before a vanilla client jar. Files that are
  * missing or unreadable count as "no texture". Zip roots stay open between lookups (reopened when the file
  * changes) until {@link #close()}.
@@ -36,17 +37,31 @@ public final class PackTextures implements TextureSource, AutoCloseable {
 
     @Override
     public Optional<BufferedImage> texture(String namespace, String path) {
+        return read(namespace, "textures/" + path + ".png", ImageIO::read);
+    }
+
+    @Override
+    public Optional<String> json(String namespace, String path) {
+        return read(namespace, path + ".json", in -> new String(in.readAllBytes(), StandardCharsets.UTF_8));
+    }
+
+    private interface Reader<T> {
+        T read(InputStream in) throws IOException;
+    }
+
+    /** The first root's file at {@code assets/<namespace>/<path>}; missing or unreadable files count as none. */
+    private <T> Optional<T> read(String namespace, String path, Reader<T> reader) {
         if (namespace.contains("..") || path.contains("..")) {
             return Optional.empty();
         }
-        String entry = "assets/" + namespace + "/textures/" + path + ".png";
+        String entry = "assets/" + namespace + "/" + path;
         for (Path root : roots) {
             try {
-                BufferedImage image = Files.isDirectory(root) ? fromFolder(root, entry) : fromZip(root, entry);
-                if (image != null) {
-                    return Optional.of(image);
+                T value = Files.isDirectory(root) ? fromFolder(root, entry, reader) : fromZip(root, entry, reader);
+                if (value != null) {
+                    return Optional.of(value);
                 }
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 // Unreadable pack file: treat as missing and try the next root.
             }
         }
@@ -86,17 +101,17 @@ public final class PackTextures implements TextureSource, AutoCloseable {
         return h;
     }
 
-    private static BufferedImage fromFolder(Path root, String entry) throws IOException {
+    private static <T> T fromFolder(Path root, String entry, Reader<T> reader) throws IOException {
         Path file = root.resolve(entry);
         if (!Files.isRegularFile(file)) {
             return null;
         }
         try (InputStream in = Files.newInputStream(file)) {
-            return ImageIO.read(in);
+            return reader.read(in);
         }
     }
 
-    private BufferedImage fromZip(Path zip, String entry) throws IOException {
+    private <T> T fromZip(Path zip, String entry, Reader<T> reader) throws IOException {
         ZipFile file = open(zip);
         if (file == null) {
             return null;
@@ -106,7 +121,7 @@ public final class PackTextures implements TextureSource, AutoCloseable {
             return null;
         }
         try (InputStream in = file.getInputStream(e)) {
-            return ImageIO.read(in);
+            return reader.read(in);
         }
     }
 
