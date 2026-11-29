@@ -49,6 +49,7 @@ public final class SourceReview {
     private static final Pattern METHOD = Pattern.compile("(\\w+)\\s*\\([^()]*\\)\\s*(?:throws\\s+[\\w.,\\s]+)?$");
     private static final Pattern CONTROL = Pattern.compile("if|for|while|switch|catch|synchronized|try|return|new");
     private static final Pattern ROUND = Pattern.compile("(?i)restart|round|reset|countdown|wave|begin(?:round|game)|newgame|startgame");
+    private static final Pattern COMMAND_CLASS = Pattern.compile("class\\s+(\\w+)\\s+extends\\s+(?:[\\w.]+\\.)?Command\\b");
     private static final Pattern STATE = Pattern.compile("(?:Map|Set)<\\s*(?:UUID|Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern PLAYER_KEY = Pattern.compile("(?:Map|Set)<\\s*(?:Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern QUIT = Pattern.compile("PlayerQuitEvent|PlayerDisconnectEvent|PlayerLoggedOutEvent|\\.DISCONNECT\\b|\\bDisconnectEvent");
@@ -196,6 +197,13 @@ public final class SourceReview {
                         "keep the task in a field and cancel it before starting a new one, and when the round ends"));
                 break;
             }
+        }
+        Matcher cc = COMMAND_CLASS.matcher(text);
+        // Minestom answers input no syntax matches only through the default executor; Paper prints plugin.yml's usage itself.
+        if (family.equals("minestom") && cc.find() && text.contains("addSyntax(") && !text.contains("setDefaultExecutor(")) {
+            out.add(new Finding("command-usage", where(name, text, cc.start()), "command " + cc.group(1) + " has syntaxes but no default executor: "
+                    + "a player who types it without the right arguments gets no answer",
+                    "setDefaultExecutor((sender, ctx) -> sender.sendMessage(<usage in your own words>))"));
         }
         Matcher w = WORLD_CHANGE.matcher(text);
         while (w.find()) {

@@ -317,6 +317,30 @@ class SourceReviewTest {
         assertThat(checks(found)).containsExactly("round-timer");
     }
 
+    private static final String GAME_COMMAND = "package demo; import net.minestom.server.command.builder.Command;\n"
+            + "class GameCommand extends Command { GameCommand() { super(\"game\");\n";
+
+    @Test
+    void minestomCommandWithSyntaxesAndNoDefaultExecutorIsFlagged() throws IOException {
+        var found = scan(GAME_COMMAND + " addSyntax((s, c) -> restart(), ArgumentType.Literal(\"restart\")); } }");
+        assertThat(checks(found)).containsExactly("command-usage");
+        assertThat(found.get(0).problem()).contains("GameCommand");
+        assertThat(found.get(0).fix()).contains("setDefaultExecutor");
+    }
+
+    @Test
+    void commandWithADefaultExecutorOrOnPaperIsNotFlagged() throws IOException {
+        assertThat(scan(GAME_COMMAND + " setDefaultExecutor((s, c) -> s.sendMessage(\"/game restart\"));\n"
+                + " addSyntax((s, c) -> restart(), ArgumentType.Literal(\"restart\")); } }"))).isEmpty();
+        assertThat(scan(paper("class GameCommand extends Command { GameCommand() { addSyntax((s, c) -> {}); } }"))).isEmpty();
+    }
+
+    @Test
+    void commandUsageHonoursTheOkMarker() throws IOException {
+        assertThat(scan("// msc-review-ok: command-usage, usage comes from the parent command\n"
+                + GAME_COMMAND + " addSyntax((s, c) -> restart(), ArgumentType.Literal(\"restart\")); } }")).isEmpty();
+    }
+
     @Test
     void textBlocksAndCharLiteralsAreBlanked() {
         assertThat(SourceReview.blank("var s = \"\"\"\n Thread.sleep(5)\n \"\"\"; char q = '\"'; call();"))

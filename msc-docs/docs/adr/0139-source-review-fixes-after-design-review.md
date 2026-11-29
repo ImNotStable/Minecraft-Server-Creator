@@ -37,6 +37,10 @@ have, the guide promising a way to keep a finding that did not exist, and `famil
    one whose name has restart, round, reset, countdown, wave, beginRound/beginGame, newGame or startGame; bare
    `start` and `game` are left out, since `startScoreboard()` or `updateGameBoard()` run once for the server's life.
    Constructors and `"...".repeat(` are skipped.
+9. **`command-usage`** (added later, Minestom only): a class extending `Command` that calls `addSyntax(` and never
+   `setDefaultExecutor(` is listed. Minestom's `CommandParserImpl` runs the default executor for input no syntax
+   matches (checked in 2026.10.07-26.2), so without one a typo gets no answer. Paper's `onCommand` returning false
+   already prints the `plugin.yml` usage.
 
 ## Consequences
 
