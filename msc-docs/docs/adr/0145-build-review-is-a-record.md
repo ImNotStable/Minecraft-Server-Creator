@@ -30,4 +30,7 @@ Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 20 (card M
 - Review wording can change freely without breaking the stall check, tour stops or the ledger; only the golden file
   needs the new text.
 - Labels may now hold `;`. A label still cannot hold `:`, since the first colon ends it.
+  Building `Fix` objects in the producers (which still return strings) is the next step if a label ever needs one.
+- A finding needs a colon after its label: without one its label is its whole text, numbers included, and it
+  could never stall. `ReviewFixtures` checks every fixture's findings for it.
 - Other reviews (texture, source, lag) still return strings; they have no readers that parse them back.

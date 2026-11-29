@@ -26,7 +26,10 @@ final class ReviewFixtures {
     }
 
     static String review(BlockGrid grid, boolean devFloor) {
-        String review = BuildReview.review(grid, devFloor).render();
+        Review record = BuildReview.review(grid, devFloor);
+        // A finding with no colon has its whole text as label, numbers included, so it could never stall (ADR 0145).
+        assertThat(record.fixes()).allMatch(f -> f.text().contains(":"), "every finding has a colon after its label");
+        String review = record.render();
         String golden = GOLDEN.get(OpenReviews.print(grid, devFloor));
         if (golden != null) {
             assertThat(review).as("review text differs from review-golden.txt").isEqualTo(golden);
