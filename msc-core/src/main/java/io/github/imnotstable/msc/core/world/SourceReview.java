@@ -77,7 +77,11 @@ public final class SourceReview {
 
     /** The findings of the last scan for msc_status and dev_cycle; empty when there are none. */
     public String line() {
-        List<Finding> found = open;
+        return line(open);
+    }
+
+    /** {@code found} as dev_cycle and msc_status print it; empty when there are none. */
+    public static String line(List<Finding> found) {
         if (found.isEmpty()) {
             return "";
         }

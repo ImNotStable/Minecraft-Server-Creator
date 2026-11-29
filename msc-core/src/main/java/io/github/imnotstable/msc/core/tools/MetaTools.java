@@ -12,6 +12,7 @@ import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.core.tool.ToolRegistry;
 import io.github.imnotstable.msc.core.world.BuildLedger;
 import io.github.imnotstable.msc.core.world.GameObjectives;
+import io.github.imnotstable.msc.core.world.SourceReview;
 import io.github.imnotstable.msc.protocol.transport.CoreServer;
 import java.io.IOException;
 import java.io.InputStream;
@@ -111,7 +112,8 @@ public final class MetaTools {
         registry.add("msc_status", "Where things stand: workspace, platform, server, agent, API index. stats=true: this "
                         + "session's calls, errors, time and result tokens per tool instead. guide=build, textures, pack, ux, "
                         + "atmosphere or game: how to do that work well. plan= and builds=true: the build ledger, what was "
-                        + "built where and why.",
+                        + "built where and why. source=true: "
+                        + "review the workspace's src/main/java now, without a build.",
                 Schema.of().opt("stats", "boolean", "Show call stats")
                         .opt("guide", "string", String.join(", ", GUIDES))
                         .range("page", 1, 20, "Guide page")
@@ -119,14 +121,24 @@ public final class MetaTools {
                         .opt("plan", "strings", "Save the site plan before building: a line for the site, then one per "
                                 + "build, \"name: place, size, palette, roof, what sets it apart\". Kept in the build ledger")
                         .opt("builds", "boolean", "List the build ledger: plan, each reviewed build, planned ones not yet built")
+                        .opt("source", "boolean", "Review the workspace project's source as dev_cycle does, without a build")
                         .opt("objectives", "strings", "Game objectives player_test checks, \"name: check\" per line; "
                                 + "see guide=game"),
                 args -> {
                     int ledgerAsks = (args.has("plan") ? 1 : 0) + (args.bool("builds", false) ? 1 : 0)
-                            + (args.has("objectives") ? 1 : 0);
+                            + (args.has("objectives") ? 1 : 0) + (args.bool("source", false) ? 1 : 0);
                     if (ledgerAsks > 0 && ledgerAsks + (args.has("guide") ? 1 : 0)
                             + (args.bool("stats", false) ? 1 : 0) > 1) {
-                        throw new ToolException("give one of guide, plan, objectives, builds or stats");
+                        throw new ToolException("give one of guide, plan, objectives, builds, source or stats");
+                    }
+                    if (args.bool("source", false)) {
+                        // A list only (ADR 0133): it leaves dev_cycle's last review as it was (ADR 0148).
+                        Path project = config.workspace();
+                        if (!Files.isDirectory(project.resolve("src").resolve("main").resolve("java"))) {
+                            return "source review: no src/main/java in " + project;
+                        }
+                        String found = SourceReview.line(SourceReview.scan(project));
+                        return found.isEmpty() ? "source review: no findings" : found;
                     }
                     if (args.has("plan")) {
                         try {
