@@ -44,7 +44,7 @@ class TaskNumbersTest {
                "maxOpaqueFraction":0.85,"hue":{"from":330,"to":15,"minFraction":0.5,"minSaturation":0.35}},
               {"type":"zip","path":"a.zip","pngEntries":[{"entry":"a.png","width":16,"height":16,"maxColors":8,
                "minOpaqueFraction":0.2,"maxOpaqueFraction":0.85,"hue":{"from":0,"to":360}}]},
-              {"type":"player","jar":"a.jar","expect":["x"],"timeoutSeconds":30},
+              {"type":"player","jar":"a.jar","expect":["x"],"timeoutSeconds":30,"scriptFile":"p.txt","minSeconds":30},
               {"type":"blocks","blocks":[{"pos":[0,-60,0],"block":"stone"}],
                "regions":[{"from":[0,-60,0],"to":[1,-59,1],"block":"stone"}]}]}
             """;
@@ -76,6 +76,7 @@ class TaskNumbersTest {
             decimal(png + ".hue.to", "-0.5", "361");
         }
         whole("checks[3].timeoutSeconds", "0", "-30");
+        whole("checks[3].minSeconds", "0", "-30");
         for (String pos : List.of("checks[4].blocks[0].pos", "checks[4].regions[0].from", "checks[4].regions[0].to")) {
             whole(pos + "[0]", "30000000", "-30000001");
             whole(pos + "[1]", "2032", "-2033", "320000");
