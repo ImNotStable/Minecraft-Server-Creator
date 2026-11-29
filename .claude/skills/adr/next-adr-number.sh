@@ -3,7 +3,9 @@
 # branch of any remote, so two threads working in parallel don't take the same one. Fetches gitea first, where the open
 # branches live (ADR 0151); without gitea (cloud sessions) it checks the refs it has and says so on stderr.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-if ! git remote get-url gitea >/dev/null 2>&1 || ! timeout 30 git fetch -q gitea 2>/dev/null; then
+# Windows' own timeout.exe can shadow coreutils on PATH: use timeout only when it is the coreutils one.
+t=; timeout --version >/dev/null 2>&1 && t="timeout 30"
+if ! git remote get-url gitea >/dev/null 2>&1 || ! $t git fetch -q gitea 2>/dev/null; then
   git fetch -q origin 2>/dev/null
   echo "gitea unreachable: checked local branches and origin (main) only; an open gitea branch may hold this number" >&2
 fi
