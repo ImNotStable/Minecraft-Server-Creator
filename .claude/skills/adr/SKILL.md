@@ -1,6 +1,6 @@
 ---
 name: adr
-description: Use when a notable decision needs recording in this repository (a design choice, a policy, a rule from Jeremiah, a tool adopted or left out). Takes the next free ADR number across all branches, writes msc-docs/docs/adr/NNNN-title.md in the house shape, adds the plan.md Decisions row, marks superseded ADRs, and runs DecisionsIndexTest.
+description: Use when a notable decision needs recording in this repository (a design choice, a policy, a rule from Jeremiah, a tool adopted or left out). Takes the next free ADR number across all branches, writes msc-docs/docs/adr/NNNN-title.md in the house shape, adds the decisions.md row, marks superseded ADRs, and runs DecisionsIndexTest.
 ---
 
 # Record a decision (ADR)
@@ -34,8 +34,8 @@ Jeremiah hands decisions over: decide, then record the notable ones here instead
    Wrap at 120 columns. Keep it short: one screen is typical, three is long.
 3. Superseding: for every ADR it replaces in whole or part, add to that ADR's status paragraph `Superseded by
    [ADR NNNN](NNNN-x.md).` or `Partly superseded by [ADR NNNN](NNNN-x.md): <what is gone>.`
-4. Index: add a row to the Decisions table in `msc-docs/docs/plan.md` (find the last row with
-   `grep -n "adr/0" msc-docs/docs/plan.md | tail -n 2`, then Edit after it):
+4. Index: add a row to the Decisions table in `msc-docs/docs/decisions.md` (find the last row with
+   `grep -n "adr/0" msc-docs/docs/decisions.md | tail -n 2`, then Edit after it):
    `| <Topic> (YYYY-MM-DD) | <decision in one line> | [ADR NNNN](adr/NNNN-x.md) |`
 5. Check: `./gradlew :msc-core:repoChecks --tests '*DecisionsIndexTest*'`.
 6. Commit the ADR with the change it records, crediting Jeremiah as the `ship` skill says.

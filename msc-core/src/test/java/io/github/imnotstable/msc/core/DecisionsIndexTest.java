@@ -6,9 +6,11 @@ import io.github.imnotstable.msc.buildlogic.RepoFiles;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -17,31 +19,58 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * CLAUDE.md sends readers to plan.md's Decisions table for the decisions, so every ADR in msc-docs/docs/adr has a row or
- * a mention in plan.md; ADR 0017 had none (#411). Every ADR states its status before its first section, and an ADR
+ * CLAUDE.md sends readers to the Decisions table (decisions.md, ADR 0138) for the decisions, so every ADR in
+ * msc-docs/docs/adr has a row or a mention there; ADR 0017 had none (#411). Every ADR states its status before its first section, and an ADR
  * that another one supersedes says so there, so an agent reading only the old ADR doesn't follow a dropped decision
- * (ADR 0128). Runs in msc-core's repoChecks task.
+ * (ADR 0128). Every table row is unique and has three cells, so a bad merge of the file shows. Runs in msc-core's repoChecks task.
  */
 class DecisionsIndexTest {
     /** Declared in msc-core/build.gradle.kts, which makes these files the repoChecks task's inputs too. */
     private static final String SET = "decisions";
-    private static final String PLAN = "msc-docs/docs/plan.md";
+    private static final String DECISIONS = "msc-docs/docs/decisions.md";
     private static final Pattern ADR_FILE = Pattern.compile("msc-docs/docs/adr/(\\d{4})-[^/]+\\.md");
     private static final Pattern SUPERSEDES = Pattern.compile("\\bsupersedes\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern ADR_NUMBER = Pattern.compile("\\bADR (\\d{4})\\b");
 
     @Test
-    void readsThePlanAndEveryAdr() {
-        assertThat(RepoFiles.list(SET)).contains(PLAN, "msc-docs/docs/adr/0017-workspace-and-pack-lifetime.md",
+    void readsTheDecisionsFileAndEveryAdr() {
+        assertThat(RepoFiles.list(SET)).contains(DECISIONS, "msc-docs/docs/adr/0017-workspace-and-pack-lifetime.md",
                 "msc-docs/docs/adr/0035-guard-tests-are-tripwires.md");
     }
 
     @Test
-    void everyAdrHasARowOrMentionInThePlan() throws IOException {
-        String plan = Files.readString(RepoFiles.path(SET, PLAN));
+    void everyAdrHasARowOrMentionInTheDecisionsFile() throws IOException {
+        String plan = Files.readString(RepoFiles.path(SET, DECISIONS));
         List<String> missing = RepoFiles.list(SET).stream().filter(f -> !mentioned(plan, f)).toList();
-        assertThat(missing).as("ADRs with no row or mention in " + PLAN + ": add a row to its Decisions table that links "
+        assertThat(missing).as("ADRs with no row or mention in " + DECISIONS + ": add a row to its Decisions table that links "
                 + "adr/<file> (CLAUDE.md: the decisions are in that table and in msc-docs/docs/adr)").isEmpty();
+    }
+
+    @Test
+    void everyDecisionsRowIsUniqueWithThreeCells() throws IOException {
+        assertThat(badRows(Files.readString(RepoFiles.path(SET, DECISIONS)))).as("rows of " + DECISIONS
+                + " that repeat or lack three cells (| Area | Decision | Record |)").isEmpty();
+    }
+
+    /** Must flag: a row that repeats, and rows with two or four cells. */
+    @Test
+    void flagsBadRows() {
+        String head = "| Area | Decision | Record |\n| --- | --- | --- |\n";
+        assertThat(badRows(head + "| a | b | c |\n| a | b | c |\n| d | e |\n| f | g | h | i |\n"))
+                .containsExactly("| a | b | c |", "| d | e |", "| f | g | h | i |");
+        assertThat(badRows(head + "| a | b | c |\n| d | `x\\|y` | f |\n")).isEmpty();
+    }
+
+    /** Table rows (lines starting with a pipe) that occur twice or whose cell count is not three; {@code \|} is text. */
+    private static List<String> badRows(String table) {
+        List<String> bad = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String line : table.split("\n")) {
+            if (line.startsWith("|") && (!seen.add(line) || line.split("(?<!\\\\)\\|", -1).length != 5)) {
+                bad.add(line);
+            }
+        }
+        return bad;
     }
 
     @Test
@@ -131,7 +160,7 @@ class DecisionsIndexTest {
     void acceptsAMention(String plan) {
         assertThat(mentioned(plan, "msc-docs/docs/adr/0017-workspace-and-pack-lifetime.md")).isTrue();
         assertThat(mentioned("", "msc-docs/docs/adr/README.md")).isTrue();
-        assertThat(mentioned("", PLAN)).isTrue();
+        assertThat(mentioned("", DECISIONS)).isTrue();
     }
 
     /** Whether {@code plan} links or names the ADR in {@code file}; true for a file that is not an ADR. */
