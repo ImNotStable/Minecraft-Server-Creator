@@ -16,10 +16,14 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class ModelTextures {
     static final int MAX_PARENTS = 8;
-    /** Face of the model's elements, then texture keys, per face kind (top, side, bottom). */
+    /**
+     * Per face kind (top, side, bottom): texture keys tried before the model's first element face, that face, and keys
+     * tried after it. A side key comes before the north face, which is the front of a block that turns to face you.
+     */
+    private static final List<List<String>> KEYS_FIRST = List.of(List.of(), List.of("side", "all"), List.of());
     private static final String[] ELEMENT_FACE = {"up", "north", "down"};
     private static final List<List<String>> KEYS = List.of(List.of("up", "top", "end", "all"),
-            List.of("side", "all", "north"), List.of("down", "bottom", "end", "all"));
+            List.of("north"), List.of("down", "bottom", "end", "all"));
 
     /** A texture: namespace and path below {@code textures/}, for example {@code minecraft}, {@code block/magma}. */
     record Ref(String namespace, String path) {
@@ -83,8 +87,13 @@ final class ModelTextures {
             model = m.has("parent") ? Ref.parse(m.get("parent").getAsString()) : null;
         }
         for (int kind = 0; kind < 3; kind++) {
+            for (String key : KEYS_FIRST.get(kind)) {
+                if (out[kind] == null && textures.containsKey(key)) {
+                    out[kind] = lookUp(textures.get(key), textures);
+                }
+            }
             String face = ELEMENT_FACE[kind];
-            if (elementFaces != null && elementFaces.has(face) && elementFaces.getAsJsonObject(face).has("texture")) {
+            if (out[kind] == null && elementFaces != null && elementFaces.has(face) && elementFaces.getAsJsonObject(face).has("texture")) {
                 out[kind] = lookUp(elementFaces.getAsJsonObject(face).get("texture").getAsString(), textures);
             }
             for (String key : KEYS.get(kind)) {

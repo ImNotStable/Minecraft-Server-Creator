@@ -73,6 +73,17 @@ class ModelTexturesTest {
     }
 
     @Test
+    void aSideKeyWinsOverTheFrontFacingNorth() throws IOException {
+        file("minecraft/blockstates/kiln.json", "{\"variants\":{\"facing=east\":{\"model\":\"block/kiln\",\"y\":90}}}");
+        file("minecraft/models/block/kiln.json", "{\"textures\":{\"side\":\"block/kiln_side\",\"front\":"
+                + "\"block/kiln_front\"},\"elements\":[{\"faces\":{\"north\":{\"texture\":\"#front\"}}}]}");
+        try (PackTextures textures = new PackTextures(List.of(pack))) {
+            assertThat(new ModelTextures(textures).texture(BlockState.parse("kiln[facing=east]"), BlockColors.SIDE))
+                    .contains(new Ref("minecraft", "block/kiln_side"));
+        }
+    }
+
+    @Test
     void brokenOrMissingModelsFallBackToTheNameGuess() throws IOException {
         // Multipart whose model's parent is missing and names no texture; a blockstate that is not JSON.
         file("minecraft/blockstates/odd_fence.json",
