@@ -1,7 +1,7 @@
 TEXTURE GUIDE: pixel art that looks made for this server, not generated.
 
 THE RULE
-- kind= presets (gem, ingot, orb, sword, pickaxe, food) are shaded starts in your colours, shared by everyone. Make each one yours by editing a few of the rows it returns (a facet, a notch, an accent colour, a second material) and sending them back with rows=: far cheaper than drawing 256 pixels. Draw from scratch only when no preset or vanilla texture (texture_view) fits the shape.
+- Everything from scratch: draw every item and block yourself with rows=, its own silhouette and details. msc has no stock shapes or patterns; copy= only recolors a texture you drew.
 
 DRAWING A 16x16 ITEM
 1. Silhouette first: one readable shape that fills most of the 16x16, centred, 1-pixel dark outline (not pure black: a dark shade of the main colour). Tools and weapons run diagonally, bottom-left to top-right.
@@ -12,7 +12,7 @@ DRAWING A 16x16 ITEM
 - 6-12 colours is typical. The texture tool warns when a drawing has too few tones or one colour floods it.
 
 BLOCKS
-- Blocks tile: edges must meet their neighbours. Start from kind=noise, bricks or planks for the base, or copy= a vanilla block recoloured, then add the signature in rows (cracks, runes, inlays, ore flecks).
+- Blocks tile: edges must meet their neighbours. Draw the base yourself (a 3-5 tone ramp scattered unevenly, grain, mortar lines, whatever the material is), then the signature (cracks, runes, inlays, ore flecks). Check the tiling by viewing it in world_render.
 - Keep contrast lower than items (a wall of high-contrast blocks is noise). Make variants (cracked, mossy, carved) so builds can mix them.
 - animate=pulse for things that glow, scroll for fluids and energy.
 
@@ -23,3 +23,6 @@ A SET LOOKS LIKE A SET
 CHECK BEFORE PACKING
 - texture_view each new texture; world_render shows placed blocks with the pack's textures.
 - pack sends the pack to the running server; look in game: dark textures vanish in shadow, tiny highlights vanish at distance.
+
+BEYOND TEXTURES
+- HUD icons and glyphs in chat, titles and boss bars, sounds, lang, models with elements, item definitions, armour as worn, GUI sprites (nine_slice), shaders: pack_asset. msc_status guide=pack has every format.

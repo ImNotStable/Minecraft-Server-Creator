@@ -27,7 +27,7 @@ class ProxyWorldToolsTest {
     /** The tools that work on a proxy: none reads or writes a world. */
     private static final List<String> PROXY_TOOLS = List.of("msc_status", "project_scaffold", "server_setup",
             "plugins", "server_start", "server_stop", "server_detach", "dev_cycle", "server_logs", "server_command", "server_wait",
-            "api_search", "api_class", "texture", "texture_view", "model_create", "pack", "msc_workspace");
+            "server_profile", "server_export", "api_search", "api_class", "texture", "texture_view", "model_create", "pack_asset", "pack", "msc_workspace", "world_create");
 
     /** Each world tool with arguments that reach its handler, the backup ones once per kind of backup= call. */
     private static final Map<String, List<Object[]>> CALLS = new LinkedHashMap<>();
@@ -37,6 +37,7 @@ class ProxyWorldToolsTest {
         CALLS.put("world_slice", List.<Object[]>of(new Object[] {"region", region}));
         CALLS.put("world_heightmap", List.<Object[]>of(new Object[] {"area", "0,0 1,1"}));
         CALLS.put("world_render", List.<Object[]>of(new Object[] {"region", region}));
+        CALLS.put("world_tour", List.<Object[]>of(new Object[] {"region", region}));
         CALLS.put("world_summary", List.<Object[]>of(new Object[] {"region", region}));
         CALLS.put("world_entities", List.<Object[]>of(new Object[] {"region", region}));
         CALLS.put("build_undo", List.of(new Object[] {}, new Object[] {"backup", "list"},
@@ -85,7 +86,11 @@ class ProxyWorldToolsTest {
             String log = h.ok("server_logs", "mode", "tail");
             assertAllRefused(h, line);
             // Nothing was typed into the proxy's console, and the proxy was neither stopped nor restarted.
-            assertThat(h.ok("server_logs", "mode", "tail")).isEqualTo(log).doesNotContain("console:");
+            String again = h.ok("server_logs", "mode", "tail");
+            // The same log again is one line (ADR 0119), unless the log is too short to shorten.
+            assertThat(again.equals(log) || again.startsWith("same result as your identical server_logs call"))
+                    .as(again).isTrue();
+            assertThat(again).doesNotContain("console:");
             assertThat(h.ok("msc_status")).contains("running");
             assertThat(level).hasContent("paper days");
             try (Stream<Path> backups = Files.list(workspace.resolve(".msc/backups"))) {

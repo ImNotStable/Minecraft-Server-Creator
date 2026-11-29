@@ -29,6 +29,10 @@ public final class Canvas {
     private final List<Region> readAhead = new ArrayList<>();
     private final List<BlockGrid> worldReads = new ArrayList<>();
     private long placed;
+    /** Commands to run after the blocks are written (ADR 0082): entities, biomes, vanilla features. */
+    private final List<String> commands = new ArrayList<>();
+    /** The tag every entity this build summons carries, so build_undo can remove them. */
+    private final String tag = "msc_" + Long.toString(java.util.concurrent.ThreadLocalRandom.current().nextLong() >>> 1, 36);
 
     /**
      * @param worldReader reads the current world for steps that only replace some blocks; called at
@@ -92,6 +96,30 @@ public final class Canvas {
             }
             return current != null && judged.computeIfAbsent(current, s -> matches(s, wanted));
         };
+    }
+
+    /**
+     * What each position in {@code region} holds once the earlier steps are drawn: their block, else the world's. For
+     * steps that sit on the ground, such as {@code path} and {@code scatter} (ADR 0075).
+     */
+    public Lookup current(Region region) throws InterruptedException {
+        BlockGrid world = world(region);
+        return (x, y, z) -> {
+            String p = planned(x, y, z);
+            return p != null ? p : world.region().contains(x, y, z) ? world.stateAt(x, y, z) : "minecraft:air";
+        };
+    }
+
+    /** The world alone in {@code region}, as it was before this build (ADR 0077). */
+    public Lookup before(Region region) throws InterruptedException {
+        BlockGrid world = world(region);
+        return (x, y, z) -> world.region().contains(x, y, z) ? world.stateAt(x, y, z) : "minecraft:air";
+    }
+
+    /** A block by position. */
+    @FunctionalInterface
+    public interface Lookup {
+        String at(int x, int y, int z);
     }
 
     /**
@@ -161,6 +189,31 @@ public final class Canvas {
         return out;
     }
 
+    /** The positions this build sets with a state {@code wanted} accepts, as x, y, z (ADR 0077). */
+    List<int[]> where(java.util.function.Predicate<String> wanted) {
+        boolean[] pick = new boolean[palette.size()];
+        boolean any = false;
+        for (int i = 0; i < pick.length; i++) {
+            pick[i] = wanted.test(palette.get(i));
+            any |= pick[i];
+        }
+        List<int[]> out = new ArrayList<>();
+        if (!any) {
+            return out;
+        }
+        int i = 0;
+        for (int y = bounds.min().y(); y <= bounds.max().y(); y++) {
+            for (int z = bounds.min().z(); z <= bounds.max().z(); z++) {
+                for (int x = bounds.min().x(); x <= bounds.max().x(); x++, i++) {
+                    if (cells[i] >= 0 && pick[cells[i]]) {
+                        out.add(new int[] {x, y, z});
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     /** Reads the world as it is now. */
     @FunctionalInterface
     public interface WorldReader {
@@ -171,6 +224,20 @@ public final class Canvas {
     @FunctionalInterface
     public interface Mask {
         boolean allows(int x, int y, int z);
+    }
+
+    /** Queue a server command to run once the blocks are written. */
+    public void command(String command) {
+        commands.add(command);
+    }
+
+    public List<String> commands() {
+        return List.copyOf(commands);
+    }
+
+    /** The entity tag of this build. */
+    public String tag() {
+        return tag;
     }
 
     /** Blocks this build sets, counting each position once. */

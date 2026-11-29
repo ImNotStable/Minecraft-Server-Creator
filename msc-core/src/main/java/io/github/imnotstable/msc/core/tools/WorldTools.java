@@ -8,6 +8,7 @@ import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.core.tool.ToolRegistry;
 import io.github.imnotstable.msc.core.world.BlockNames;
 import io.github.imnotstable.msc.core.world.BuildReview;
+import io.github.imnotstable.msc.core.world.OpenReviews;
 import io.github.imnotstable.msc.core.world.Coords;
 import io.github.imnotstable.msc.core.world.Diff;
 import io.github.imnotstable.msc.core.world.Schematic;
@@ -61,6 +62,27 @@ public final class WorldTools {
         }
     }
 
+    /**
+     * The review with a stall warning in front of it, when there is one, and the stall logged to
+     * {@code .msc/stalls.jsonl} for whoever watches the run (ADR 0117). The log is best effort.
+     */
+    static String stalled(CoreConfig config, Region region, String review, String stall) {
+        if (stall.isEmpty()) {
+            return review;
+        }
+        try {
+            Path log = Files.createDirectories(config.dataDir()).resolve("stalls.jsonl");
+            String line = String.format(java.util.Locale.ROOT, "{\"v\":1,\"ts\":\"%s\",\"region\":\"%s\",\"stall\":\"%s\"}%n",
+                    java.time.Instant.now(), Coords.show(region),
+                    stall.replace("\\", "\\\\").replace("\"", "\\\""));
+            Files.writeString(log, line, java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND);
+        } catch (IOException | RuntimeException e) {
+            // the warning in the result is what matters; the log is for the watcher
+        }
+        return stall + "\n" + review;
+    }
+
     public static void register(ToolRegistry registry, CoreConfig config, WorldService world, WorldBackups backups) {
         registry.add("world_slice",
                 "See blocks as text: one grid per Y layer with a legend, in the structure text build_batch takes. "
@@ -73,9 +95,10 @@ public final class WorldTools {
                         args.bool("states", false), args.bool("data", false), Budget.of(args)));
         registry.add("world_heightmap", "Surface height per column, as a compact grid.",
                 Schema.of().req("area", "string", "Corners: \"x1,z1 x2,z2\"").opt("world", "string", WORLD)
+                        .range("step", 1, 16, "One cell per step x step columns, the highest. Default 1")
                         .maxChars(),
                 args -> world.heightmap(Coords.area(world.world(args.str("world", null)), args.str("area")),
-                        Budget.of(args)));
+                        args.integer("step", 1), Budget.of(args)));
         List<Path> textureRoots = new ArrayList<>(List.of(config.packDir()));
         // shortcut: read straight from the environment, not CoreConfig; move it there if more renderer settings appear.
         String clientJar = System.getenv("MSC_CLIENT_JAR");
@@ -115,14 +138,55 @@ public final class WorldTools {
                     return new Tool.Output(r.caption() + (file[0] == null ? "" : "\nsaved: " + file[0]) + saved + pruned,
                             r.png(), r.estimatedTokens());
                 });
+        registry.addImage("world_tour",
+                "A build seen walking it: eye-height views of flagged spots, each door (out, in) and the outside, "
+                        + "with its review. Use before calling a build done.",
+                Schema.of().req("region", "string", REGION).opt("world", "string", WORLD)
+                        .range("stops", 1, Tour.MAX_STOPS, "Views. Default " + Tour.DEFAULT_STOPS),
+                args -> {
+                    Region region = Coords.region(world.world(args.str("world", null)), args.str("region"));
+                    boolean devFloor = region.world().equals(world.world(null)) && flatMainWorld(config.serverDir());
+                    BlockGrid build = world.readAll(region, WorldService.MAX_BULK_VOLUME, "world_tour review");
+                    OpenReviews.Checked checked = world.reviews().review(region, build, devFloor,
+                            () -> BuildReview.review(build, devFloor));
+                    String review = stalled(config, region, checked.text(), checked.stall());
+                    // Room around the build to stand in front of its doors and walls.
+                    Region around = Region.of(region.world(), region.min().x() - Tour.MARGIN, region.min().y(),
+                            region.min().z() - Tour.MARGIN, region.max().x() + Tour.MARGIN,
+                            region.max().y() + Tour.MARGIN, region.max().z() + Tour.MARGIN);
+                    BlockGrid grid = world.readAll(around, MAX_RENDER_BLOCKS, "world_tour");
+                    return Tour.walk(renderer, grid, review, args.integer("stops", Tour.DEFAULT_STOPS));
+                });
         registry.add("world_summary",
-                "Summarize a region: block counts (where rare ones are), non-air bounds, fill per layer, entities. Use before world_slice on unknown areas and to find a block.",
+                "Summarize a region: block counts (where rare ones are), non-air bounds, fill per layer, entities, the builds the "
+                        + "ledger has there (what stands at x,y,z: region=\"x,y,z x,y,z\"). Use before world_slice on "
+                        + "unknown areas and to find a block.",
                 Schema.of().req("region", "string", REGION).opt("world", "string", WORLD)
                         .opt("path", "string", "\"x,y,z x,y,z\": can a player walk/jump from A to B; else the wall or gap")
                         .opt("diff", "string", "structure_save file of this region: what changed since")
-                        .opt("review", "boolean", "Score a build (variety, detail, flat walls, roofs, lights) and say what to fix first"),
+                        .opt("review", "boolean", "Score a build and its land (detail, walls, roofs, lights, flat ground, floating blocks); say what to fix. Many: \"a; b\"")
+                        .opt("name", "string", "With review: the build's name in the build ledger (as in the plan); same name on re-reviews")
+                        .opt("why", "string", "With review: one line on what the build is for, kept in the ledger"),
                 args -> {
-                    Region region = Coords.region(world.world(args.str("world", null)), args.str("region"));
+                    if (!args.bool("review", false) && (args.has("name") || args.has("why"))) {
+                        throw new ToolException("name and why go with review=true");
+                    }
+                    String regions = args.str("region");
+                    if (args.bool("review", false) && regions.contains(";")) {
+                        // Several builds in one review call: Claude re-reads its whole context every turn, so a
+                        // final sweep of ten buildings in ten calls cost ten re-reads (ADR 0123).
+                        if (args.has("name") || args.has("why")) {
+                            throw new ToolException("name and why go with one region; review named builds one by one");
+                        }
+                        StringBuilder all = new StringBuilder();
+                        for (String one : regions.split(";")) {
+                            Region r = Coords.region(world.world(args.str("world", null)), one.trim());
+                            all.append(all.isEmpty() ? "" : "\n\n").append("## ").append(one.trim()).append('\n')
+                                    .append(review(config, world, r, null, null));
+                        }
+                        return all.toString();
+                    }
+                    Region region = Coords.region(world.world(args.str("world", null)), regions);
                     String path = args.str("path", null);
                     String diff = args.str("diff", null);
                     boolean review = args.bool("review", false);
@@ -130,7 +194,7 @@ public final class WorldTools {
                         throw new ToolException("give one of path, diff or review");
                     }
                     if (review) {
-                        return BuildReview.review(world.readAll(region, WorldService.MAX_BULK_VOLUME, "world_summary review"));
+                        return review(config, world, region, args.str("name", null), args.str("why", null));
                     }
                     if (path != null) {
                         String[] ends = path.trim().split("\\s+");
@@ -143,7 +207,9 @@ public final class WorldTools {
                     if (diff != null) {
                         return diff(config, world, region, diff);
                     }
-                    return world.summary(region, Budget.DEFAULT_CHARS);
+                    String builds = world.ledger().at(region);
+                    String summary = world.summary(region, Budget.DEFAULT_CHARS);
+                    return builds.isEmpty() ? summary : summary + "\n" + builds;
                 });
         registry.add("world_entities", "List entities in a region: type, name, position, health, tags. Loaded chunks only, except on Minestom.",
                 Schema.of().req("region", "string", REGION).opt("type", "string", "Only this type, such as zombie")
@@ -151,7 +217,7 @@ public final class WorldTools {
                         .opt("world", "string", WORLD),
                 args -> world.entities(Coords.region(world.world(args.str("world", null)), args.str("region")),
                         args.str("type", null), args.integer("limit", 50), args.bool("ids", false), Budget.DEFAULT_CHARS));
-        registry.add("build_undo", "Undo a build_batch edit.",
+        registry.add("build_undo", "Undo a build_batch edit, or list, save or restore world backups.",
                 Schema.of().opt("edit", "string", "Edit id such as e3. Default: the most recent edit")
                         .opt("backup", "string", "World backups: list, save [label], or one to restore "
                                 + "(restarts the server). Edits save one first"),
@@ -218,6 +284,33 @@ public final class WorldTools {
             }
         }
         return out;
+    }
+
+    /** One build review, recorded in the open reviews and the ledger: world_summary review=true. */
+    private static String review(CoreConfig config, WorldService world, Region region, String name, String why)
+            throws InterruptedException {
+        // The default world is the superflat dev floor (ADR 0078); world_create worlds are not.
+        boolean devFloor = region.world().equals(world.world(null)) && flatMainWorld(config.serverDir());
+        BlockGrid grid = world.readAll(region, WorldService.MAX_BULK_VOLUME, "world_summary review");
+        OpenReviews.Checked checked = world.reviews().review(region, grid, devFloor,
+                () -> BuildReview.review(grid, devFloor));
+        String text = stalled(config, region, checked.text(), checked.stall());
+        return text + world.ledger().reviewed(region, checked.review(), grid, name, why);
+    }
+
+    /**
+     * Whether the main world is the superflat dev floor: what server.properties' level-type says, flat when it says
+     * nothing (MSC sets it up flat). Gemini 4 Neon switched its main world to minecraft:normal and built its hamlet on
+     * real coast, and the review still called it the dev floor (ADR 0109).
+     */
+    static boolean flatMainWorld(Path serverDir) {
+        try {
+            return io.github.imnotstable.msc.process.ServerPropertiesFile.read(serverDir.resolve(
+                    io.github.imnotstable.msc.process.ServerPropertiesFile.NAME)).getOrDefault("level-type", "minecraft:flat")
+                    .toLowerCase(java.util.Locale.ROOT).contains("flat");
+        } catch (IOException | RuntimeException e) {
+            return true;
+        }
     }
 
     /**

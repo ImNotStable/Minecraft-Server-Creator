@@ -60,7 +60,8 @@ class EulaOptInBehaviourTest {
             new Row("project_scaffold", "name", "Srv", "dir", "srv2", "template", "paper-server", "acceptEula", false),
             new Row("server_setup", "platform", "paper"), new Row("server_setup", "acceptEula", false),
             new Row("plugins"), new Row("server_start", "timeoutSeconds", 60), new Row("server_start", "acceptEula", false),
-            new Row("dev_cycle", "project", "demo"), new Row("server_stop"));
+            new Row("dev_cycle", "project", "demo"), new Row("world_create", "name", "w"), new Row("server_stop"),
+            new Row("server_export", "dir", "export/gated"));
 
     /**
      * The calls that need a running server and an agent: a Minestom workspace (no EULA) with a stand-in server
@@ -71,19 +72,21 @@ class EulaOptInBehaviourTest {
      */
     private static final List<Row> RUNNING = List.of(
             new Row("server_setup", "platform", "minestom"), new Row("dev_cycle", "project", "game"),
-            new Row("server_start", "timeoutSeconds", 60),
+            new Row("server_start", "timeoutSeconds", 60), new Row("server_profile", "seconds", 5),
             new Row("server_logs"), new Row("server_command", "command", "list"),
             new Row("server_wait", "until", "Starting", "timeoutSeconds", 1),
             new Row("api_search", "query", "timeout"), new Row("api_class", "name", "Assertions"),
             new Row("world_summary", REGION.toArray()), new Row("world_slice", REGION.toArray()),
             new Row("world_entities", REGION.toArray()), new Row("world_heightmap", "area", "0,0 3,3"),
             new Row("world_render", "region", REGION.get(1), "size", 64),
+            new Row("world_tour", "region", REGION.get(1), "stops", 1),
             new Row("build_batch", "steps", "fill 0,70,0 1,71,1 minecraft:stone"), new Row("build_undo"),
             new Row("structure_save", "region", REGION.get(1), "file", "structures/a.schem"),
             new Row("player_test", "actions", List.of("wait 1"), "leave", true),
-            new Row("texture", "name", "item/ruby", "kind", "gem", "color", "#d4263a"),
+            new Row("texture", "name", "item/ruby", "palette", Drawings.palette("#d4263a"), "rows", Drawings.rows()),
             new Row("texture_view", "name", "item/ruby"),
             new Row("model_create", "name", "item/ruby", "kind", "item", "textures", List.of("item/ruby")),
+            new Row("pack_asset", "type", "lang", "name", "en_us", "json", "{}"),
             new Row("pack", "check", true), new Row("pack"),
             new Row("server_detach"), new Row("server_stop"));
 

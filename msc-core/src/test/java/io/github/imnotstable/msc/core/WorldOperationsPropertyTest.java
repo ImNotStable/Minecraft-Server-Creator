@@ -251,7 +251,7 @@ class WorldOperationsPropertyTest {
         // And one whose mask is the world before the first build: nothing is stone there any more.
         answers = whileHeld(placing, () -> h.ok("build_batch", "steps", glass),
                 () -> h.ok("build_batch", "steps", gold + " replace=stone"));
-        assertThat(answers[1]).isEqualTo("nothing to place: every step was empty or masked out by replace=");
+        assertThat(answers[1]).isEqualTo("nothing to place: every step was empty or masked out by replace= (light finds no spot darker than level=; decorate, scatter and flora no open spot)");
         assertThat(snapshot(area)).isEqualTo(replay(start, glass));
         assertThat(h.ok("build_undo")).startsWith("undid " + editId(answers[0]) + ":");
         assertThat(snapshot(area)).isEqualTo(start);
@@ -309,7 +309,7 @@ class WorldOperationsPropertyTest {
             int x = 8 + rnd.nextInt(8);
             int y = 63 + rnd.nextInt(3);
             int z = 8 + rnd.nextInt(8);
-            String b = List.of("sandstone", "glass:2,dirt:1", "oak_stairs[facing=west]", "air").get(rnd.nextInt(4));
+            String b = List.of("sandstone", "glass:2,dirt:1", "oak_stairs[facing=west,half=bottom]", "air").get(rnd.nextInt(4));
             out.append(switch (rnd.nextInt(8)) {
                 case 0 -> "fill " + x + "," + y + "," + z + " " + (x + rnd.nextInt(4)) + "," + (y + rnd.nextInt(4)) + ","
                         + (z + rnd.nextInt(4)) + " " + b;

@@ -2,6 +2,8 @@
 
 A toolset that helps an AI develop custom Minecraft servers on any platform. This is one git repo (a monorepo); each folder is a module. It targets the latest stable Minecraft release on Paper, Purpur, Folia, Fabric, Quilt, NeoForge, Forge and Minestom, and the Velocity proxy ([Platforms](docs/wiki/Platforms.md)).
 
+The AI creates everything from scratch: every build, interior, landscape, texture, model, config and line of code. MSC gives it only general primitives, guidance and quality reviews, never prefabs, presets, templates of content or stock assets ([ADR 0106](msc-docs/docs/adr/0106-from-scratch.md)).
+
 ## Quick start (Claude Code)
 
 1. Install msc-core (needs nothing but this repo; Gradle fetches Java 25 if missing):
@@ -57,4 +59,10 @@ Java 25 and Gradle 9.9 (wrapper). Gradle downloads Java 25 if it is not installe
 
 Working conventions for humans and AI are in [CLAUDE.md](CLAUDE.md).
 
-The full plan is in [msc-docs/docs/plan.md](msc-docs/docs/plan.md).
+The full plan is in [msc-docs/docs/plan.md](msc-docs/docs/plan.md). To report a bug or propose a change, see [CONTRIBUTING.md](CONTRIBUTING.md); security problems go through [SECURITY.md](SECURITY.md).
+
+## License
+
+Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). The third-party libraries MSC ships, the ones scaffolded projects bundle and their licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) ([ADR 0115](msc-docs/docs/adr/0115-license.md)). The code MSC scaffolds and the code the AI writes in your project are yours.
+
+MSC is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft. It ships no Mojang code or assets; the Minecraft servers it runs are downloaded from their official sources and run under the [Minecraft EULA](https://aka.ms/MinecraftEULA) ([TERMS.md](TERMS.md)).

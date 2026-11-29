@@ -248,6 +248,17 @@ class LifecycleToolsTest {
     }
 
     @Test
+    void aBuiltPackIsSavedBesideTheServerForItsAgent() throws Exception {
+        h.ok("server_start", "timeoutSeconds", 30);
+        h.ok("texture", "name", "item/dot", "palette", List.of("a=#ff0000"), "rows", List.of("a"));
+        h.ok("pack", "apply", false);
+        // The agent serves this when the server is started without MSC (ADR 0076).
+        Path saved = workspace.resolve("run/msc-pack");
+        assertThat(saved.resolve("pack.zip")).isNotEmptyFile();
+        assertThat(Files.readString(saved.resolve("host")).strip()).isNotEmpty();
+    }
+
+    @Test
     void stoppingADetachedServerInTheSameSessionStopsItsPackHostToo() throws Exception {
         h.ok("server_start", "timeoutSeconds", 30);
         h.ok("texture", "name", "item/dot", "palette", List.of("a=#ff0000"), "rows", List.of("a"));
@@ -1559,6 +1570,7 @@ class LifecycleToolsTest {
         table.put("world_slice", new Object[] {"region", "0,60,0 1,60,1"});
         table.put("world_heightmap", new Object[] {"area", "0,0 1,1"});
         table.put("world_render", new Object[] {"region", "0,60,0 1,60,1"});
+        table.put("world_tour", new Object[] {"region", "0,60,0 1,60,1", "stops", 1});
         table.put("world_summary", new Object[] {"region", "0,60,0 1,61,1"});
         table.put("world_entities", new Object[] {"region", "0,60,0 1,61,1"});
         table.put("build_undo", new Object[] {"backup", "save"});

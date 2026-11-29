@@ -67,7 +67,7 @@ class WorldToolsTest {
 
     @Test
     void renderLabelsSignsWithTheirText() {
-        h.ok("build_batch", "steps", "set 2,64,2 oak_sign");
+        h.ok("build_batch", "steps", "set 2,64,2 oak_sign[rotation=0]");
 
         assertThat(h.ok("world_render", "region", "0,62,0 5,67,5", "view", "top", "size", 64))
                 .contains("sign \"Welcome\" at 2.5,64.5,2.5");
@@ -90,7 +90,7 @@ class WorldToolsTest {
     void fillThenSliceShowsLayersWithLegend() {
         assertThat(h.ok("build_batch", "steps", "fill 0,64,0 3,64,2 oak_planks"))
                 .isEqualTo("edit e1: 12 blocks changed, region world 0,64,0 3,64,2");
-        h.ok("build_batch", "steps", "set 1,65,1 glass\nset 2,65,1 oak_stairs[facing=north]");
+        h.ok("build_batch", "steps", "set 1,65,1 glass\nset 2,65,1 oak_stairs[facing=north,half=bottom]");
         String slice = h.ok("world_slice", "region", "0,63,0 3,66,2");
         assertThat(slice).isEqualTo("""
                 region world 0,63,0 3,66,2 size 4x4x3 rows=z cols=x
@@ -103,7 +103,7 @@ class WorldToolsTest {
                 ....
                 y=66 all .""");
         assertThat(h.ok("world_slice", "region", "2,65,1 2,65,1", "states", true))
-                .contains("#=oak_stairs[facing=north]");
+                .contains("#=oak_stairs[facing=north,half=bottom]");
     }
 
     @Test
@@ -153,11 +153,11 @@ class WorldToolsTest {
     @Test
     void sliceWritesRepeatedRowsAndLayerRunsOnceAndPastesBack() {
         h.ok("build_batch", "steps", "fill 0,64,0 6,67,6 stone_bricks walls\nfill 0,68,0 6,68,6 oak_planks\n"
-                + "set 3,64,0 oak_door[half=lower]\nset 0,66,3 glass");
+                + "set 3,64,0 oak_stairs[facing=north,half=bottom]\nset 0,66,3 glass");
         String slice = h.ok("world_slice", "region", "0,64,0 6,70,6");
         assertThat(slice).isEqualTo("""
                 region world 0,64,0 6,70,6 size 7x7x7 rows=z cols=x
-                legend: .=air #=stone_bricks a=oak_planks b=oak_door@3,64,0 c=glass@0,66,3
+                legend: .=air #=stone_bricks a=oak_planks b=oak_stairs@3,64,0 c=glass@0,66,3
                 y=64
                 ###b###
                 #.....# (x5)
@@ -176,7 +176,11 @@ class WorldToolsTest {
                 y=68 all a
                 y=69..70 all .""");
         String body = slice.substring(slice.indexOf("legend:"));
-        h.ok("build_batch", "steps", "structure 20,64,20\n" + body + "\nend");
+        // A slice without states leaves the stair's placement unsaid: build_batch asks for it (ADR 0077).
+        assertThat(h.error("build_batch", "steps", "structure 20,64,20\n" + body + "\nend"))
+                .contains("oak_stairs needs facing=").contains("states=true");
+        String sayStair = body.replace("b=oak_stairs@3,64,0", "b=oak_stairs[facing=north,half=bottom]");
+        h.ok("build_batch", "steps", "structure 20,64,20\n" + sayStair + "\nend");
         String copy = h.ok("world_slice", "region", "20,64,20 26,70,26");
         assertThat(copy.substring(copy.indexOf("legend:")))
                 .isEqualTo(body.replace("@3,64,0", "@23,64,20").replace("@0,66,3", "@20,66,23"));
@@ -228,15 +232,24 @@ class WorldToolsTest {
         assertThat(h.error("build_undo")).contains("nothing to undo");
     }
 
+    /** ADR 0119: a batch that changed nothing says so, and leaves a passed review standing. */
+    @Test
+    void aBatchThatChangesNothingSaysSo() {
+        h.ok("build_batch", "steps", "fill 0,64,0 1,64,1 gold_block");
+        assertThat(h.ok("build_batch", "steps", "fill 0,64,0 1,64,1 gold_block"))
+                .startsWith("edit e2: nothing changed: all 4 blocks in world 0,64,0 1,64,1 already were what this "
+                        + "batch places");
+    }
+
     @Test
     void largeFillIsSplitAndUndoneAsOneEdit() {
         // 200 x 1 x 200 = 40,000 blocks fits one agent call.
         assertThat(h.ok("build_batch", "steps", "fill 0,70,0 199,70,199 glass"))
-                .isEqualTo("edit e1: 40000 blocks changed, region world 0,70,0 199,70,199");
+                .isEqualTo("edit e1: 40000 blocks changed, region world 0,70,0 199,70,199\n1 build never reviewed (msc_status lists them): the work is not done");
         // 129 x 64 x 128 is one column of blocks over the region limit: the smallest split, two agent calls.
         h.agent.writes.clear();
         assertThat(h.ok("build_batch", "steps", "fill 0,71,0 128,134,127 glass replace=air"))
-                .isEqualTo("edit e2: 1056768 blocks changed, region world 0,71,0 128,134,127");
+                .isEqualTo("edit e2: 1056768 blocks changed, region world 0,71,0 128,134,127\n1 build never reviewed (msc_status lists them): the work is not done");
         assertThat(h.agent.writes).contains(Region.of("world", 0, 71, 0, 127, 134, 127),
                 Region.of("world", 128, 71, 0, 128, 134, 127));
         assertThat(h.ok("build_undo", "edit", "e2")).isEqualTo("undid e2: 1056768 blocks restored");
@@ -352,6 +365,16 @@ class WorldToolsTest {
     }
 
     @Test
+    void aSteppedHeightmapKeepsTheHighestColumnOfEachCell() {
+        h.ok("build_batch", "steps", "fill 1,64,1 1,66,1 stone");
+        assertThat(h.ok("world_heightmap", "area", "0,0 4,3", "step", 2)).isEqualTo("""
+                heightmap world x 0..4 z 0..3 min 63 max 66 mean 63 rows=z cols=x step 2 (each cell = highest of 2x2 columns)
+                each char = height - 63 (0-9 then a-z)
+                300
+                000""");
+    }
+
+    @Test
     void wideHeightmapsUseRunsAndRepeatedRows() {
         h.ok("build_batch", "steps", "fill 2,100,1 3,100,2 stone");
         assertThat(h.ok("world_heightmap", "area", "0,0 5,4")).isEqualTo("""
@@ -374,12 +397,12 @@ class WorldToolsTest {
 
     @Test
     void schematicRoundTrip() throws Exception {
-        h.ok("build_batch", "steps", "structure 0,64,0\nlegend: #=stone_bricks s=oak_stairs[facing=east]\ny=0\n#s\n.#\nend");
+        h.ok("build_batch", "steps", "structure 0,64,0\nlegend: #=stone_bricks s=oak_stairs[facing=east,half=bottom]\ny=0\n#s\n.#\nend");
         assertThat(h.ok("structure_save", "region", "0,64,0 1,64,1", "file", "out/tiny.schem")).startsWith("saved 2x1x2 to ");
         assertThat(Files.size(workspace.resolve("out/tiny.schem"))).isPositive();
         h.ok("build_batch", "steps", "structure 8,80,8 file=out/tiny.schem");
         assertThat(h.agent.get(8, 80, 8)).isEqualTo("minecraft:stone_bricks");
-        assertThat(h.agent.get(9, 80, 8)).isEqualTo("minecraft:oak_stairs[facing=east]");
+        assertThat(h.agent.get(9, 80, 8)).isEqualTo("minecraft:oak_stairs[facing=east,half=bottom]");
         assertThat(h.agent.get(9, 80, 9)).isEqualTo("minecraft:stone_bricks");
         assertThat(h.error("build_batch", "steps", "structure 0,0,0 file=missing.schem")).contains("no file");
     }
@@ -426,5 +449,15 @@ class WorldToolsTest {
         assertThat(h.error("structure_save", "region", "0,64,0 65536,64,0", "file", "wall.schem"))
                 .contains("65537x1x1").contains("at most 65535");
         assertThat(workspace.resolve("wall.schem")).doesNotExist();
+    }
+
+    @Test
+    void severalBuildsAreReviewedInOneCall() {
+        // ADR 0123: a final sweep of many buildings in one call, not one turn each.
+        h.ok("build_batch", "steps", "fill 0,70,0 4,74,4 bricks hollow\nfill 10,70,0 14,74,4 stone_bricks hollow");
+        String both = h.ok("world_summary", "region", "0,70,0 4,74,4; 10,70,0 14,74,4", "review", "true");
+        assertThat(both).startsWith("## 0,70,0 4,74,4\nreview").contains("\n\n## 10,70,0 14,74,4\nreview");
+        assertThat(h.error("world_summary", "region", "0,70,0 4,74,4; 10,70,0 14,74,4", "review", "true", "name", "x"))
+                .contains("name and why go with one region");
     }
 }
