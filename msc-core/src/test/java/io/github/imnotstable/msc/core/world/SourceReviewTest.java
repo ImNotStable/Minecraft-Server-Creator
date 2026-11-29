@@ -86,6 +86,14 @@ class SourceReviewTest {
     }
 
     @Test
+    void inventoryChangeInsideNewThreadIsFlagged() throws IOException {
+        var found = scan(paper("@EventHandler void onJoin(PlayerJoinEvent e) {\n"
+                + " new Thread(() -> e.getPlayer().getInventory().addItem(x)).start(); }"));
+        assertThat(checks(found)).containsExactly("async-world");
+        assertThat(found.get(0).problem()).contains("inside new Thread");
+    }
+
+    @Test
     void asyncWorldLeavesBlockingCallsAndMessagesAlone() throws IOException {
         assertThat(scan(paper(ASYNC_GIVE + " Files.readString(null); e.getPlayer().sendMessage(kit); }); }"))).isEmpty();
     }

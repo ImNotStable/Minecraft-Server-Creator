@@ -466,7 +466,7 @@ public final class SourceReview {
                 return call;
             } else if (ASYNC_CALL.matcher(call).matches()) {
                 return call;
-            } else if (call.equals("Thread") && text.substring(Math.max(0, from - 8), from).matches("(?s).*\bnew\s+")) {
+            } else if (call.equals("Thread") && text.substring(Math.max(0, from - 8), from).matches("(?s).*\\bnew\\s+")) {
                 return "new Thread";
             } else if (CONTINUATION.matcher(call).matches() && ASYNC_CALL.matcher(receiver).find()) {
                 // A plain continuation runs on the thread that completed the async stage.
