@@ -31,6 +31,8 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.Clientbound
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.player.ClientboundPlayerPositionPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.player.ClientboundSetHealthPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.border.ClientboundInitializeBorderPacket;
+import org.geysermc.mcprotocollib.protocol.data.game.entity.type.EntityType;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundAddEntityPacket;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -506,5 +508,14 @@ class TestPlayerTest {
         assertThat(p.timeLine(0L, -1, true)).isEqualTo(unknown);
         p.receive(new ClientboundSetTimePacket(40, Map.of())); // the first one came during the call: still no start
         assertThat(p.timeLine(0L, -1, true)).isEqualTo(unknown);
+    }
+
+    @Test
+    void aViewHoldsTheTrackedEntitiesNearTheEyeButNotThePlayer() {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5); // entity id 0 until a login says otherwise
+        p.receive(new ClientboundAddEntityPacket(0, java.util.UUID.randomUUID(), EntityType.PLAYER, 0.5, 1, 0.5, 0, 0, 0));
+        p.receive(new ClientboundAddEntityPacket(7, java.util.UUID.randomUUID(), EntityType.ZOMBIE, 0.5, 1, 10.5, 0, 0, 0));
+        p.receive(new ClientboundAddEntityPacket(8, java.util.UUID.randomUUID(), EntityType.COW, 60.5, 1, 0.5, 0, 0, 0));
+        assertThat(p.screen().entities()).containsExactly(new Screen.Entity("zombie", null, 0.5, 1, 10.5));
     }
 }

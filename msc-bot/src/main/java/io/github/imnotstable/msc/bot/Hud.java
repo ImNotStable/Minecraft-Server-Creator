@@ -15,6 +15,9 @@ import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
 import org.geysermc.mcprotocollib.network.packet.Packet;
 import org.geysermc.mcprotocollib.protocol.data.game.BossBarColor;
+import org.geysermc.mcprotocollib.protocol.data.game.chat.numbers.BlankFormat;
+import org.geysermc.mcprotocollib.protocol.data.game.chat.numbers.FixedFormat;
+import org.geysermc.mcprotocollib.protocol.data.game.chat.numbers.NumberFormat;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.ObjectiveAction;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.ScoreboardPosition;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.TeamAction;
@@ -52,7 +55,8 @@ final class Hud {
     private record Bar(String title, float health, BossBarColor color) {
     }
 
-    private record Score(int value, String display) {
+    /** {@code format}: null for the plain number, "" for blank, else the fixed text the client shows instead. */
+    private record Score(int value, String display, String format) {
     }
 
     private record Team(String prefix, String suffix) {
@@ -66,6 +70,8 @@ final class Hud {
     static final int MAX_SEEN = 5_000;
     private final Map<UUID, Bar> bars = new LinkedHashMap<>();
     private final Map<String, String> objectives = new HashMap<>();
+    /** Each objective's number format, as {@link Score#format}; absent for the plain number. */
+    private final Map<String, String> formats = new HashMap<>();
     private final Map<String, Map<String, Score>> scores = new HashMap<>();
     private final Map<String, Team> teams = new HashMap<>();
     private final Map<String, String> teamOf = new HashMap<>();
@@ -115,9 +121,16 @@ final class Hud {
             case ClientboundSetObjectivePacket p -> {
                 if (p.getAction() == ObjectiveAction.REMOVE) {
                     objectives.remove(p.getName());
+                    formats.remove(p.getName());
                     scores.remove(p.getName());
                 } else {
                     objectives.put(p.getName(), Text.plain(p.getDisplayName()));
+                    String format = format(p.getNumberFormat());
+                    if (format == null) {
+                        formats.remove(p.getName());
+                    } else {
+                        formats.put(p.getName(), format);
+                    }
                 }
             }
             case ClientboundSetDisplayObjectivePacket p -> {
@@ -126,7 +139,8 @@ final class Hud {
                 }
             }
             case ClientboundSetScorePacket p -> scores.computeIfAbsent(p.getObjective(), k -> new HashMap<>())
-                    .put(p.getOwner(), new Score(p.getValue(), p.getDisplay() == null ? null : Text.plain(p.getDisplay())));
+                    .put(p.getOwner(), new Score(p.getValue(), p.getDisplay() == null ? null : Text.plain(p.getDisplay()),
+                            format(p.getNumberFormat())));
             case ClientboundResetScorePacket p -> {
                 if (p.getObjective() == null) {
                     scores.values().forEach(s -> s.remove(p.getOwner()));
@@ -348,14 +362,41 @@ final class Hud {
 
     /** The sidebar's lines as shown, top first. */
     private List<String> sidebarRows() {
+        return shownScores().stream().map(row -> line(row.getKey(), row.getValue())).toList();
+    }
+
+    /** The sidebar's scores the client draws, top first: highest score first, then by owner. */
+    private List<Map.Entry<String, Score>> shownScores() {
         List<Map.Entry<String, Score>> rows = new ArrayList<>(scores.getOrDefault(sidebar, Map.of()).entrySet());
         rows.sort(Comparator.<Map.Entry<String, Score>>comparingInt(e -> -e.getValue().value())
                 .thenComparing(Map.Entry::getKey));
-        List<String> shown = new ArrayList<>();
-        for (Map.Entry<String, Score> row : rows.subList(0, Math.min(SIDEBAR_LINES, rows.size()))) {
-            shown.add(line(row.getKey(), row.getValue()));
+        return rows.subList(0, Math.min(SIDEBAR_LINES, rows.size()));
+    }
+
+    /** The sidebar as the view draws it: the title, then each line with its score text apart, as the client does. */
+    private List<Screen.Row> screenRows() {
+        if (sidebar == null) {
+            return List.of();
         }
-        return shown;
+        List<Screen.Row> rows = new ArrayList<>(List.of(new Screen.Row(objectives.getOrDefault(sidebar, sidebar), null)));
+        String objectiveFormat = formats.get(sidebar);
+        for (Map.Entry<String, Score> row : shownScores()) {
+            Score score = row.getValue();
+            String format = score.format() != null ? score.format() : objectiveFormat;
+            String text = LEGACY_CODES.matcher(lineText(row.getKey(), score, true)).replaceAll("").strip();
+            rows.add(new Screen.Row(text, format == null ? Integer.toString(score.value())
+                    : format.isEmpty() ? null : format));
+        }
+        return rows;
+    }
+
+    /** A number format as {@link Score#format}; a styled format still shows the number. */
+    private static String format(NumberFormat format) {
+        return switch (format) {
+            case BlankFormat _ -> "";
+            case FixedFormat f -> LEGACY_CODES.matcher(Text.plain(f.getValue())).replaceAll("").strip();
+            case null, default -> null;
+        };
     }
 
     /** The sidebar's title then its lines; empty with no sidebar shown. For until. */
@@ -385,14 +426,14 @@ final class Hud {
 
     /** The screen as a client shows it now, for the view action: only the title and action bar still on screen. */
     synchronized Screen screen(String world, double x, double eyeY, double z, float yaw, float pitch,
-                               List<String> hotbar, int selected) {
+                               List<String> hotbar, int selected, List<Screen.Entity> entities) {
         long now = clock.getAsLong();
         boolean titleOn = title != null && !title.isEmpty() && (now - titleAt) / 50_000_000L < titleTicks;
         boolean barOn = actionBar != null && !actionBar.isEmpty() && (now - actionBarLast) / 1_000_000 < ACTIONBAR_SHOWN_MS;
         List<Screen.Bar> shownBars = bars.values().stream().map(b -> new Screen.Bar(b.title(), b.health())).toList();
-        return new Screen(world, x, eyeY, z, yaw, pitch, sidebar(), shownBars, titleOn ? title : null,
+        return new Screen(world, x, eyeY, z, yaw, pitch, screenRows(), shownBars, titleOn ? title : null,
                 titleOn && subtitle != null && !subtitle.isEmpty() ? subtitle : null, barOn ? actionBar : null,
-                hotbar, selected);
+                hotbar, selected, entities);
     }
 
     /** What would read badly on a real client, each with its fix. Measured only: nothing is generated or refused. */

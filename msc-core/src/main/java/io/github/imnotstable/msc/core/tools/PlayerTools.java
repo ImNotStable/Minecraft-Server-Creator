@@ -19,6 +19,7 @@ import io.github.imnotstable.msc.core.server.ProxyForwarding;
 import io.github.imnotstable.msc.process.ServerAddress;
 import io.github.imnotstable.msc.process.ServerPropertiesFile;
 import io.github.imnotstable.msc.protocol.op.Ops;
+import io.github.imnotstable.msc.protocol.world.BlockGrid;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
 import io.github.imnotstable.msc.renderer.HudOverlay;
@@ -245,15 +246,37 @@ public final class PlayerTools implements AutoCloseable {
                 ? "view: no image behind a proxy (no agent reads the world); " + shot.summary()
                 : "view: " + image.width() + "x" + image.height() + ", " + shot.summary()
                         + (shots > 1 ? " (the last of " + shots + " view steps)" : "") + "; " + VIEW_CAPTION
+                        + markerLine(image.caption())
                         + "\nsaved: " + WorldTools.saveRender(config.dataDir().resolve("renders"), image.png());
         String tail = viewLine == null ? left : left == null ? viewLine : viewLine + "\n" + left;
         String text = new Budget.Parts().cut(cut(out)).text(Budget.DEFAULT_CHARS, tail, FEWER);
         return image == null ? new Tool.Output(text, null, 0) : new Tool.Output(text, image.png(), image.estimatedTokens());
     }
 
-    /** What a view image leaves out: blocks are read when the call ends, no entity markers, HUD bars not drawn. */
-    static final String VIEW_CAPTION = "approximate client screen: blocks as at the end of this call, no entities, "
-            + "pixel font; no health/xp bars or crosshair";
+    /** What a view image shows and leaves out: blocks are read when the call ends, entities at the view step. */
+    static final String VIEW_CAPTION = "approximate client screen: blocks as at the end of this call, entities as this "
+            + "client saw them at the view step (numbered dots), pixel font; no health/xp bars or crosshair";
+    /** About this many characters of the renderer's marker list follow the caption. */
+    static final int MARKER_CHARS = 160;
+
+    /**
+     * The renderer's numbered marker list from a render caption, without its colour legend and cut at an entry
+     * boundary to about {@link #MARKER_CHARS}, as "\nmarkers: 1 zombie at 3,64,5; ..."; "" when nothing is marked.
+     */
+    static String markerLine(String caption) {
+        String prefix = "Markers, numbered (";
+        int at = caption.indexOf(prefix);
+        if (at < 0) {
+            return "";
+        }
+        int end = caption.indexOf('\n', at);
+        String line = caption.substring(caption.indexOf("): ", at) + 3, end < 0 ? caption.length() : end);
+        if (line.length() > MARKER_CHARS) {
+            int cut = line.lastIndexOf("; ", MARKER_CHARS);
+            line = (cut > 0 ? line.substring(0, cut) : line.substring(0, MARKER_CHARS)) + "; ...";
+        }
+        return "\nmarkers: " + line;
+    }
 
     /** Blocks this far around the eye, and half as far up and down, are drawn in a view. */
     static final int VIEW_REACH = 48;
@@ -271,11 +294,17 @@ public final class PlayerTools implements AutoCloseable {
         int z = (int) Math.floor(shot.z());
         int up = VIEW_REACH / 2;
         Region region = Region.of(in, x - VIEW_REACH, y - up, z - VIEW_REACH, x + VIEW_REACH, y + up, z + VIEW_REACH);
-        HudOverlay.Screen hud = new HudOverlay.Screen(shot.sidebar(), shot.bossBars().stream()
+        HudOverlay.Screen hud = new HudOverlay.Screen(shot.sidebar().stream()
+                .map(r -> new HudOverlay.Row(r.text(), r.score())).toList(), shot.bossBars().stream()
                 .map(b -> new HudOverlay.Bar(b.title(), b.progress())).toList(), shot.title(), shot.subtitle(),
                 shot.actionBar(), shot.hotbar(), shot.selected());
-        return renderer.renderScreen(worlds.readAll(region, WorldTools.MAX_RENDER_BLOCKS, "player_test view"),
-                new View.Camera(shot.x(), shot.eyeY(), shot.z(), shot.yaw(), shot.pitch(), 70), hud, VIEW_WIDTH);
+        // Entities come from the bot (what this client was sent at the view step), signs from the world now.
+        List<Ops.SignText> signs = new ArrayList<>();
+        BlockGrid grid = worlds.readAll(region, WorldTools.MAX_RENDER_BLOCKS, "player_test view", null, signs);
+        List<Ops.EntitySummary> seen = shot.entities().stream()
+                .map(e -> new Ops.EntitySummary(e.type(), e.x(), e.y(), e.z(), e.name())).toList();
+        return renderer.renderScreen(grid, new View.Camera(shot.x(), shot.eyeY(), shot.z(), shot.yaw(), shot.pitch(),
+                70), hud, VIEW_WIDTH, WorldTools.markers(seen, signs));
     }
 
     /**
