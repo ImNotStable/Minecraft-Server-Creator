@@ -23,3 +23,4 @@ Minecraft Forge server mod for Minecraft {{mcVersion}}, Java {{javaVersion}}, Gr
 ## From scratch
 
 - Write every system, config, texture, model, structure and piece of text in this project yourself, for this server. Minecraft Server Creator and msc-stdlib give primitives (APIs, build steps, checks), never ready-made content: no stock themes, sounds, messages, prefab builds or textures to copy.
+- `dev_cycle` reviews your source and lists findings with their fix (state kept only in memory, blocking calls on the tick thread, tasks and listeners that leak, world-changing commands without a permission check): fix them, see `msc_status guide=game`.
