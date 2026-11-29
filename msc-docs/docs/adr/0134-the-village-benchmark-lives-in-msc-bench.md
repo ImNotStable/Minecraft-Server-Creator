@@ -17,6 +17,12 @@ Each pair receives two anonymous image packets with opposite positions. A judge 
 Operators can return ballots offline or import existing judgements for the same images. A complete field gets one
 Markdown report using the 70/20/10 score and the failing-village cap of 50.
 
+Design review of #114 added these rules. Packets go to a fresh temporary folder outside the field output, and
+votes return to `output/votes/`, so a judge that reads files never reaches labels or builders. An imported vote
+counts only when it carries the SHA-256 of both runs' images and of the question it answered. A judge whose model
+ID contains, or is contained in, a builder's ID is not independent. The brief's land (`briefArea`) comes from the
+field file. Each run's review is kept the moment it finishes; a retry reviews only the runs still missing.
+
 ## Consequences
 
 The review and scoring rules can be tested without a builder, judge service or quota. A re-review needs disk space

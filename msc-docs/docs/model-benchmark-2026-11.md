@@ -7,13 +7,17 @@ worse. Decisions in [ADR 0109](adr/0109-model-benchmark.md).
 ## Reproduce an offline village field
 
 Save a field file alongside the benchmark data. Paths resolve from that file. Give each model one canonical ID
-across the builder and judge lists. Point `coreLib` at one pinned distribution's `lib` directory.
+across the builder and judge lists; a judge is never used on a village whose builder ID contains its ID or is
+contained in it (`opus` and `claude-opus-5-5-20261101` both count as `claude-opus-5-5`). Point `coreLib` at one pinned
+distribution's `lib` directory. `briefArea` (required) is the brief's savanna on this field's seed, as `x1,z1 x2,z2`:
+a building whose centre lies inside earns the brief's land points.
 
 ```json
 {
   "coreLib": "cores/pinned/lib",
   "output": "results/field-one",
   "judges": ["judge-one", "judge-two"],
+  "briefArea": "-60,-100 400,400",
   "runs": [
     {"label": "west", "builder": "builder-one", "workspace": "runs/west", "log": "logs/west.jsonl"},
     {"label": "east", "builder": "builder-two", "workspace": "runs/east", "log": "logs/east.jsonl"}
@@ -23,11 +27,16 @@ across the builder and judge lists. Point `coreLib` at one pinned distribution's
 
 1. Run `msc-bench village review field.json`. Use stopped workspaces with their local server files and existing EULA
    acceptance. The command copies one workspace at a time, reviews the logged regions and the whole village, and saves
-   the two showcase images under `output/reviews/`. Use a fresh output directory when changing the core or worlds.
-2. Run `msc-bench village pairs field.json`. For each assignment in `output/assignments.jsonl`, give the named judge
-   only the contents of its packet directory. Collect its response as `vote.json` inside that packet, for example
-   `{"judge":"judge-one","answer":"A"}`. Returning the opposite order requires a separate vote. To reuse votes from the
-   original scripts, set `judgements` to a JSON Lines file of `a`, `b`, `judge`, `answer` records for these exact images.
+   the two showcase images under `output/reviews/`. Each finished run lands there at once; rerunning after a failure
+   skips runs that already have `evidence.json`. Use a fresh output directory when changing the core or worlds.
+2. Run `msc-bench village pairs field.json`. It writes the packets to a fresh temporary folder outside the output
+   (which names builders), so a judge that reads files cannot reach them. For each assignment in
+   `output/assignments.jsonl`, give the named judge only the packet at its `path`. Save its response as
+   `output/votes/<packet>.json`, for example `{"judge":"judge-one","answer":"A"}`; never inside the packet. Returning the
+   opposite order requires a separate vote. To reuse votes from the original scripts, set `judgements` to a JSON Lines
+   file of `a`, `b`, `judge`, `answer`, `imagesA`, `imagesB`, `question` records: `imagesA`/`imagesB` are the SHA-256 of
+   that run's `render.png` then `tour.png` bytes and `question` the SHA-256 of the packet's `question.txt`. A record
+   whose hashes do not match the current images and question is ignored, so re-reviewed images need fresh votes.
    List `runs` in the order `judge.py` was given the labels: the same seeded ring (2 neighbours each) then picks the
    same pairs. A pair the ring meets twice is judged once, and a reply whose last line is not `A` or `B` counts as
    missing, not as a loss, so the command asks for that vote again.
