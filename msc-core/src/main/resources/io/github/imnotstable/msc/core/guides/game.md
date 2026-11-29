@@ -29,7 +29,7 @@ FEEDBACK
 FAIRNESS
 - The same rules for every player: the same start, kit and spawn safety; no position or join order that wins by itself.
 - Losing comes from a choice or a miss the player could have avoided, never from hidden rules, random kills or lag. Randomness changes the situation, not the result.
-- Decide the group sizes the game supports (solo, the smallest group, the largest) and what changes: teams, spawn count, arena size, the minimum to start. Say what happens when a player leaves mid round. Keep a leaving player's round under a key that survives a rejoin (a player who rejoins is a new Player object): their UUID on Paper and the other vanilla-based platforms, where offline mode derives it from the name. Minestom offline mode takes the UUID the client sends, and player_test's bot sends a new random one per connection: set a stable one in AsyncPlayerPreLoginEvent (setGameProfile), or key by name.
+- Decide the group sizes the game supports (solo, the smallest group, the largest) and what changes: teams, spawn count, arena size, the minimum to start. Say what happens when a player leaves mid round. Keep a leaving player's round under their UUID: a player who rejoins is a new Player object (on Minestom offline mode the UUID is the one the client sends: real clients and player_test send a stable one).
 - Nothing a player can do breaks the game for others: spawn camping, leaving to dodge a loss, blocks placed or broken where they should not be.
 
 DECLARE OBJECTIVES FIRST

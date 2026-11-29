@@ -33,5 +33,5 @@ Minestom runs almost no vanilla gameplay. Before a round depends on a mechanic, 
 - Pickup: players pick nothing up until you call setCanPickupItem(true). Then PickupItemEvent fires and, if not cancelled, the item entity is removed, but nothing goes into the inventory: add it in your listener.
 - Mobs (EntityCreature) have no AI goals and stand still. Nothing spawns naturally.
 - Blocks never update on their own: no falling sand, fluid flow or redstone. Only placement rules and block handlers you register run.
-- Offline mode: the player's UUID is the one the client sends, not one derived from the name, so a client (player_test's bot) can come back under a new random UUID. Set a stable one in AsyncPlayerPreLoginEvent (setGameProfile) before keying state by UUID.
+- Offline mode trusts the UUID the client sends (real clients and player_test's bot send a stable one); AsyncPlayerPreLoginEvent.setGameProfile can set your own.
 - Death (PlayerDeathEvent) keeps the inventory and drops nothing. Respawn goes to the respawn point, which starts at 0, 0, 0: set it, or set the position in PlayerRespawnEvent.
