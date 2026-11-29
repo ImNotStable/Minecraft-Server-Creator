@@ -14,6 +14,7 @@ import io.github.imnotstable.msc.core.server.PidFile;
 import io.github.imnotstable.msc.core.server.PidFileAccess;
 import io.github.imnotstable.msc.core.server.Platform;
 import io.github.imnotstable.msc.core.tools.LifecycleToolsAccess;
+import io.github.imnotstable.msc.core.tools.PlayerToolsAccess;
 import io.github.imnotstable.msc.core.tools.StepsAccess;
 import io.github.imnotstable.msc.process.rcon.FakeRconServer;
 import java.net.InetSocketAddress;
@@ -21,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -379,6 +381,34 @@ class LifecycleToolsTest {
         String result = h.ok("server_start", "timeoutSeconds", 30);
         assertThat(result).startsWith("server exited during startup after ")
                 .contains("12:00:01 ERROR Failed to start the minecraft server").doesNotContain("Starting minecraft");
+    }
+
+    @Test
+    void devCycleReplaysEachSavedFileAfterRestartAndShowsItsFirstFailure() throws Exception {
+        Path folder = Files.createDirectory(project.resolve("playtests"));
+        Files.writeString(folder.resolve("lanterns.txt"), "jump\ngoto 10,64,3\ngoto 11,64,3\n");
+        Files.writeString(folder.resolve("spawn.txt"), "wait 1\n");
+        Files.writeString(folder.resolve("notes.md"), "Skip this file.");
+        List<String> ran = new ArrayList<>();
+        PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, ran, "fell: landed at y=58.0"));
+
+        String first = h.ok("dev_cycle", "project", "demo");
+        assertThat(first).contains("agent connected");
+        assertThat(first.lines().filter(line -> line.startsWith("playtest ")).toList())
+                .hasSize(2).satisfies(lines -> {
+                    assertThat(lines.getFirst()).isEqualTo("playtest lanterns: step 2 \"goto 10,64,3\": fell: landed at y=58.0");
+                    assertThat(lines.getLast()).matches("playtest spawn: ok \\(1 step, [0-9.]+s\\)");
+                });
+        assertThat(ran).containsExactly("MscTester: jump", "MscTester: goto 10,64,3", "MscTester: goto 11,64,3",
+                "MscTester: wait 1");
+        assertThat(h.core.players().joined()).isFalse();
+
+        ran.clear();
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged").doesNotContain("playtest ");
+        Files.writeString(project.resolve("version.txt"), "2.0");
+        assertThat(h.ok("dev_cycle", "project", "demo", "playtests", false)).contains("server ready")
+                .doesNotContain("playtest ");
+        assertThat(ran).isEmpty();
     }
 
     @Test

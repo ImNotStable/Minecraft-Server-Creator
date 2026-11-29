@@ -2,6 +2,7 @@ package io.github.imnotstable.msc.bot;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * A joined test player. The core only talks to this interface, because a bot for an older protocol version is a
@@ -18,6 +19,11 @@ public interface Bot extends AutoCloseable {
 
     /** Run script lines and report what happened, one line per step plus what the server said. */
     String run(List<String> lines, String world) throws InterruptedException;
+
+    /** Also reports each step's result, in order and without chat or other server events. */
+    default String run(List<String> lines, String world, Consumer<String> result) throws InterruptedException {
+        return run(lines, world);
+    }
 
     /**
      * The blocks the player's feet stood in during the last {@link #run}, as "world x y z", for objective checks

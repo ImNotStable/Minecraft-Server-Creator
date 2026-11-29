@@ -29,8 +29,11 @@ public final class LifecycleTools {
     private LifecycleTools() {
     }
 
-    /** Declares the tools; returns the world backups, which share the server start ({@code build_undo backup=}). */
-    public static WorldBackups register(ToolRegistry registry, CoreConfig config, AgentHub hub, ServerManager server,
+    public record Registered(WorldBackups backups, PlayerTools players) {
+    }
+
+    /** Declares the server and player tools, which share backups and the running server. */
+    public static Registered register(ToolRegistry registry, CoreConfig config, AgentHub hub, ServerManager server,
                                         ResourcePack pack, PackPublisher publisher, ProjectBuilder builder,
                                         PaperDownloader downloader, FabricDownloader fabric, BackgroundWork background,
                                         WorldService world) {
@@ -49,9 +52,10 @@ public final class LifecycleTools {
                 // The workspace is closing: no server of it is left to send to.
             }
         });
-        DevCycle cycle = new DevCycle(config, server, builder, run, warmup, background);
         ServerConsole console = new ServerConsole(hub, server, marks);
         WorldBackups backups = new WorldBackups(config, hub, server, run, world, java.time.Clock.systemDefaultZone());
+        PlayerTools players = PlayerTools.register(registry, config, hub, world, backups);
+        DevCycle cycle = new DevCycle(config, server, builder, run, warmup, background, players);
         registry.add("project_scaffold",
                 "Create a bare project from a template (Gradle KTS build, dev server task, empty entry point). Target directory must be empty.",
                 Schema.of().req("name", "string", "Project name, for example MyPlugin")
@@ -108,9 +112,10 @@ public final class LifecycleTools {
                 Schema.of(), run::detach);
         registry.add("dev_cycle",
                 "Build, deploy and restart in one call. Tests run during the restart; an unchanged "
-                        + "jar skips it. Returns build, test and startup errors, and phase times.",
+                        + "jar skips it. Replays saved playtests after restart. Reports failures and phase times.",
                 Schema.of().opt("project", "string", "Project folder in the workspace. Default: the workspace")
                         .opt("restart", "boolean", "Default true. false still deploys")
+                        .opt("playtests", "boolean", "Replay the project's saved playtests after restart. Default true")
                         .maxChars(),
                 args -> {
                     // A code change: objectives reached before it must be reached again (ADR 0132).
@@ -185,7 +190,7 @@ public final class LifecycleTools {
                                 + "chunks, items, forceloads, command blocks"),
                 args -> ServerProfile.run(config, hub, server, world, args.integer("seconds", 30),
                         args.bool("review", false)));
-        return backups;
+        return new Registered(backups, players);
     }
 
     /** A result, then the reviews still failing: a run that ends on dev_cycle sees them (ADR 0084). */
