@@ -22,8 +22,8 @@ import org.junit.jupiter.api.io.TempDir;
  * so {@code actions="say hi\nwait 20"} runs two actions, not one that chats "hi wait 20".
  */
 class ArrayArgumentLinesTest {
-    /** Every array argument of every tool, each with a test below. */
-    private static final Set<String> COVERED = Set.of("player_test actions", "texture palette", "texture rows",
+    /** Every array argument of every tool, each with a test below (player_test join: MultiBotTest). */
+    private static final Set<String> COVERED = Set.of("player_test actions", "player_test join", "texture palette", "texture rows",
             "model_create textures", "plugins install", "world_create biomes", "world_create layers", "server_setup servers",
             "msc_status plan", "msc_status objectives");
 

@@ -51,6 +51,22 @@ class ApiToolsTest {
         assertThat(api.index().search("skipped", null, 5, 100)).doesNotContain("Skipped");
     }
 
+    @Test
+    void onlyTheNewestStdlibVersionIsIndexed() throws Exception {
+        jar(dir.resolve("gradle/caches/modules-2/files-2.1/io.papermc.paper/paper-api/1.0/h/paper-api-1.0.jar"), "org.bukkit.PaperThing");
+        Path ws = dir.resolve("ws");
+        Path stdlib = ws.resolve("libs/repo/io/github/msc-stdlib");
+        jar(stdlib.resolve("1.9/msc-stdlib-1.9.jar"), "io.github.msc.stdlib.OldHologram");
+        jar(stdlib.resolve("1.10/msc-stdlib-1.10.jar"), "io.github.msc.stdlib.NewHologram");
+        jar(ws.resolve("libs/repo/io/github/msc-stdlib-paper/1.2/msc-stdlib-paper-1.2.jar"), "io.github.msc.stdlib.PaperHologram");
+        ApiTools api = new ApiTools(CoreConfig.forWorkspace(ws).withGradleUserHome(dir.resolve("gradle")));
+
+        // 1.10 is newer than 1.9 although it sorts first as text; the other artifact keeps its only version.
+        assertThat(api.index().search("hologram", null, 5, 100))
+                .contains("io.github.msc.stdlib.NewHologram", "io.github.msc.stdlib.PaperHologram")
+                .doesNotContain("OldHologram");
+    }
+
     private static Path jar(Path jar, String className) throws Exception {
         Files.createDirectories(jar.getParent());
         byte[] bytes = ClassFile.of().build(ClassDesc.of(className), cb -> cb.withFlags(ClassFile.ACC_PUBLIC));
