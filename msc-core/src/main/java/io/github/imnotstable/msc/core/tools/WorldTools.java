@@ -158,7 +158,8 @@ public final class WorldTools {
                             region.min().z() - Tour.MARGIN, region.max().x() + Tour.MARGIN,
                             region.max().y() + Tour.MARGIN, region.max().z() + Tour.MARGIN);
                     BlockGrid grid = world.readAll(around, MAX_RENDER_BLOCKS, "world_tour");
-                    return Tour.walk(renderer, grid, review, args.integer("stops", Tour.DEFAULT_STOPS));
+                    return Tour.walk(renderer, grid, checked.review(), review,
+                            args.integer("stops", Tour.DEFAULT_STOPS));
                 });
         registry.add("world_summary",
                 "Summarize a region: block counts (where rare ones are), non-air bounds, fill per layer, entities, the builds the "

@@ -56,12 +56,12 @@ public final class BuildReview {
     private BuildReview() {
     }
 
-    public static String review(BlockGrid grid) {
+    public static Review review(BlockGrid grid) {
         return review(grid, false);
     }
 
     /** {@code devFloor}: the region is in the flat dev world, where land does not belong (ADR 0078). */
-    public static String review(BlockGrid grid, boolean devFloor) {
+    public static Review review(BlockGrid grid, boolean devFloor) {
         return review(grid, devFloor, true);
     }
 
@@ -78,7 +78,7 @@ public final class BuildReview {
     }
 
     /** {@code split}: in a region the size of a town, also judge each building on its own (ADR 0097). */
-    private static String review(BlockGrid grid, boolean devFloor, boolean split) {
+    private static Review review(BlockGrid grid, boolean devFloor, boolean split) {
         Region r = grid.region();
         String[] names = new String[grid.palette().size()];
         boolean[] fluid = new boolean[names.length];
@@ -323,9 +323,9 @@ public final class BuildReview {
             List<Region> buildings = buildings(grid, names, isGround);
             List<String> failing = new ArrayList<>();
             for (Region b : buildings) {
-                String own = review(sub(grid, b), devFloor, false);
-                if (own.contains("\nverdict: NOT DONE")) {
-                    failing.add(Coords.show(b) + ": " + String.join(", ", OpenReviews.fixes(own)));
+                Review own = review(sub(grid, b), devFloor, false);
+                if (!own.passed()) {
+                    failing.add(Coords.show(b) + ": " + String.join(", ", own.labels()));
                 }
             }
             if (!failing.isEmpty()) {
@@ -651,9 +651,9 @@ public final class BuildReview {
         return name != null && !matches(name, DETAIL) && !matches(name, PLANTS);
     }
 
-    /** Finding prefix to the guide section that teaches the fix (ADR 0135); the first match wins, none is DONE MEANS. */
+    /** Finding prefix (a regex) to the guide section that teaches the fix (ADR 0135); first match wins, none is DONE MEANS. */
     private static final String[][] GUIDE_SECTIONS = {
-        {"speckled walls", "build/PALETTE"}, {"only ", "build/PALETTE"},
+        {"speckled walls", "build/PALETTE"}, {"only \\d", "build/PALETTE"},
         {"box hull", "build/BOATS AND HARBOURS"}, {"floating hull", "build/BOATS AND HARBOURS"},
         {"bare mast", "build/BOATS AND HARBOURS"}, {"stump mast", "build/BOATS AND HARBOURS"},
         {"flat sails", "build/BOATS AND HARBOURS"}, {"sheer banks", "build/BOATS AND HARBOURS"},
@@ -664,7 +664,8 @@ public final class BuildReview {
         {"flat walls", "build/DETAIL PASS"}, {"speckled roof", "build/DETAIL PASS"},
         {"few shaped", "build/DETAIL PASS"}, {"flat roofs", "build/DETAIL PASS"},
         {"plain wall tops", "build/DETAIL PASS"}, {"bare base", "build/DETAIL PASS"},
-        {"empty rooms", "build/DETAIL PASS"}, {"dark ", "build/DETAIL PASS"},
+        {"empty rooms", "build/DETAIL PASS"}, {"dark rooms", "build/DETAIL PASS"}, {"dark streets", "atmosphere/LIGHT AND MOOD"},
+        {"look-alike", "build/PLAN FIRST"}, {"buildings failing", "build/DETAIL PASS"},
         {"broken ladders", "build/DETAIL PASS"}, {"no plants", "build/DETAIL PASS"},
         {"no lights", "build/DETAIL PASS"}, {"half doors", "build/DETAIL PASS"},
         {"blocked doors", "build/DETAIL PASS"}, {"open holes", "build/DETAIL PASS"},
@@ -676,36 +677,21 @@ public final class BuildReview {
         return GUIDE_SECTIONS.clone();
     }
 
-    /** A finding with the guide section that teaches its fix, e.g. "(guide build/DETAIL PASS)" (list only, ADR 0135). */
-    public static String withGuide(String fix) {
+    /** The guide section that teaches a finding's fix, DONE MEANS when none is mapped (list only, ADR 0135). */
+    public static String guideFor(String fix) {
         for (String[] e : GUIDE_SECTIONS) {
-            if (fix.startsWith(e[0])) {
-                return fix + " (guide " + e[1] + ")";
+            if (fix.matches(e[0] + "(?s).*")) {
+                return e[1];
             }
         }
-        return fix + " (guide build/DONE MEANS)";
+        return "build/DONE MEANS";
     }
 
     /** The build's text, the land's numbers on their own line, then every fix, or the pass line when there is none. */
-    private static String withLand(String text, LandReview.Result land, List<String> buildFixes, boolean built) {
-        StringBuilder out = new StringBuilder(text);
-        if (!land.line().isEmpty()) {
-            out.append("\nland: ").append(land.line());
-        }
+    private static Review withLand(String text, LandReview.Result land, List<String> buildFixes, boolean built) {
         List<String> fixes = new ArrayList<>(buildFixes);
         fixes.addAll(land.fixes());
-        if (fixes.isEmpty()) {
-            return !built && land.line().isEmpty() ? out.toString()
-                    : out.append("\nno number below the bar; now judge the render: silhouette, story, scale").toString();
-        }
-        // A plain verdict first: agents read "fix first" as advice and called failing builds done (ADR 0084).
-        out.append("\nverdict: NOT DONE, ").append(fixes.size()).append(fixes.size() == 1 ? " check" : " checks")
-                .append(" below the bar");
-        out.append("\nfix first:");
-        for (int i = 0; i < fixes.size(); i++) {
-            out.append(i == 0 ? " " : "; ").append(i + 1).append(") ").append(withGuide(fixes.get(i)));
-        }
-        return out.append("; then review this region again").toString();
+        return Review.of(land.line().isEmpty() ? text : text + "\nland: " + land.line(), fixes, built);
     }
 
     /**

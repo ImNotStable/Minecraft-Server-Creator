@@ -4,12 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.imnotstable.msc.protocol.world.BlockGrid;
 import io.github.imnotstable.msc.protocol.world.Region;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class OpenReviewsTest {
-    private static final String FAILED = "review: 10 blocks\nverdict: NOT DONE, 2 checks below the bar\nfix first: "
-            + "1) bare base: add a plinth (trim at=base); 2) floating: 3 blocks (at 1,2,3; 4,5,6); then review this "
-            + "region again";
+    private static final Review FAILED = Review.of("review: 10 blocks", List.of("bare base: add a plinth (trim "
+            + "at=base)", "floating: 3 blocks (at 1,2,3; 4,5,6)"), true);
+    private static final Review PASSED = Review.of("review: 10 blocks", List.of(), true);
 
     @Test
     void textureReviewsAreListedAndCountedButNeverHoldTheGate() {
@@ -37,11 +38,11 @@ class OpenReviewsTest {
         assertThat(open.line()).startsWith("reviews still failing (2;")
                 .contains("\n- msc:a 0,60,0 10,70,10: bare base, floating");
         // A wider region that passes does not settle it: run 8 widened regions until one passed.
-        open.record(Region.of("msc:a", -5, 50, -5, 20, 90, 20), "review: 10 blocks\nno number below the bar");
+        open.record(Region.of("msc:a", -5, 50, -5, 20, 90, 20), PASSED);
         assertThat(open.line()).startsWith("reviews still failing (2;");
-        open.record(hut, "review: 10 blocks\nno number below the bar");
+        open.record(hut, PASSED);
         assertThat(open.line()).startsWith("reviews still failing (1;").doesNotContain("msc:a");
-        open.record(Region.of("msc:b", 0, 60, 0, 10, 70, 10), "review: 10 blocks\nno number below the bar");
+        open.record(Region.of("msc:b", 0, 60, 0, 10, 70, 10), PASSED);
         assertThat(open.line()).isEmpty();
     }
 
@@ -65,8 +66,8 @@ class OpenReviewsTest {
         OpenReviews open = new OpenReviews();
         Region house = Region.of("msc:a", 0, 60, 0, 10, 70, 10);
         Region shed = Region.of("msc:b", 50, 60, 50, 60, 70, 60);
-        open.record(house, "review: 10 blocks\nno number below the bar");
-        open.record(shed, "review: 10 blocks\nno number below the bar");
+        open.record(house, PASSED);
+        open.record(shed, PASSED);
         assertThat(open.gate(null)).isNull();
         open.reopen(null, java.util.Set.of(shed));
         assertThat(open.line()).contains("msc:a 0,60,0 10,70,10: edited since it passed").doesNotContain("msc:b");
@@ -88,7 +89,7 @@ class OpenReviewsTest {
                 .doesNotContain("never reviewed");
         open.undone(hut);
         assertThat(open.line()).contains("0,60,0 10,70,10: changed by an undo or backup since it failed");
-        open.record(hut, "review: nothing built above the ground\nno number below the bar");
+        open.record(hut, Review.of("review: nothing built above the ground", List.of(), true));
         assertThat(open.line()).isEmpty();
     }
 
@@ -97,7 +98,7 @@ class OpenReviewsTest {
         OpenReviews open = new OpenReviews();
         Region hut = Region.of("msc:a", 0, 60, 0, 10, 70, 10);
         Region passedSince = Region.of("msc:a", 50, 60, 50, 60, 70, 60);
-        open.record(passedSince, "review: 10 blocks\nno number below the bar");
+        open.record(passedSince, PASSED);
         open.restore(java.util.Map.of(hut, java.util.List.of("bare base"), passedSince, java.util.List.of("bare base"),
                 Region.of("msc:gone", 0, 0, 0, 1, 1, 1), java.util.List.of("floating")));
         assertThat(open.count()).startsWith("2 reviews still failing");
@@ -110,11 +111,11 @@ class OpenReviewsTest {
         OpenReviews open = new OpenReviews();
         Region house = Region.of("msc:a", 0, 60, 0, 10, 70, 10);
         Region other = Region.of("msc:a", 50, 60, 50, 60, 70, 60);
-        open.record(house, "review: 10 blocks\nno number below the bar");
-        open.record(other, "review: 10 blocks\nno number below the bar");
+        open.record(house, PASSED);
+        open.record(other, PASSED);
         open.edited(Region.of("msc:a", -20, 55, -20, 20, 80, 20)); // landscaping the town around the house
         assertThat(open.line()).contains("- msc:a 0,60,0 10,70,10: edited since it passed").doesNotContain("50,60,50");
-        open.record(house, "review: 10 blocks\nno number below the bar");
+        open.record(house, PASSED);
         assertThat(open.line()).isEmpty();
     }
 
@@ -140,15 +141,14 @@ class OpenReviewsTest {
     void theSameFailureThreeTimesWithNoProgressIsAStall() {
         OpenReviews open = new OpenReviews();
         Region house = Region.of("msc:a", 0, 60, 0, 10, 70, 10);
-        String bare80 = "review: 10 blocks\nverdict: NOT DONE, 1 check below the bar\nfix first: 1) bare base: 80% of "
-                + "the faces; then review this region again";
-        String bare60 = bare80.replace("80%", "60%");
+        Review bare80 = Review.of("review: 10 blocks", List.of("bare base: 80% of the faces"), true);
+        Review bare60 = Review.of("review: 10 blocks", List.of("bare base: 60% of the faces"), true);
         assertThat(open.recordAndCheck(house, bare80)).isEmpty();
         assertThat(open.recordAndCheck(house, bare60)).isEmpty(); // better: not counted
         assertThat(open.recordAndCheck(house, bare60)).isEmpty();
         assertThat(open.recordAndCheck(house, bare60)).startsWith("STALLED: this region has failed 3 reviews in a row "
                 + "on the same findings (bare base)");
-        assertThat(open.recordAndCheck(house, "review: 10 blocks\nno number below the bar")).isEmpty();
+        assertThat(open.recordAndCheck(house, PASSED)).isEmpty();
         assertThat(open.recordAndCheck(house, bare60)).isEmpty(); // a fresh streak after a pass
     }
 
@@ -156,7 +156,7 @@ class OpenReviewsTest {
     void aPassingReviewOfAPartLeavesTheWholeFailing() {
         OpenReviews open = new OpenReviews();
         open.record(Region.of("msc:a", 0, 60, 0, 100, 90, 100), FAILED);
-        open.record(Region.of("msc:a", 0, 60, 0, 10, 70, 10), "review: 10 blocks\nno number below the bar");
+        open.record(Region.of("msc:a", 0, 60, 0, 10, 70, 10), PASSED);
         assertThat(open.line()).contains("msc:a 0,60,0 100,90,100");
     }
 
@@ -171,11 +171,11 @@ class OpenReviewsTest {
         OpenReviews open = new OpenReviews();
         Region hut = Region.of("msc:a", 0, 60, 0, 3, 63, 3);
         int[] reviews = {0};
-        java.util.function.Supplier<String> reviewer = () -> {
+        java.util.function.Supplier<Review> reviewer = () -> {
             reviews[0]++;
             return FAILED;
         };
-        assertThat(open.review(hut, grid(hut, "minecraft:stone"), false, reviewer).text()).isEqualTo(FAILED);
+        assertThat(open.review(hut, grid(hut, "minecraft:stone"), false, reviewer).text()).isEqualTo(FAILED.render());
         OpenReviews.Checked again = open.review(hut, grid(hut, "minecraft:stone"), false, reviewer);
         assertThat(again.text()).startsWith("UNCHANGED: no block in this region changed")
                 .contains("\nverdict: NOT DONE, 2 checks below the bar\nfix first: 1) bare base")
@@ -198,7 +198,7 @@ class OpenReviewsTest {
     void anUnchangedPassStillPassesAfterANoOpEditReopenedIt() {
         OpenReviews open = new OpenReviews();
         Region hut = Region.of("msc:a", 0, 60, 0, 3, 63, 3);
-        String pass = "review: 10 blocks\nno number below the bar";
+        Review pass = PASSED;
         open.review(hut, grid(hut, "minecraft:stone"), false, () -> pass);
         open.edited(hut);
         assertThat(open.line()).contains("edited since it passed");
@@ -211,10 +211,10 @@ class OpenReviewsTest {
     void aSecondReviewWithTheSameFindingsSaysSoBeforeItStalls() {
         OpenReviews open = new OpenReviews();
         Region hut = Region.of("msc:a", 0, 60, 0, 3, 63, 3);
-        assertThat(open.review(hut, grid(hut, "minecraft:stone"), false, () -> FAILED).text()).isEqualTo(FAILED);
+        assertThat(open.review(hut, grid(hut, "minecraft:stone"), false, () -> FAILED).text()).isEqualTo(FAILED.render());
         OpenReviews.Checked second = open.review(hut, grid(hut, "minecraft:dirt"), false, () -> FAILED);
         assertThat(second.text()).startsWith("SAME FINDINGS: the edits since your last review of this region left "
-                + "the same findings (bare base, floating)").endsWith(FAILED);
+                + "the same findings (bare base, floating)").endsWith(FAILED.render());
         assertThat(second.stall()).isEmpty();
         assertThat(open.review(hut, grid(hut, "minecraft:sand"), false, () -> FAILED).stall()).startsWith("STALLED: ");
     }
@@ -225,7 +225,7 @@ class OpenReviewsTest {
         OpenReviews open = new OpenReviews();
         Region house = Region.of("msc:a", 0, 60, 0, 3, 63, 3);
         Region shed = Region.of("msc:a", 10, 60, 0, 13, 63, 3);
-        String pass = "review: 10 blocks\nno number below the bar";
+        Review pass = PASSED;
         BlockGrid stone = grid(house, "minecraft:stone");
         open.review(house, stone, true, () -> pass);
         open.review(shed, grid(shed, "minecraft:stone"), false, () -> pass);
@@ -243,8 +243,8 @@ class OpenReviewsTest {
         OpenReviews open = new OpenReviews();
         Region fields = Region.of("msc:a", 0, 60, 0, 30, 70, 30);
         for (int n : new int[] {80, 80, 20, 3}) {
-            String review = "review: 1364 blocks\nverdict: NOT DONE, 1 check below the bar\nfix first: 1) floating: "
-                    + n + " blocks in 3 clumps touch nothing (at 1,2,3); then review this region again";
+            Review review = Review.of("review: 1364 blocks", List.of("floating: " + n + " blocks in 3 clumps touch "
+                    + "nothing (at 1,2,3)"), true);
             String stall = open.recordAndCheck(fields, review);
             assertThat(stall).as("%d floating", n).isEmpty();
         }
@@ -255,8 +255,8 @@ class OpenReviewsTest {
     void theSameResultAfterUnrelatedChangesIsShort() {
         OpenReviews open = new OpenReviews();
         Region hut = Region.of("msc:a", 0, 60, 0, 3, 63, 3);
-        String passing = "review: 10 blocks\nno number below the bar";
-        assertThat(open.review(hut, grid(hut, "minecraft:stone"), false, () -> passing).text()).isEqualTo(passing);
+        Review passing = PASSED;
+        assertThat(open.review(hut, grid(hut, "minecraft:stone"), false, () -> passing).text()).isEqualTo(passing.render());
         assertThat(open.review(hut, grid(hut, "minecraft:dirt"), false, () -> passing).text())
                 .startsWith("SAME RESULT: blocks here changed").contains("It passed and still passes");
     }

@@ -40,9 +40,14 @@ final class Nbt {
     }
 
     /** {@link #read(InputStream)} with another heap budget. */
-    @SuppressWarnings("unchecked")
     static Map<String, Object> read(InputStream stream, long maxHeap) throws IOException {
-        try (DataInputStream in = new DataInputStream(new GZIPInputStream(stream))) {
+        return readPlain(new GZIPInputStream(stream), maxHeap);
+    }
+
+    /** Read NBT that is not gzipped (a region file's chunk, once inflated); the root compound's name is dropped. */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> readPlain(InputStream stream, long maxHeap) throws IOException {
+        try (DataInputStream in = new DataInputStream(stream)) {
             int type = in.readUnsignedByte();
             if (type != 10) {
                 throw new IOException("NBT root is not a compound");

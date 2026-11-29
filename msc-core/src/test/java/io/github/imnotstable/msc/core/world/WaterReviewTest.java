@@ -82,7 +82,7 @@ class WaterReviewTest {
 
     @Test
     void aBoatBuiltTheWayTheGuideSaysPasses() {
-        String review = BuildReview.review(goodBoat());
+        String review = BuildReview.review(goodBoat()).render();
         assertThat(review).doesNotContain("box hull", "floating hull", "bare mast", "stump mast", "flat sails");
     }
 
@@ -98,7 +98,7 @@ class WaterReviewTest {
         for (int y = 63; y <= 66; y++) {
             w.set(0, y, 0, "oak_fence");
         }
-        assertThat(BuildReview.review(w.grid())).contains("box hull: 1 boat", "floating hull: 1 boat",
+        assertThat(BuildReview.review(w.grid()).render()).contains("box hull: 1 boat", "floating hull: 1 boat",
                 "bare mast: 1 boat", "stump mast: 1 boat");
     }
 
@@ -114,7 +114,7 @@ class WaterReviewTest {
             // Flatten the belly back into the plane at x 1.
             w.set(s.endsWith("wool") ? 1 : x, y, z, s.substring("minecraft:".length()));
         }
-        assertThat(BuildReview.review(w.grid())).contains("flat sails: 1 boat");
+        assertThat(BuildReview.review(w.grid()).render()).contains("flat sails: 1 boat");
     }
 
     @Test
@@ -137,7 +137,7 @@ class WaterReviewTest {
                 }
             }
         }
-        assertThat(BuildReview.review(sloped.grid())).doesNotContain("sheer banks", "square basin");
-        assertThat(BuildReview.review(pit.grid())).contains("sheer banks: 1 body", "square basin: 1 body");
+        assertThat(BuildReview.review(sloped.grid()).render()).doesNotContain("sheer banks", "square basin");
+        assertThat(BuildReview.review(pit.grid()).render()).contains("sheer banks: 1 body", "square basin: 1 body");
     }
 }
