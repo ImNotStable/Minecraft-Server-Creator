@@ -15,6 +15,16 @@ public interface TextureSource {
     Optional<BufferedImage> texture(String namespace, String path);
 
     /**
+     * Reads a JSON file of a pack, such as a blockstate or a model; empty when there is none. The default has none.
+     *
+     * @param namespace for example {@code minecraft}
+     * @param path      path below {@code assets/<namespace>/} without extension, for example {@code models/block/stone}
+     */
+    default Optional<String> json(String namespace, String path) {
+        return Optional.empty();
+    }
+
+    /**
      * A value that changes when the textures may have changed. The renderer keeps what it looked up until this
      * changes. The default never changes, for sources whose textures are fixed.
      */
