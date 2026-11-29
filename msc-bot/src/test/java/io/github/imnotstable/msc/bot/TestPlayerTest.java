@@ -464,4 +464,25 @@ class TestPlayerTest {
         }
         return bytes.toByteArray();
     }
+
+    @Test
+    void timeLineGivesCallLengthFirstScreensAfterJoinAndDeaths() throws InterruptedException {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+        long[] now = {1_000_000_000L};
+        p.clock = () -> now[0];
+        p.receive(login("minecraft:overworld"));
+        now[0] += 400_000_000L;
+        p.receive(new org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetTitleTextPacket(
+                net.kyori.adventure.text.Component.text("Arena")));
+        now[0] += 50_000_000_000L;
+        p.receive(new ClientboundPlayerCombatKillPacket(7, net.kyori.adventure.text.Component.text("fell")));
+        now[0] += 2_000_000_000L;
+        assertThat(p.timeLine(1_000_000_000L, true)).isEqualTo("
+time: 52.4 s in this call; after join: title 0.4 s "
+                + "(\"Arena\"); deaths at 50.4 s");
+        // The next call: the join is told once, the deaths were the last call's, a call with no steps says nothing.
+        assertThat(p.run(List.of(), "w")).doesNotContain("time:");
+        assertThat(p.timeLine(now[0], true)).isEqualTo("
+time: 0.0 s in this call");
+    }
 }

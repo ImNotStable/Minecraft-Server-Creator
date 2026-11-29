@@ -226,4 +226,23 @@ class HudTest {
         h.accept(new ClientboundSetTitleTextPacket(Component.text("Next"))); // no times: the default 5 s
         assertThat(h.report()).doesNotContain("the title stays");
     }
+
+    @Test
+    void firstSeenTimesTheFirstSidebarTitleAndChatFromTheJoin() {
+        AtomicLong now = new AtomicLong(1_000_000_000L);
+        Hud timed = new Hud(now::get);
+        assertThat(timed.firstSeen(now.get())).isEmpty();
+        now.addAndGet(100_000_000L);
+        timed.accept(new ClientboundSetDisplayObjectivePacket(ScoreboardPosition.SIDEBAR, "side"));
+        timed.accept(new ClientboundSetScorePacket("Kills", "side", 3));
+        now.addAndGet(300_000_000L);
+        timed.accept(new ClientboundSetTitleTextPacket(Component.text("§6Arena")));
+        timed.accept(new ClientboundSystemChatPacket(Component.text("Welcome"), false));
+        now.addAndGet(5_000_000_000L);
+        timed.accept(new ClientboundSetTitleTextPacket(Component.text("Round 2"))); // later ones do not move it
+        timed.accept(new ClientboundSystemChatPacket(Component.text("Go"), false));
+        assertThat(timed.firstSeen(1_000_000_000L))
+                .isEqualTo("sidebar 0.1 s, title 0.4 s (\"Arena\"), first chat 0.4 s");
+        assertThat(timed.firstSeen(2_000_000_000L)).startsWith("sidebar 0.0 s"); // seen before the join: at once
+    }
 }

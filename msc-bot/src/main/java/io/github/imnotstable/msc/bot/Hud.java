@@ -81,6 +81,11 @@ final class Hud {
     private int titleTicks;
     private boolean titleTimed;
     private long titleAt;
+    /** When the first sidebar, title and chat line reached this player (clock time), for the time line; null: not yet. */
+    private Long firstSidebarAt;
+    private Long firstTitleAt;
+    private String firstTitle;
+    private Long firstChatAt;
 
     Hud() {
         this(System::nanoTime);
@@ -196,6 +201,19 @@ final class Hud {
             return;
         }
         String entry = channel + " " + LEGACY_CODES.matcher(text).replaceAll("").strip();
+        switch (channel) {
+            case "sidebar" -> firstSidebarAt = firstSidebarAt == null ? clock.getAsLong() : firstSidebarAt;
+            case "chat" -> firstChatAt = firstChatAt == null ? clock.getAsLong() : firstChatAt;
+            case "title" -> {
+                if (firstTitleAt == null) {
+                    firstTitleAt = clock.getAsLong();
+                    firstTitle = entry.substring("title ".length());
+                }
+            }
+            default -> {
+                // the time line follows the sidebar, title and chat: what a joining player reads first
+            }
+        }
         seen.remove(entry); // seen again: now among the newest
         if (seen.size() >= MAX_SEEN) {
             seen.remove(seen.iterator().next()); // a ticking countdown must not crowd out the final title
@@ -206,6 +224,29 @@ final class Hud {
     /** What {@link #seen} holds, for objective checks (ADR 0132). */
     synchronized Set<String> seen() {
         return Set.copyOf(seen);
+    }
+
+    /**
+     * How long after {@code since} (clock time, the join) the first sidebar, title and chat line came, such as
+     * {@code sidebar 0.1 s, title 0.4 s ("Arena"), first chat 0.4 s}; what never came is left out.
+     */
+    synchronized String firstSeen(long since) {
+        List<String> parts = new ArrayList<>();
+        if (firstSidebarAt != null) {
+            parts.add("sidebar " + seconds(firstSidebarAt - since));
+        }
+        if (firstTitleAt != null) {
+            parts.add("title " + seconds(firstTitleAt - since) + " (\"" + firstTitle + "\")");
+        }
+        if (firstChatAt != null) {
+            parts.add("first chat " + seconds(firstChatAt - since));
+        }
+        return String.join(", ", parts);
+    }
+
+    /** Nanoseconds as "1.2 s"; text that came before the join counts as at once. */
+    static String seconds(long nanos) {
+        return String.format(Locale.ROOT, "%.1f s", Math.max(0, nanos) / 1e9);
     }
 
     /** A new player_test call: what earlier calls showed no longer counts. */

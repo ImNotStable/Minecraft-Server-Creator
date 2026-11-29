@@ -150,7 +150,9 @@ public final class TestPlayer implements Bot {
     private final AtomicInteger sequence = new AtomicInteger();
     private final CountDownLatch spawned = new CountDownLatch(1);
     private final Inventory inventory = new Inventory(Items.forVersion(minecraftVersion()));
-    private final Hud hud = new Hud();
+    /** Nanoseconds, for the time line; a test sets its own. */
+    volatile java.util.function.LongSupplier clock = System::nanoTime;
+    private final Hud hud = new Hud(() -> clock.getAsLong());
     private final Outbox outbox = new Outbox();
     /** A server move longer than this is a teleport, not a correction. */
     static final double TELEPORT = 2.0;
@@ -206,6 +208,11 @@ public final class TestPlayer implements Bot {
     private long heardAtStep;
     private long heardAtPreviousStep;
     private long deaths;
+    /** When this call's deaths came (clock time), for the time line. */
+    private final List<Long> deathsAt = new ArrayList<>();
+    /** When the player first came into the world; the first call after it reports what showed how soon. */
+    private Long joinedAt;
+    private boolean joinReported;
     private volatile String worldSpawn;
     private long serverMoves;
 
@@ -303,8 +310,10 @@ public final class TestPlayer implements Bot {
         }
         useWorld(world);
         recheckWorld();
+        long start = clock.getAsLong();
         synchronized (this) {
             visited.clear();
+            deathsAt.clear();
         }
         StringBuilder out = new StringBuilder();
         drainEvents(out); // what happened since the last call, joining included
@@ -323,7 +332,7 @@ public final class TestPlayer implements Bot {
             drainEvents(out);
         }
         synchronized (this) {
-            out.append(status());
+            out.append(status()).append(timeLine(start, !steps.isEmpty()));
         }
         return out.toString();
     }
@@ -488,6 +497,29 @@ public final class TestPlayer implements Bot {
 
     synchronized Script.Step current() {
         return current;
+    }
+
+    /**
+     * The time line after the status (ADR 0016, proposal 32): how long this call took, how soon after a join made in
+     * this call the first sidebar, title and chat came, and when the player died. Empty when it would say only the
+     * time of a call with no steps.
+     */
+    String timeLine(long start, boolean stepped) {
+        StringBuilder line = new StringBuilder("
+time: " + Hud.seconds(clock.getAsLong() - start) + " in this call");
+        boolean more = false;
+        if (joinedAt != null && !joinReported) {
+            joinReported = true;
+            String first = hud.firstSeen(joinedAt);
+            line.append("; after join: ").append(first.isEmpty() ? "no sidebar, title or chat yet" : first);
+            more = true;
+        }
+        if (!deathsAt.isEmpty()) {
+            line.append("; deaths at ").append(String.join(", ", deathsAt.stream().map(t -> Hud.seconds(t - start))
+                    .toList()));
+            more = true;
+        }
+        return stepped || more ? line.toString() : "";
     }
 
     String status() {
@@ -948,6 +980,9 @@ public final class TestPlayer implements Bot {
                 synchronized (this) {
                     // A login after a re-configuration is a new player in a new level, like a respawn.
                     entityId = p.getEntityId();
+                    if (joinedAt == null) {
+                        joinedAt = clock.getAsLong();
+                    }
                     life.immediateRespawn(!p.isEnableRespawnScreen());
                     entities.clear();
                     on(Life.Input.LOGIN, null);
@@ -967,6 +1002,7 @@ public final class TestPlayer implements Bot {
                     event("[death] " + Text.plain(p.getMessage()));
                     synchronized (this) {
                         deaths++;
+                        deathsAt.add(clock.getAsLong());
                     }
                     // The vanilla client takes this as its death, health packet or not.
                     died();

@@ -20,7 +20,7 @@ PACING
 - Difficulty rises: each stage, wave or round asks a little more (speed, count, precision, fewer resources), and a break follows a peak.
 - Watch for idle stretches (long walks, empty waits, nothing to spend on) and dead ends (a state the player cannot win or leave). Shorten the first, give the second a way out.
 - Rewards come often early and spread out later; each one is shown when it is earned, not only in a menu.
-- Rounds have a target length; time several playthroughs and tune toward it.
+- Rounds have a target length; time several playthroughs and tune toward it. player_test ends with a time line (call length, first sidebar, title and chat after the join, deaths): use it, after `until title "<round end>"`, to time rounds and the first minute.
 
 FEEDBACK
 - Every action answers within a tick or two: a hit, a point, a pickup, a failed use. The ux guide (msc_status guide=ux) says how: sound, text, particles, the right channel.
