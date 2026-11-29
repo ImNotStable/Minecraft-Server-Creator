@@ -22,14 +22,16 @@ class PlayedScriptTest {
     @Test
     void skipsBlankLinesAndCommentsAndKeepsActions() throws IOException {
         Path file = dir.resolve("playthrough.txt");
-        Files.writeString(file, "# win the round\r\n\nlook 90 0\n  forward 40 sprint  \nsay gg\n");
+        Files.writeString(file, "# win the round\r\n\nlook 90 0\n  forward 40 sprint  \nsay gg\nclick 3\n");
 
-        assertThat(PlayerCheck.playedScript(file)).containsExactly("look 90 0", "forward 40 sprint", "say gg");
+        assertThat(PlayerCheck.playedScript(file)).containsExactly("look 90 0", "forward 40 sprint", "say gg",
+                "click 3");
     }
 
     @Test
     void refusesLinesThatSkipPlay() throws IOException {
-        for (String line : new String[] {"tp 0 -60 0", "TP 1 2 3", "/game restart", "say /kill", "say  /op Steve"}) {
+        for (String line : new String[] {"tp 0 -60 0", "TP 1 2 3", "/game restart", "say /kill", "say  /op Steve",
+                "click Win now", "click 3x"}) {
             Path file = dir.resolve("p.txt");
             Files.writeString(file, "wait 20\n" + line + "\n");
 
@@ -39,7 +41,8 @@ class PlayedScriptTest {
 
     @Test
     void refusesAMissingOrEmptyFile() throws IOException {
-        assertThatThrownBy(() -> PlayerCheck.playedScript(dir.resolve("none.txt"))).hasMessageContaining("no script file");
+        assertThatThrownBy(() -> PlayerCheck.playedScript(dir.resolve("none.txt")))
+                .hasMessageContaining("no script file");
         Path empty = dir.resolve("empty.txt");
         Files.writeString(empty, "# nothing\n\n");
         assertThatThrownBy(() -> PlayerCheck.playedScript(empty)).hasMessageContaining("no actions");

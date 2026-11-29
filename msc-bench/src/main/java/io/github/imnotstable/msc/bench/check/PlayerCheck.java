@@ -37,7 +37,8 @@ import java.util.stream.Stream;
  *
  * <p>{@code scriptFile} reads the script from a workspace file the agent wrote instead (the game task's own
  * playthrough, ADR 0144): blank lines and {@code #} comments are skipped, and a line that skips play ({@code tp}, a
- * command, a chat line that is a command) fails the check, so the replay proves the game can be played.
+ * command, a chat line that is a command, a click on chat text, which can run one) fails the check, so the replay
+ * proves the game can be played.
  */
 record PlayerCheck(
         String name,
@@ -56,7 +57,7 @@ record PlayerCheck(
     private static final Pattern DEFAULT_READY = Pattern.compile("Done \\(");
 
     /** Script lines a played-through file may not hold: they move the player or change the game without playing. */
-    private static final Pattern SKIPS_PLAY = Pattern.compile("(?i)^(?:tp\\b|/|say\\s*/)");
+    private static final Pattern SKIPS_PLAY = Pattern.compile("(?i)^(?:tp\\b|/|say\\s*/|click\\s+(?!\\d+$))");
 
     /** Folder in the workspace the check's server runs in. */
     static final String SERVER_DIR = ".bench-player-check";
@@ -192,7 +193,7 @@ record PlayerCheck(
                 .filter(l -> !l.isEmpty() && !l.startsWith("#")).toList();
         for (String line : lines) {
             if (SKIPS_PLAY.matcher(line).find()) {
-                throw new IllegalArgumentException("script line skips play (no tp or commands): "
+                throw new IllegalArgumentException("script line skips play (no tp, commands or chat clicks): "
                         + Quoted.text(Text.singleLine(line, 80)));
             }
         }

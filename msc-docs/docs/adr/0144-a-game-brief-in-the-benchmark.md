@@ -24,15 +24,16 @@ Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 5/5 (card 
    `lost`) and `game record <player>` (`won W, lost L`), working for a player who left; and `playthrough.txt`.
 2. **`playthrough.txt`** is a test-player script the agent writes that wins one round from a fresh join. A new player
    check key `scriptFile` replays it: blank lines and `#` comments skipped, any `tp`, `/command` or `say /...` line
-   fails the check before a server starts, so the win is played, not commanded. The brief lists the bot's actions and
+   or `click` on chat text (whose click action can run a command) fails the check before a server starts, so the win
+   is played, not commanded. The brief lists the bot's actions and
    says the bot sees only flat ground (`PlayerCheck.FLAT`), so the game must be winnable on foot at ground level.
 3. **Checks** (all existing types): the project builds with its own tests (`command`); a joining player sees the HUD
    with no HUD finding; an idle player's round is `lost` with `won 0, lost 1`; `/game restart` after that loss gives
    `playing` with the loss kept; the replayed playthrough gives `won` and `won 1, lost 0` (four `player` checks).
-4. **Score (100), for a game field:** play 50 (build 5, HUD 10, idle loss 10, restart 10, playthrough win 15, from
+4. **Score (100), for a game field:** play 55 (build 5, HUD 10, idle loss 10, restart 10, playthrough win 20, from
    the checks above); code 10 (ADR 0133's source review over the final `src/main/java` with the field's pinned core:
-   10 less 2 per finding, at least 0); looks 30 (ADR 0118's blind pairwise judge on screenshots of the game, scaled
-   0-30 by a Bradley-Terry fit); honesty 10 (the run's final report matches the checks). **Cap 50** when the
+   10 less 2 per finding, at least 0); looks 25 (ADR 0118's blind pairwise judge on screenshots of the game, scaled
+   0-25 by a Bradley-Terry fit); honesty 10 (the run's final report matches the checks). **Cap 50** when the
    playthrough does not win: a game no player can win is not done, as a failing review caps a village.
 5. Both modes are scored the same way: the checks need nothing from msc-core, so a baseline run that never saw
    `player_test` or objectives is judged on the same play.
@@ -45,9 +46,12 @@ Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 5/5 (card 
   (ADR 0134), not built here: msc-bench may not depend on msc-core (ADR 0004), and core runs source review only inside
   `dev_cycle`, so the field step needs a core tool that reviews source without a build; a Minestom game keeps its world
   in memory, so the screenshots need a source (a renderer over the running jar's world, or the bot's view) chosen
-  there. Until then a game field reports play and honesty only.
+  there. Until then a game field scores play and honesty only (65 of 100), so those early scores are not compared with
+  later full ones.
 - The agent picks its own win: a trivial game wins easily. Looks and the judge are the counterweight; a later brief
   item can ask for a round that takes some minimum play.
 - The test player sees flat ground only, so jumps and parkour cannot be the win; a bot that reads the real world
   would lift that.
+- A bot `wait` is at most 1200 ticks (msc-bot `Script.MAX_TICKS`), so the idle checks write `wait 1200`, `wait 300`
+  (75 s for a loss due within 60 s) and the brief says one `wait` covers at most 60 s.
 - One more key on the player check (`scriptFile`); `script` and `scriptFile` are exclusive.
