@@ -136,6 +136,7 @@ public final class WorldBackups {
                 () -> WorldFolders.in(config.serverDir()).isEmpty() ? null : take("before-rollback", target.name(), false));
         world.forgetEdits();
         steps.run(RESTORE, () -> backups.restore(target, config.serverDir()));
+        world.restored();
         StringBuilder out = new StringBuilder("rolled back to ").append(target.describe());
         if (current != null) {
             out.append("\nthe world before it is backup ").append(current.backup().name());

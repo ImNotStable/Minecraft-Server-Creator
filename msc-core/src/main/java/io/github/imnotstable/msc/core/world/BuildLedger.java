@@ -45,7 +45,7 @@ public final class BuildLedger {
     /** A block id written in a plan line: two or more words joined by underscores. */
     private static final Pattern BLOCK_ID = Pattern.compile("(?<![\\w:])(?:minecraft:)?([a-z]+(?:_[a-z]+)+)\\b");
 
-    /** One build. {@code status}: passed, failing: fixes, or edited since review. */
+    /** One build. {@code status}: passed, failing: fixes, edited since review, or world removed. */
     record Entry(String id, String name, String world, String box, String made, String reviewed, String status,
                  String why) {
     }
@@ -152,6 +152,46 @@ public final class BuildLedger {
             }
         } catch (IOException | JsonParseException | IllegalStateException e) {
             // The edit stands; the next review of the build records its state again.
+        }
+    }
+
+    /**
+     * The builds whose last review failed, or that were edited after passing, with their fixes: a restarted core opens
+     * them again in {@link OpenReviews#restore} (ADR 0130). Empty when there is no ledger or it cannot be read.
+     */
+    public synchronized java.util.Map<Region, List<String>> open() {
+        java.util.Map<Region, List<String>> out = new java.util.LinkedHashMap<>();
+        try {
+            Data data = readIfThere();
+            if (data == null) {
+                return out;
+            }
+            for (Entry e : data.builds()) {
+                if (e.status() != null && e.status().startsWith("failing: ")) {
+                    out.put(region(e), List.of(e.status().substring("failing: ".length()).split(", ")));
+                } else if ("edited since review".equals(e.status())) {
+                    out.put(region(e), List.of("edited since it passed"));
+                }
+            }
+        } catch (IOException | JsonParseException | IllegalStateException e) {
+            // No gate from the ledger: msc_status still reads it and says it could not.
+        }
+        return out;
+    }
+
+    /** world_create removed {@code world}: its builds are marked so, and a restart no longer opens them (ADR 0130). */
+    public synchronized void worldRemoved(String world) {
+        Path path = file.get();
+        if (path == null || !Files.isRegularFile(path)) {
+            return;
+        }
+        try {
+            Data data = read(path);
+            data.builds().replaceAll(e -> e.world().equals(world) ? new Entry(e.id(), e.name(), e.world(), e.box(),
+                    e.made(), e.reviewed(), "world removed", e.why()) : e);
+            write(path, data);
+        } catch (IOException | JsonParseException | IllegalStateException e) {
+            // The removal stands; this session's reviews of the world are dropped either way.
         }
     }
 

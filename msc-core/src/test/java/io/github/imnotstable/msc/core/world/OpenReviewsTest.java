@@ -45,6 +45,51 @@ class OpenReviewsTest {
     }
 
     @Test
+    void aChangeMscCannotLocateIsRefusedByTheGateAndReopensChangedPassesAnywhere() {
+        OpenReviews open = new OpenReviews();
+        Region house = Region.of("msc:a", 0, 60, 0, 10, 70, 10);
+        Region shed = Region.of("msc:b", 50, 60, 50, 60, 70, 60);
+        open.record(house, "review: 10 blocks\nno number below the bar");
+        open.record(shed, "review: 10 blocks\nno number below the bar");
+        assertThat(open.gate(null)).isNull();
+        open.reopen(null, java.util.Set.of(shed));
+        assertThat(open.line()).contains("msc:a 0,60,0 10,70,10: edited since it passed").doesNotContain("msc:b");
+        for (int i = 1; i < OpenReviews.GATE; i++) {
+            open.record(Region.of("msc:a", i * 100, 60, 0, i * 100 + 10, 70, 10), FAILED);
+        }
+        assertThat(open.gate(null)).startsWith("nothing placed: 3 reviews still fail");
+    }
+
+    @Test
+    void anUndoAsksForAReviewAgainAndDropsAnUndoneUnreviewedBuild() {
+        OpenReviews open = new OpenReviews();
+        Region hut = Region.of("msc:a", 0, 60, 0, 10, 70, 10);
+        Region dock = Region.of("msc:a", 100, 60, 100, 120, 64, 110);
+        open.record(hut, FAILED);
+        open.edited(dock, OpenReviews.UNREVIEWED_BLOCKS);
+        open.undone(Region.of("msc:a", 99, 60, 99, 121, 70, 111));
+        assertThat(open.line()).contains("0,60,0 10,70,10: bare base, floating")
+                .doesNotContain("never reviewed");
+        open.undone(hut);
+        assertThat(open.line()).contains("0,60,0 10,70,10: changed by an undo or backup since it failed");
+        open.record(hut, "review: nothing built above the ground\nno number below the bar");
+        assertThat(open.line()).isEmpty();
+    }
+
+    @Test
+    void failingReviewsFromTheLedgerAreOpenAgainAndARemovedWorldIsForgotten() {
+        OpenReviews open = new OpenReviews();
+        Region hut = Region.of("msc:a", 0, 60, 0, 10, 70, 10);
+        Region passedSince = Region.of("msc:a", 50, 60, 50, 60, 70, 60);
+        open.record(passedSince, "review: 10 blocks\nno number below the bar");
+        open.restore(java.util.Map.of(hut, java.util.List.of("bare base"), passedSince, java.util.List.of("bare base"),
+                Region.of("msc:gone", 0, 0, 0, 1, 1, 1), java.util.List.of("floating")));
+        assertThat(open.count()).startsWith("2 reviews still failing");
+        open.forget("msc:gone");
+        assertThat(open.line()).contains("msc:a 0,60,0 10,70,10: bare base").doesNotContain("msc:gone");
+    }
+
+    @Test
     void anEditAfterAPassReopensTheReviewItTouches() {
         OpenReviews open = new OpenReviews();
         Region house = Region.of("msc:a", 0, 60, 0, 10, 70, 10);

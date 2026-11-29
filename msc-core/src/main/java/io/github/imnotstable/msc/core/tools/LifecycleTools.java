@@ -11,7 +11,11 @@ import io.github.imnotstable.msc.core.texture.ResourcePack;
 import io.github.imnotstable.msc.core.tool.Schema;
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.core.tool.ToolRegistry;
+import io.github.imnotstable.msc.core.world.CommandEdits;
+import io.github.imnotstable.msc.core.world.Coords;
+import io.github.imnotstable.msc.core.world.Dimensions;
 import io.github.imnotstable.msc.core.world.WorldService;
+import java.util.List;
 
 /**
  * Project and server lifecycle tools: scaffold ({@link Scaffold}), set up ({@link ServerSetup}), start, stop and
@@ -76,7 +80,16 @@ public final class LifecycleTools {
                         .opt("biomes", "strings", "One, or several sharing the land")
                         .opt("layers", "strings", "flat: bottom up, such as bedrock, dirt:3")
                         .opt("remove", "boolean", "Drop it from the pack"),
-                args -> WorldCreate.run(config, server, args));
+                args -> {
+                    String out = WorldCreate.run(config, server, args);
+                    if (args.bool("remove", false) && out.startsWith("removed ")) {
+                        // Its failing reviews could never be fixed and would hold the gate for good (ADR 0130).
+                        String id = new Dimensions.Spec(args.str("name"), "normal", List.of(), List.of()).id();
+                        world.reviews().forget(id);
+                        world.ledger().worldRemoved(id);
+                    }
+                    return out;
+                });
         PluginTools plugins = new PluginTools(config, server,
                 new AddonSources(AddonSources.Urls.DEFAULT, config.downloadStore()));
         registry.add("plugins",
@@ -114,9 +127,40 @@ public final class LifecycleTools {
                 Schema.of().req("command", "string", "Command without the leading slash; several: one per line; "
                                 + "@<backend> first for a proxy's backend"),
                 args -> {
+                    // The review gate and passed reviews hold for /fill and the like as for build_batch (ADR 0130).
+                    List<CommandEdits.Edit> edits = CommandEdits.of(args.text("command"), () -> {
+                        try {
+                            return world.world(null);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException(e);
+                        }
+                    });
+                    for (CommandEdits.Edit e : edits) {
+                        String gate = world.reviews().gate(e.box());
+                        if (gate != null) {
+                            throw new ToolException("not run: " + e.command() + " changes blocks " + (e.box() == null
+                                    ? "where MSC cannot tell (place, execute, relative ~ ^ or a plugin command)"
+                                    : "at " + Coords.show(e.box())) + ".\n" + gate);
+                        }
+                    }
                     String first = backups.beforeCommands(args.text("command"));
-                    String out = console.command(args);
-                    return first.isEmpty() ? out : out + "\n" + first;
+                    try {
+                        String out = console.command(args);
+                        return first.isEmpty() ? out : out + "\n" + first;
+                    } finally {
+                        boolean somewhere = false;
+                        for (CommandEdits.Edit e : edits) {
+                            if (e.box() == null) {
+                                somewhere = true;
+                            } else {
+                                world.edited(e.box(), e.box().volume(), "server_command");
+                            }
+                        }
+                        if (somewhere) {
+                            world.edited(null, 0, "server_command");
+                        }
+                    }
                 });
         registry.add("server_wait", "Wait until a log or chat line matches a regex, instead of polling.",
                 Schema.of().req("until", "string", "Regex, case-insensitive")

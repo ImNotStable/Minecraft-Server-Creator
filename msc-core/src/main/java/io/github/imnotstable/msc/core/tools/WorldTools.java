@@ -150,6 +150,9 @@ public final class WorldTools {
                     OpenReviews.Checked checked = world.reviews().review(region, build, devFloor,
                             () -> BuildReview.review(build, devFloor));
                     String review = stalled(config, region, checked.text(), checked.stall());
+                    // Into the ledger too, so a restarted core still holds a failing tour review (ADR 0130); its
+                    // lines stay out of the tour's answer.
+                    world.ledger().reviewed(region, checked.review(), build, null, null);
                     // Room around the build to stand in front of its doors and walls.
                     Region around = Region.of(region.world(), region.min().x() - Tour.MARGIN, region.min().y(),
                             region.min().z() - Tour.MARGIN, region.max().x() + Tour.MARGIN,
