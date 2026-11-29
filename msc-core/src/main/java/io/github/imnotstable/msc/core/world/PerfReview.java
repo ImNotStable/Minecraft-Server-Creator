@@ -1,6 +1,7 @@
 package io.github.imnotstable.msc.core.world;
 
 import io.github.imnotstable.msc.core.agent.AgentHub;
+import io.github.imnotstable.msc.core.backup.WorldFolders;
 import io.github.imnotstable.msc.protocol.op.Ops;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
@@ -13,10 +14,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -26,9 +29,10 @@ import java.util.zip.InflaterInputStream;
 
 /**
  * server_profile review=true (ADR 0141): measured lag causes, each with the fix it names. It lists, never gates and
- * never changes the world: mspt from {@code tick query}, entities per loaded chunk and item entities from the agent,
- * block entities per chunk and always-active repeating command blocks from the saved region files, forceloaded chunks
- * from {@code chunk_tickets.dat}.
+ * never changes the world: mspt from {@code tick query}, entities per loaded chunk and item entities from the agent
+ * (every world it reports), block entities per chunk and always-active repeating command blocks from the saved region
+ * files, forceloaded chunks from {@code chunk_tickets.dat} (every world folder and dimension: Paper's
+ * {@code world_nether} and {@code world_the_end} folders, the 26.x {@code <world>/dimensions/<ns>/<dim>/} folders).
  */
 public final class PerfReview {
     static final double TICK_BUDGET_MS = 50;
@@ -38,7 +42,7 @@ public final class PerfReview {
     static final int FORCED_CHUNKS = 64;
     /** Worst chunks named per finding. */
     static final int WORST = 3;
-    /** Region files read per world, newest first: a big generated world has thousands, the loaded area is recent. */
+    /** Region files read in all, newest first: a big generated world has thousands, the loaded area is recent. */
     static final int MAX_REGION_FILES = 32;
     private static final int SEARCH_HALF = WorldService.MAX_ENTITY_SIDE / 2;
     private static final Pattern AVERAGE = Pattern.compile("Average time per tick: ([\\d.,]+)\\s*ms");
@@ -66,23 +70,37 @@ public final class PerfReview {
             measured.add(String.format(Locale.ROOT, "mspt %.1f ms of %.0f", tick.average(), TICK_BUDGET_MS));
             findings.addAll(mspt(tick));
         }
-        String name = world.world(null);
-        // shortcut: entities are searched in a 2048-block square around 0,0 of the first world; widen when games
-        // are built far from spawn.
-        Region around = new Region(name, new BlockPos(-SEARCH_HALF, -4096, -SEARCH_HALF),
-                new BlockPos(SEARCH_HALF - 1, 4095, SEARCH_HALF - 1));
-        Ops.EntitiesResult all = world.entityInfos(around, null, Ops.EntitiesResult.MAX_ENTITIES);
-        int items = world.entityInfos(around, "minecraft:item", 1).total();
-        measured.add(all.total() + " entities and " + items + " items in loaded chunks");
-        findings.addAll(entities(all.entities(), all.total(), name));
-        findings.addAll(items(items));
+        List<String> worlds = hub.call(Ops.SERVER_INFO, new Ops.Empty()).worlds();
+        if (worlds == null || worlds.isEmpty()) {
+            worlds = List.of(world.world(null));
+        }
+        int entities = 0;
+        int items = 0;
+        for (String name : worlds) {
+            // shortcut: entities are searched in a 2048-block square around 0,0 of each world; widen when games
+            // are built far from spawn.
+            Region around = new Region(name, new BlockPos(-SEARCH_HALF, -4096, -SEARCH_HALF),
+                    new BlockPos(SEARCH_HALF - 1, 4095, SEARCH_HALF - 1));
+            Ops.EntitiesResult all = world.entityInfos(around, null, Ops.EntitiesResult.MAX_ENTITIES);
+            int dropped = world.entityInfos(around, "minecraft:item", 1).total();
+            String dimension = dimension(name, worlds.getFirst());
+            findings.addAll(entities(all.entities(), all.total(), name, dimension));
+            findings.addAll(items(dropped, name, dimension));
+            entities += all.total();
+            items += dropped;
+        }
+        measured.add(summary(entities, items, worlds));
         command(hub, "save-all flush"); // the files below are as last saved: save first so they are current
-        Path worldDir = serverDir.resolve(name);
-        List<BlockEntity> blockEntities = new ArrayList<>();
-        int skipped = blockEntities(worldDir, blockEntities::add);
-        findings.addAll(blockEntityFindings(blockEntities, name));
-        findings.addAll(commandBlocks(blockEntities, name));
-        findings.addAll(forced(ExportLeftovers.forcedChunks(serverDir, name), name));
+        Map<String, List<BlockEntity>> blockEntities = new LinkedHashMap<>();
+        int skipped = blockEntities(serverDir,
+                (where, b) -> blockEntities.computeIfAbsent(where, k -> new ArrayList<>()).add(b));
+        blockEntities.forEach((where, list) -> {
+            findings.addAll(blockEntityFindings(list, where));
+            findings.addAll(commandBlocks(list, where));
+        });
+        for (String folder : WorldFolders.in(serverDir)) {
+            findings.addAll(forced(ExportLeftovers.forcedChunks(serverDir, folder), folder));
+        }
         StringBuilder out = new StringBuilder("lag review (list only, ").append(String.join(", ", measured)).append(')');
         if (skipped > 0) {
             out.append("; ").append(skipped).append(" older region file(s) not read");
@@ -131,8 +149,48 @@ public final class PerfReview {
         return List.of();
     }
 
+    /** What the entity counts cover: loaded chunks near 0,0 only, so a farm far out is not seen. */
+    static String summary(int entities, int items, List<String> worlds) {
+        return entities + " entities and " + items + " items in loaded chunks within " + SEARCH_HALF
+                + " blocks of 0,0 in " + String.join(", ", worlds);
+    }
+
+    /**
+     * The dimension id of a world name the agents report: Paper's Bukkit names, which the mod agents copy
+     * ({@code world}, {@code world_nether}, {@code world_the_end}), or an id itself.
+     */
+    static String dimension(String name, String first) {
+        if (name.contains(":")) {
+            return name;
+        }
+        if (name.equals(first)) {
+            return ExportLeftovers.OVERWORLD;
+        }
+        if (name.equals(first + "_nether")) {
+            return "minecraft:the_nether";
+        }
+        if (name.equals(first + "_the_end")) {
+            return "minecraft:the_end";
+        }
+        // shortcut: another Paper world is taken to have Bukkit's default key minecraft:<name>; read its folder's
+        // dimensions/ entry if plugins key worlds otherwise.
+        return "minecraft:" + name.toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * {@code y=<min>,dy=<height - 1>} for a kill box spanning the dimension's height (26.3 DimensionTypes: the
+     * overworld -64 to 319, the Nether and End 0 to 255); any other dimension gets every height a dimension may have.
+     */
+    static String heightBox(String dimension) {
+        return switch (dimension) {
+            case ExportLeftovers.OVERWORLD -> "y=-64,dy=383";
+            case "minecraft:the_nether", "minecraft:the_end" -> "y=0,dy=255";
+            default -> "y=-2032,dy=4063";
+        };
+    }
+
     /** Chunks over {@link #ENTITIES_PER_CHUNK}, worst first, each with its commonest type and the command to clear it. */
-    static List<String> entities(List<Ops.EntityInfo> listed, int total, String world) {
+    static List<String> entities(List<Ops.EntityInfo> listed, int total, String world, String dimension) {
         Map<Long, Map<String, Integer>> perChunk = new HashMap<>();
         for (Ops.EntityInfo e : listed) {
             perChunk.computeIfAbsent(chunk(Math.floorDiv((int) Math.floor(e.x()), 16), Math.floorDiv((int) Math.floor(e.z()), 16)),
@@ -145,17 +203,18 @@ public final class PerfReview {
             int z = (int) (long) c * 16;
             return sum(perChunk.get(c)) + " entities in chunk at x " + x + " z " + z + " of " + world + counted
                     + ", mostly " + BlockNames.brief(top.getKey()) + " (" + top.getValue() + "): cap the spawner, farm "
-                    + "or breeding there; server_command \"kill @e[type=" + top.getKey() + ",x=" + x + ",y=-64,z=" + z
-                    + ",dx=15,dy=383,dz=15]\" clears them";
+                    + "or breeding there; server_command \"" + ExportLeftovers.in(dimension) + "kill @e[type="
+                    + top.getKey() + ",x=" + x + ",z=" + z + "," + heightBox(dimension) + ",dx=15,dz=15]\" clears them";
         }).toList();
     }
 
-    static List<String> items(int items) {
+    static List<String> items(int items, String world, String dimension) {
         if (items <= ITEM_ENTITIES) {
             return List.of();
         }
-        return List.of(items + " item entities on the ground (over " + ITEM_ENTITIES + "): find what drops them (a "
-                + "farm, a clear or explosion that kept drops); server_command \"kill @e[type=item]\" clears them");
+        return List.of(items + " item entities on the ground in " + world + " (over " + ITEM_ENTITIES + "): find what "
+                + "drops them (a farm, a clear or explosion that kept drops); server_command \""
+                + ExportLeftovers.in(dimension) + "kill @e[type=item]\" clears them");
     }
 
     /** Chunks over {@link #BLOCK_ENTITIES_PER_CHUNK} block entities, worst first. */
@@ -200,33 +259,54 @@ public final class PerfReview {
     }
 
     /**
-     * Feeds every block entity of the world's saved region files ({@code region} folders at any depth, so both the
-     * 26.x per-dimension layout and the older one are read) to {@code each}. Returns how many region files were left
-     * out by {@link #MAX_REGION_FILES}.
+     * Feeds every block entity of the saved region files of every world folder ({@code region} folders at any depth,
+     * so the 26.x per-dimension layout and the older one are both read) to {@code each}, with where it is: the folder,
+     * and the dimension when not the overworld. Returns how many region files were left out by
+     * {@link #MAX_REGION_FILES}.
      */
-    static int blockEntities(Path worldDir, Consumer<BlockEntity> each) throws IOException {
-        if (!Files.isDirectory(worldDir)) {
-            return 0;
+    static int blockEntities(Path serverDir, BiConsumer<String, BlockEntity> each) throws IOException {
+        Map<Path, String> where = new HashMap<>();
+        for (String folder : WorldFolders.in(serverDir)) {
+            Path worldDir = serverDir.resolve(folder);
+            try (Stream<Path> walk = Files.walk(worldDir, 7)) {
+                walk.filter(p -> p.getFileName().toString().endsWith(".mca")
+                                && p.getParent().getFileName().toString().equals("region"))
+                        .forEach(p -> where.put(p, ExportLeftovers.where(folder, dimensionOf(worldDir, p.getParent()))));
+            }
         }
-        List<Path> files;
-        try (Stream<Path> walk = Files.walk(worldDir, 6)) {
-            files = walk.filter(p -> p.getFileName().toString().endsWith(".mca")
-                            && p.getParent().getFileName().toString().equals("region"))
-                    .sorted(Comparator.comparing(PerfReview::modified).reversed()).toList();
-        }
+        List<Path> files = where.keySet().stream()
+                .sorted(Comparator.comparing(PerfReview::modified).reversed()).toList();
         for (Path file : files.subList(0, Math.min(files.size(), MAX_REGION_FILES))) {
+            String at = where.get(file);
             chunks(Files.readAllBytes(file), chunk -> {
                 if (chunk.get("block_entities") instanceof List<?> list) {
                     for (Object o : list) {
                         if (o instanceof Map<?, ?> m && m.get("id") instanceof String id && m.get("x") instanceof Integer x
                                 && m.get("y") instanceof Integer y && m.get("z") instanceof Integer z) {
-                            each.accept(new BlockEntity(id, x, y, z, m.get("auto") instanceof Byte b && b != 0));
+                            each.accept(at, new BlockEntity(id, x, y, z, m.get("auto") instanceof Byte b && b != 0));
                         }
                     }
                 }
             });
         }
         return Math.max(0, files.size() - MAX_REGION_FILES);
+    }
+
+    /**
+     * The dimension id of a {@code region} folder: {@code <ns>:<path>} under 26.x's {@code dimensions/<ns>/<path>/}
+     * (DimensionType.getStorageFolder), the overworld for a {@code region} folder in the world folder itself, else
+     * the folder's own path (a pre-26.1 {@code DIM-1}).
+     */
+    static String dimensionOf(Path worldDir, Path regionDir) {
+        Path rel = worldDir.relativize(regionDir.getParent());
+        if (rel.toString().isEmpty()) {
+            return ExportLeftovers.OVERWORLD;
+        }
+        String path = rel.toString().replace('\\', '/');
+        if (rel.getNameCount() >= 3 && rel.getName(0).toString().equals("dimensions")) {
+            return rel.getName(1) + ":" + path.substring(path.indexOf('/', "dimensions/".length()) + 1);
+        }
+        return path;
     }
 
     /**

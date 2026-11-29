@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
@@ -40,15 +41,34 @@ class PerfReviewTest {
         }
         listed.add(entity("minecraft:cow", 50, -20));
         listed.add(entity("minecraft:cow", 500, 500));
-        assertThat(PerfReview.entities(listed, 62, "world")).singleElement().asString()
+        String overworld = "minecraft:overworld";
+        assertThat(PerfReview.entities(listed, 62, "world", overworld)).singleElement().asString()
                 .contains("61 entities in chunk at x 48 z -32 of world", "zombie (60)",
-                        "kill @e[type=minecraft:zombie,x=48,y=-64,z=-32,dx=15,dy=383,dz=15]")
+                        "\"kill @e[type=minecraft:zombie,x=48,z=-32,y=-64,dy=383,dx=15,dz=15]")
                 .doesNotContain("counted");
-        assertThat(PerfReview.entities(listed, 2000, "world")).singleElement().asString()
+        assertThat(PerfReview.entities(listed, 2000, "world", overworld)).singleElement().asString()
                 .contains("first 62 of 2000 counted");
-        assertThat(PerfReview.entities(listed.subList(60, 62), 2, "world")).isEmpty();
-        assertThat(PerfReview.items(PerfReview.ITEM_ENTITIES)).isEmpty();
-        assertThat(PerfReview.items(450)).singleElement().asString().contains("450 item entities", "kill @e[type=item]");
+        assertThat(PerfReview.entities(listed.subList(60, 62), 2, "world", overworld)).isEmpty();
+        assertThat(PerfReview.entities(listed, 62, "world_nether", "minecraft:the_nether")).singleElement().asString()
+                .contains("of world_nether", "\"execute in minecraft:the_nether run kill @e[type=minecraft:zombie,"
+                        + "x=48,z=-32,y=0,dy=255,dx=15,dz=15]");
+        assertThat(PerfReview.items(PerfReview.ITEM_ENTITIES, "world", overworld)).isEmpty();
+        assertThat(PerfReview.items(450, "world", overworld)).singleElement().asString()
+                .contains("450 item entities on the ground in world", "\"kill @e[type=item]");
+        assertThat(PerfReview.items(450, "world_the_end", "minecraft:the_end")).singleElement().asString()
+                .contains("in world_the_end", "\"execute in minecraft:the_end run kill @e[type=item]");
+    }
+
+    @Test
+    void mapsWorldNamesToDimensionsWithTheirHeights() {
+        assertThat(PerfReview.dimension("world", "world")).isEqualTo("minecraft:overworld");
+        assertThat(PerfReview.dimension("world_nether", "world")).isEqualTo("minecraft:the_nether");
+        assertThat(PerfReview.dimension("world_the_end", "world")).isEqualTo("minecraft:the_end");
+        assertThat(PerfReview.dimension("mygame:arena", "world")).isEqualTo("mygame:arena");
+        assertThat(PerfReview.dimension("Lobby", "world")).isEqualTo("minecraft:lobby");
+        assertThat(PerfReview.heightBox("mygame:arena")).isEqualTo("y=-2032,dy=4063");
+        assertThat(PerfReview.summary(70, 3, List.of("world", "world_nether")))
+                .isEqualTo("70 entities and 3 items in loaded chunks within 1024 blocks of 0,0 in world, world_nether");
     }
 
     @Test
@@ -65,14 +85,36 @@ class PerfReviewTest {
         Path region = Files.createDirectories(dir.resolve("world/dimensions/minecraft/overworld/region"));
         Files.write(region.resolve("r.0.0.mca"), region(List.of(new Chunk(0, 2, zlib), new Chunk(33, 1, gzip))));
 
-        List<PerfReview.BlockEntity> all = new ArrayList<>();
-        assertThat(PerfReview.blockEntities(dir.resolve("world"), all::add)).isZero();
+        // Fabric keeps every dimension in the one world folder; Paper gives the Nether its own folder.
+        Path fabricNether = Files.createDirectories(dir.resolve("world/dimensions/minecraft/the_nether/region"));
+        Files.write(fabricNether.resolve("r.0.0.mca"), region(List.of(new Chunk(0, 2, zlib))));
+        Path paperNether = Files.createDirectories(dir.resolve("world_nether/dimensions/minecraft/the_nether/region"));
+        Files.write(paperNether.resolve("r.0.0.mca"), region(List.of(new Chunk(33, 1, gzip))));
+
+        Map<String, List<PerfReview.BlockEntity>> byWhere = new TreeMap<>();
+        assertThat(PerfReview.blockEntities(dir, (w, b) -> byWhere.computeIfAbsent(w, k -> new ArrayList<>()).add(b)))
+                .isZero();
+        assertThat(byWhere).containsOnlyKeys("world", "world (minecraft:the_nether)",
+                "world_nether (minecraft:the_nether)");
+        List<PerfReview.BlockEntity> all = byWhere.get("world");
         assertThat(all).hasSize(104);
+        assertThat(byWhere.get("world (minecraft:the_nether)")).hasSize(3);
+        assertThat(byWhere.get("world_nether (minecraft:the_nether)")).hasSize(101);
         assertThat(PerfReview.blockEntityFindings(all, "world")).singleElement().asString()
                 .contains("101 block entities in chunk at x 16 z 32 of world", "hopper (101)");
         assertThat(PerfReview.commandBlocks(all, "world")).singleElement().asString()
                 .contains("1 always-active repeating command block(s)", "3,70,4", "Needs Redstone");
-        assertThat(PerfReview.blockEntities(dir.resolve("missing"), all::add)).isZero();
+        assertThat(PerfReview.blockEntities(dir.resolve("missing"), (w, b) -> byWhere.clear())).isZero();
+        assertThat(byWhere).isNotEmpty();
+    }
+
+    @Test
+    void namesTheDimensionOfARegionFolder() {
+        Path world = Path.of("world");
+        assertThat(PerfReview.dimensionOf(world, world.resolve("region"))).isEqualTo("minecraft:overworld");
+        assertThat(PerfReview.dimensionOf(world, world.resolve("dimensions/mygame/arenas/one/region")))
+                .isEqualTo("mygame:arenas/one");
+        assertThat(PerfReview.dimensionOf(world, world.resolve("DIM-1/region"))).isEqualTo("DIM-1");
     }
 
     @Test
