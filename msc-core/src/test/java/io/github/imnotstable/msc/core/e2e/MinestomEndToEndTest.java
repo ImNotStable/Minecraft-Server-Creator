@@ -47,6 +47,17 @@ class MinestomEndToEndTest {
         drive(workspace, this::fresh);
     }
 
+    /**
+     * ADR 0152: player_test view on a real Minestom server with a sidebar, a boss bar and a title. Off by default (a
+     * live check): {@code ./gradlew :msc-core:e2eTest -Pmsc.e2e.view=true --tests '*MinestomEndToEndTest.view*'}.
+     * The image is copied to build/e2e/view.png.
+     */
+    @Test
+    @EnabledIfSystemProperty(named = "msc.e2e.view", matches = "true")
+    void viewRendersTheScreenWithSidebarAndBossBar(@TempDir Path workspace) throws Exception {
+        drive(workspace, this::view);
+    }
+
     private interface Body {
         void run(McpStdioClient core, Path workspace) throws Exception;
     }
@@ -199,6 +210,50 @@ class MinestomEndToEndTest {
         assertThat(lines).hasSize(5);
         for (int i = 0; i < lines.size(); i++) {
             assertThat(lines.get(i)).as("line " + i).contains(i % 2 == 0 ? "e2e join MscFresh " : "e2e quit MscFresh ");
+        }
+        assertThat(ok(core, "server_stop", SHORT).text()).contains("stopped");
+    }
+
+    private void view(McpStdioClient core, Path workspace) throws Exception {
+        core.initialize();
+        ok(core, "project_scaffold", SHORT, "name", "E2eView", "dir", "game", "template", "minestom-server");
+        ok(core, "server_setup", SHORT, "platform", "minestom");
+        Path main = workspace.resolve("game/src/main/java/com/example/e2eview/E2eViewServer.java");
+        Files.writeString(main, Files.readString(main).replace("        // Minecraft Server Creator's agent", """
+                        MinecraftServer.getGlobalEventHandler().addListener(
+                                net.minestom.server.event.player.PlayerSpawnEvent.class, e -> {
+                                    if (!e.isFirstSpawn()) {
+                                        return;
+                                    }
+                                    var p = e.getPlayer();
+                                    var side = new net.minestom.server.scoreboard.Sidebar(
+                                            net.kyori.adventure.text.Component.text("E2E Arena"));
+                                    side.createLine(new net.minestom.server.scoreboard.Sidebar.ScoreboardLine(
+                                            "kills", net.kyori.adventure.text.Component.text("Kills: 3"), 2));
+                                    side.createLine(new net.minestom.server.scoreboard.Sidebar.ScoreboardLine(
+                                            "time", net.kyori.adventure.text.Component.text("Time: 1:20"), 1));
+                                    side.addViewer(p);
+                                    p.showBossBar(net.kyori.adventure.bossbar.BossBar.bossBar(
+                                            net.kyori.adventure.text.Component.text("Wave 2"), 0.6f,
+                                            net.kyori.adventure.bossbar.BossBar.Color.RED,
+                                            net.kyori.adventure.bossbar.BossBar.Overlay.PROGRESS));
+                                    p.sendActionBar(net.kyori.adventure.text.Component.text("Score 10"));
+                                });
+
+                        // Minecraft Server Creator's agent"""));
+        assertThat(ok(core, "dev_cycle", BUILD, "project", "game").text()).contains("server ready");
+        Result seen = ok(core, "player_test", Duration.ofMinutes(2), "actions",
+                new String[] {"wait 20", "look 45 15", "view"}, "name", "MscView", "leave", true);
+        assertThat(seen.image()).as("an image").isTrue();
+        assertThat(seen.text()).contains("view: 512x288, sidebar 2 lines, 1 boss bar")
+                .contains("; approximate client screen: blocks as at the end of this call, no entities")
+                .contains("saved: ");
+        String saved = seen.text().lines().filter(l -> l.startsWith("saved: ")).findFirst().orElseThrow()
+                .substring("saved: ".length()).strip();
+        String report = System.getProperty("msc.e2e.report");
+        if (report != null) {
+            Files.copy(Path.of(saved), Files.createDirectories(Path.of(report)).resolve("view.png"),
+                    StandardCopyOption.REPLACE_EXISTING);
         }
         assertThat(ok(core, "server_stop", SHORT).text()).contains("stopped");
     }

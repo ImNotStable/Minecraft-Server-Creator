@@ -42,6 +42,8 @@ final class Hud {
     private static final long ACTIONBAR_MIN_MS = 1000;
     private static final int TITLE_MAX_TICKS = 200;
     private static final int TITLE_DEFAULT_TICKS = 10 + 70 + 20;
+    /** How long the client keeps an action bar on screen after it last came: 60 ticks. */
+    private static final long ACTIONBAR_SHOWN_MS = 3000;
     // Digits and bar glyphs are what a live bar (countdown, health, combo) changes; what is left is the message.
     private static final Pattern LIVE_PART = Pattern.compile("[\\d.,:%/|\u2580-\u259f\u25a0-\u25a1\u25ae-\u25af]");
     private static final Pattern RAW_JSON = Pattern.compile("^\\s*[\\[{]\\s*\"(text|translate|color|extra)\"");
@@ -75,6 +77,7 @@ final class Hud {
     private String pack = "none offered";
     private final LongSupplier clock;
     private long actionBarAt;
+    private long actionBarLast;
     private int actionBarFlicker;
     private String flickerFrom;
     private String flickerTo;
@@ -184,6 +187,7 @@ final class Hud {
     private void actionBar(String text) {
         see("actionbar", text);
         long now = clock.getAsLong();
+        actionBarLast = now;
         boolean quick = actionBar != null && (now - actionBarAt) / 1_000_000 < ACTIONBAR_MIN_MS;
         if (quick && !actionBar.equals(text) && !LIVE_PART.matcher(actionBar).replaceAll("").equals(LIVE_PART.matcher(text).replaceAll(""))) {
             actionBarFlicker++;
@@ -377,6 +381,18 @@ final class Hud {
     /** The last title, else null. For until's miss report. */
     synchronized String title() {
         return title;
+    }
+
+    /** The screen as a client shows it now, for the view action: only the title and action bar still on screen. */
+    synchronized Screen screen(String world, double x, double eyeY, double z, float yaw, float pitch,
+                               List<String> hotbar, int selected) {
+        long now = clock.getAsLong();
+        boolean titleOn = title != null && !title.isEmpty() && (now - titleAt) / 50_000_000L < titleTicks;
+        boolean barOn = actionBar != null && !actionBar.isEmpty() && (now - actionBarLast) / 1_000_000 < ACTIONBAR_SHOWN_MS;
+        List<Screen.Bar> shownBars = bars.values().stream().map(b -> new Screen.Bar(b.title(), b.health())).toList();
+        return new Screen(world, x, eyeY, z, yaw, pitch, sidebar(), shownBars, titleOn ? title : null,
+                titleOn && subtitle != null && !subtitle.isEmpty() ? subtitle : null, barOn ? actionBar : null,
+                hotbar, selected);
     }
 
     /** What would read badly on a real client, each with its fix. Measured only: nothing is generated or refused. */

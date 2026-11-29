@@ -34,4 +34,5 @@ Minestom runs almost no vanilla gameplay. Before a round depends on a mechanic, 
 - Mobs (EntityCreature) have no AI goals and stand still. Nothing spawns naturally.
 - Chunks load only near players or when your code loads them. Before you build at startup (main, createWorld), load the chunks you touch (instance.loadChunk(cx, cz), then join or chain on the futures): before that, getBlock throws Unloaded chunk, a block batch skips those chunks with only a log warning (its callback never runs), and each setBlock stops to load its chunk.
 - Blocks never update on their own: no falling sand, fluid flow or redstone. Only placement rules and block handlers you register run.
+- Offline mode trusts the UUID the client sends (real clients and player_test's bot send a stable one); AsyncPlayerPreLoginEvent.setGameProfile can set your own.
 - Death (PlayerDeathEvent) keeps the inventory and drops nothing. Respawn goes to the respawn point, which starts at 0, 0, 0: set it, or set the position in PlayerRespawnEvent.

@@ -50,6 +50,11 @@ public interface Bot extends AutoCloseable {
         return null;
     }
 
+    /** What each {@code view} step of the last {@link #run} saw, in order (ADR 0152). Empty for a bot without it. */
+    default List<Screen> views() {
+        return List.of();
+    }
+
     @Override
     void close();
 }

@@ -26,3 +26,4 @@ WORLD AND MOMENTS
 CHECK
 - player_test: join as a bot, click through every menu and command, read what the player sees. Nothing a player can do should end in silence or a stack trace.
 - player_test hud ends with "HUD FINDING" lines, each with its fix: sidebar over 15 lines or 40 characters wide, raw JSON in text, an action bar swapped for an unrelated text within 1 s, a title that stays over 10 s, an empty boss bar title, a failed pack. List only; fix what is real for your design.
+- player_test view shows the screen a player sees: the eye view with the HUD where a client at GUI scale 2 puts it (sidebar, boss bars, title, action bar, hotbar). Check the HUD against the scene: a title over the arena, a sidebar hiding the goal, bars pushed into play, text lost on a bright floor. Shapes and font are approximate; positions are not.

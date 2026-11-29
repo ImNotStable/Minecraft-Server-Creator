@@ -59,16 +59,29 @@ public final class WorldRenderer {
         return draw(grid, view, options, markers).result();
     }
 
+    /**
+     * A player's screen: the eye view at 16:9 with {@code hud} drawn over it where the client puts it at GUI scale 2
+     * (ADR 0152). {@code width} is the image width; the height is 9/16 of it.
+     */
+    public RenderResult renderScreen(BlockGrid grid, View.Camera eye, HudOverlay.Screen hud, int width) {
+        return draw(grid, eye, RenderOptions.defaults().withMaxSize(width).withRulers(false), List.of(), hud).result();
+    }
+
     /** A render with the labels its placement step put on the image and the marker dots under them. */
     record Drawn(RenderResult result, List<Labels.Label> labels, List<Labels.Rect> dots) {
     }
 
     Drawn draw(BlockGrid grid, View view, RenderOptions options, List<Marker> markers) {
+        return draw(grid, view, options, markers, null);
+    }
+
+    /** {@code hud}, when not null, makes a camera frame 16:9 and is drawn over the image last. */
+    private Drawn draw(BlockGrid grid, View view, RenderOptions options, List<Marker> markers, HudOverlay.Screen hud) {
         Region region = grid.region();
         Frame frame = switch (view) {
             case View.Ortho ortho -> orthoFrame(ortho, region, options);
             case View.Isometric iso -> isoFrame(iso, region, options);
-            case View.Camera camera -> cameraFrame(camera, region, options);
+            case View.Camera camera -> cameraFrame(camera, region, options, hud != null);
         };
         if (Math.max(frame.imageW, frame.imageH) > options.maxSize()) {
             throw new IllegalStateException("a " + frame.imageW + "x" + frame.imageH + " frame is over the "
@@ -124,6 +137,11 @@ public final class WorldRenderer {
             markerText = "\n" + drawMarkers(pixels, frame, region, markers, tracer, labels);
         }
         labels.drawAll(pixels);
+        if (hud != null) {
+            HudOverlay.draw(pixels, frame.imageW, frame.imageH, hud);
+            frame.caption += " HUD drawn over it as a client at GUI scale 2 places it, in plain shapes and a pixel font"
+                    + " (not the client's font).";
+        }
         BufferedImage image = new BufferedImage(frame.imageW, frame.imageH, BufferedImage.TYPE_INT_RGB);
         image.setRGB(0, 0, frame.imageW, frame.imageH, pixels, 0, frame.imageW);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -784,12 +802,12 @@ public final class WorldRenderer {
         }
     }
 
-    private static Frame cameraFrame(View.Camera view, Region region, RenderOptions options) {
+    private static Frame cameraFrame(View.Camera view, Region region, RenderOptions options, boolean wide) {
         Frame frame = new Frame();
         frame.perspective = true;
         aim(frame, view.yaw(), Math.clamp(view.pitch(), -89.9, 89.9));
         frame.w = side(options.maxSize(), options.maxSize());
-        frame.h = side(options.maxSize() * 3 / 4, options.maxSize());
+        frame.h = side(options.maxSize() * (wide ? 9 : 12) / 16, options.maxSize());
         double tanHalf = Math.tan(Math.toRadians(view.fov() / 2));
         frame.scale = frame.h / 2.0 / tanHalf;
         frame.origin = new double[] {view.x() - region.min().x(), view.y() - region.min().y(), view.z() - region.min().z()};

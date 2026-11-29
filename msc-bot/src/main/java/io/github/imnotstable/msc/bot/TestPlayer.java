@@ -160,6 +160,7 @@ public final class TestPlayer implements Bot {
     final Physics body = new Physics();
     /** Feet blocks stood in during this run ("world x y z"), capped so a long run cannot fill the heap. */
     private final Set<String> visited = new LinkedHashSet<>();
+    private final List<Screen> views = new ArrayList<>();
     static final int MAX_VISITED = 100_000;
     private WorldView view;
     /** The world the core named in the last call: the server's first, its overworld. */
@@ -253,13 +254,23 @@ public final class TestPlayer implements Bot {
     }
 
     /**
+     * The protocol for {@code name}, with the vanilla offline UUID a real client sends, so a game keyed by UUID sees
+     * the same player again after a rejoin (MinecraftProtocol(String) would send a random one; Minestom trusts it).
+     */
+    static MinecraftProtocol protocol(String name) {
+        java.util.UUID id = java.util.UUID.nameUUIDFromBytes(
+                ("OfflinePlayer:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return new MinecraftProtocol(new org.geysermc.mcprotocollib.auth.GameProfile(id, name), null);
+    }
+
+    /**
      * Join the server and wait until the player is in the world. The planner serves the walk action and the locator
      * says which world the player is in (see {@link Bots}); either may be null.
      */
     public static TestPlayer join(String name, String host, int port, BlockSource blocks, RoutePlanner planner,
                                   WorldLocator locator, Duration timeout) throws InterruptedException {
         ClientSession session = ClientNetworkSessionFactory.factory().setAddress(host, port)
-                .setProtocol(new MinecraftProtocol(name)).create();
+                .setProtocol(protocol(name)).create();
         TestPlayer p = new TestPlayer(name, blocks, planner, locator, session, session::send,
                 () -> session.getPacketProtocol().getOutboundState());
         p.session.addListener(p.new Listener());
@@ -317,6 +328,7 @@ public final class TestPlayer implements Bot {
         long startTicks = gameTime;
         synchronized (this) {
             visited.clear();
+            views.clear();
             deathsAt.clear();
         }
         StringBuilder out = new StringBuilder();
@@ -656,6 +668,19 @@ public final class TestPlayer implements Bot {
     @Override
     public synchronized Set<String> visited() {
         return Set.copyOf(visited);
+    }
+
+    @Override
+    public synchronized List<Screen> views() {
+        return List.copyOf(views);
+    }
+
+    /** The view action: what is on screen now, kept for the core to render; its summary is the step's result. */
+    synchronized Screen screen() {
+        Screen shot = hud.screen(view == null ? null : view.world(), body.x, body.y + 1.62, body.z, yaw, pitch,
+                inventory.hotbar(), inventory.held());
+        views.add(shot);
+        return shot;
     }
 
     @Override
