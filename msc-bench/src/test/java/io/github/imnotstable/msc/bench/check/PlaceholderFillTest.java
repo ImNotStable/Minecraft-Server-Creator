@@ -122,10 +122,13 @@ class PlaceholderFillTest {
                 // The zip holds no pack.mcmeta for it to judge: read, not run.
                 new Row("zip", "packFormat", "{\"type\":\"zip\",\"path\":\"pack-1.0.0.zip\",\"packFormat\":\"{V}\"}"),
                 new Row("player", "script", "{\"type\":\"player\",\"jar\":\"a.jar\",\"script\":[\"say {V}\"],"
+                        + "\"expect\":[\"x\"]}"),
+                new Row("player", "scriptFile", "{\"type\":\"player\",\"jar\":\"a.jar\",\"scriptFile\":\"play-{V}.txt\","
                         + "\"expect\":[\"x\"]}"));
     }
 
     private static final Set<String> READ_ONLY = Set.of("player.port", "player.player", "player.script",
+            "player.scriptFile",
             "zip.packFormat");
 
     @BeforeAll
