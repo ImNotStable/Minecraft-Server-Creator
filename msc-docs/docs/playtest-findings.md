@@ -231,7 +231,8 @@ three times, and progress was lost on every reconnect.
     `tp` is sent as a vanilla command, which Minestom does not have; death messages show translation keys
     (`death.attack.mob`); health can read -1.0.
 11. **Template still open from Emberwright, confirmed:** `GameConfigTest` fails with "Should have been bound" as soon
-    as the kit has a custom item; it had to become an `@EnvTest` with an `Env` parameter.
+    as the kit has a custom item; it had to become an `@EnvTest` with an `Env` parameter. Addressed by guidance: the
+    Minestom template's `CLAUDE.md` has a Tests section (plain JUnit for rules, `@EnvTest` for Minestom objects).
 12. **Small.** `server_logs` shows the cloud's `Picked up JAVA_TOOL_OPTIONS` line; `server_setup mode=game` is ignored
     on Minestom (said clearly); a spider brute with `MeleeAttackGoal` never closed in (Minestom pathing for wide mobs).
 
