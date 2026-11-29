@@ -4,6 +4,7 @@ import io.github.imnotstable.msc.bot.Bot;
 import io.github.imnotstable.msc.bot.Bots;
 import io.github.imnotstable.msc.core.CoreConfig;
 import io.github.imnotstable.msc.core.agent.AgentHub;
+import io.github.imnotstable.msc.core.building.Things;
 import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.Schema;
 import io.github.imnotstable.msc.core.tool.ToolException;
@@ -77,13 +78,15 @@ public final class PlayerTools implements AutoCloseable {
                         + "for players too. inventory/hud: items, menu, bossbars, sidebar, served pack lint, sounds, "
                         + "glyphs it lacks.",
                 Schema.of().opt("actions", "strings", "\"Ann: jump\" runs on bot Ann. goto x,y,z|forward ticks [sprint] "
-                                + "[jump], walk x,y,z (path route), jump, look yaw pitch, lookat x,y,z, wait ticks, use "
+                                + "[jump], walk x,y,z (path route), jump, look yaw pitch, lookat x,y,z, wait ticks, until chat|title|"
+                                + "actionbar|sidebar|bossbar text|health<=N|near x,y,z|dead, use "
                                 + "[x,y,z], attack|interact [type|name], click menu-slot|chat-text, slot 1-9, say text, "
                                 + "/command, tp x,y,z, entities, inventory, hud, close")
                         .opt("name", "string", "Bot of unnamed lines. Default MscTester")
                         .opt("join", "strings", "More bots")
                         .opt("gamemode", "string", "survival, adventure, creative. Default: the game's")
-                        .opt("leave", "boolean", "Disconnect its bots after"),
+                        .opt("leave", "boolean", "Disconnect its bots after")
+                        .opt("fresh", "boolean", "Reset its bots first: scores, items, xp, health, spawn"),
                 t::run);
         return t;
     }
@@ -131,6 +134,12 @@ public final class PlayerTools implements AutoCloseable {
             throw new ToolException("gamemode must be survival, adventure or creative");
         }
         boolean leave = args.bool("leave", false);
+        boolean fresh = args.bool("fresh", false);
+        if (fresh && (proxy || Platform.current(config) == Platform.MINESTOM)) {
+            throw new ToolException(proxy ? "fresh needs the backend's vanilla commands; behind the proxy reset with "
+                    + "server_command \"@<backend> ...\"" : "fresh needs vanilla commands; use your game's own reset "
+                    + "(Minestom has only the commands the project registers)");
+        }
         if (proxy) {
             if (gamemode != null) {
                 throw new ToolException("gamemode is set on a backend behind the proxy: server_command \"@<backend> "
@@ -187,6 +196,9 @@ public final class PlayerTools implements AutoCloseable {
             }
             playing.put(b.getKey(), bot);
         }
+        if (fresh) {
+            out.append(fresh(playing, gamemode)).append('\n');
+        }
         // Block, item and score objectives already met count only if this run changes them (ADR 0132).
         List<GameObjectives.Probe> probes = proxy ? List.of()
                 : playing.values().stream().map(bot -> probe(bot, world)).toList();
@@ -216,6 +228,55 @@ public final class PlayerTools implements AutoCloseable {
         }
         return new Budget.Parts().cut(cut(out)).text(Budget.DEFAULT_CHARS, left, FEWER);
     }
+
+    /**
+     * fresh=true: puts each bot's player state back before the actions (ADR 0147), at the objectives' spawn line, else
+     * at the world spawn the bot was sent, then rejoins it so the game's join handler (a kit, effects) runs again on
+     * the clean player. Blocks the game changed stay the game's to reset.
+     */
+    private String fresh(Map<String, Bot> playing, String gamemode) throws Exception {
+        String saved = worlds.objectives().spawn();
+        List<String> where = new ArrayList<>();
+        for (Map.Entry<String, Bot> b : playing.entrySet()) {
+            Bot bot = b.getValue();
+            String spawn = saved != null ? saved : bot.worldSpawn();
+            for (String command : freshCommands(bot.name(), spawn)) {
+                console(command);
+            }
+            drop(bot);
+            b.setValue(joining.join(bot.name(), gamemode));
+            String at = spawn == null ? "not moved: no spawn known" : "at " + (saved != null ? "spawn " : "world spawn ")
+                    + spawn;
+            if (!where.contains(at)) {
+                where.add(at);
+            }
+        }
+        return "fresh: reset and rejoined " + String.join(", ", playing.values().stream().map(Bot::name).toList())
+                + " (scores, items, effects, xp, health, food, " + String.join("; ", where) + ")";
+    }
+
+    /** The vanilla commands fresh=true runs for one bot; {@code spawn} is "x,y,z [world]" or null. */
+    static List<String> freshCommands(String name, String spawn) {
+        List<String> commands = new ArrayList<>(List.of("scoreboard players reset " + name, "clear " + name,
+                "effect clear " + name, "xp set " + name + " 0 levels", "xp set " + name + " 0 points",
+                // No command sets health or food: instant health heals 4 << 20, saturation adds 21 food; both end at once.
+                "effect give " + name + " minecraft:instant_health 1 20 true",
+                "effect give " + name + " minecraft:saturation 1 20 true"));
+        if (spawn != null) {
+            String[] at = spawn.split(" ", 2);
+            String tp = "tp " + name + " " + at[0].replace(',', ' ');
+            // A world (world_nether or minecraft:the_nether) picks the dimension; none leaves the bot's own.
+            commands.add(at.length == 2 ? "execute in " + Things.dimension(at[1]) + " run " + tp : tp);
+        }
+        return commands;
+    }
+
+    /** Joins a bot again for fresh=true; tests swap in one that needs no server. */
+    interface Joining {
+        Bot join(String name, String gamemode) throws Exception;
+    }
+
+    Joining joining = (name, gamemode) -> join(name, false, gamemode, new StringBuilder());
 
     /** Consecutive action lines for one bot. */
     record Turn(String bot, List<String> lines) {

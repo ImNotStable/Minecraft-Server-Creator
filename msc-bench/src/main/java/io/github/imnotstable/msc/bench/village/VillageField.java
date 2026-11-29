@@ -89,14 +89,14 @@ record VillageField(Path coreLib, Path output, List<Run> runs, List<String> judg
                 Area.parse(json.exactString("briefArea", null)));
     }
 
-    private static String model(String value) {
+    static String model(String value) {
         if (value.isBlank() || !value.equals(value.strip())) {
             throw new IllegalArgumentException("use a nonblank canonical model ID without surrounding spaces");
         }
         return value.toLowerCase(Locale.ROOT);
     }
 
-    private static Path resolve(Path base, String value) {
+    static Path resolve(Path base, String value) {
         if (value.isBlank()) {
             throw new IllegalArgumentException("a village field path is empty");
         }

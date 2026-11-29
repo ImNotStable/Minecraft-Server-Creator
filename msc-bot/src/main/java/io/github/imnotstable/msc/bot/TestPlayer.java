@@ -71,6 +71,7 @@ import org.geysermc.mcprotocollib.protocol.data.game.PlayerListEntryAction;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.metadata.EntityMetadata;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundChunkBatchFinishedPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundGameEventPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundSetDefaultSpawnPositionPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetActionBarTextPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetSubtitleTextPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetTitleTextPacket;
@@ -198,6 +199,14 @@ public final class TestPlayer implements Bot {
     private boolean sprinting;
     private Script.Step current;
     private long ticks;
+    /** Chat lines and titles heard, newest last, for until; {@code heardCount} counts every one ever heard. */
+    private final java.util.ArrayDeque<String> heard = new java.util.ArrayDeque<>();
+    private long heardCount;
+    /** heardCount when the running step and the one before it began: until chat matches from the step before. */
+    private long heardAtStep;
+    private long heardAtPreviousStep;
+    private long deaths;
+    private volatile String worldSpawn;
     private long serverMoves;
 
     private TestPlayer(String name, BlockSource blocks, RoutePlanner planner, WorldLocator locator,
@@ -299,6 +308,9 @@ public final class TestPlayer implements Bot {
         }
         StringBuilder out = new StringBuilder();
         drainEvents(out); // what happened since the last call, joining included
+        synchronized (heard) {
+            heardAtStep = heardCount; // until matches nothing heard before this call
+        }
         for (Script.Step step : steps) {
             if (!connected()) {
                 out.append("stopped: disconnected").append(disconnect != null ? " (" + disconnect + ")" : "")
@@ -449,6 +461,10 @@ public final class TestPlayer implements Bot {
     void begin(Script.Step step) {
         locate();
         step.prepare(this); // outside the lock: it may read the world through the agent
+        synchronized (heard) {
+            heardAtPreviousStep = heardAtStep;
+            heardAtStep = heardCount;
+        }
         synchronized (this) {
             step.start(this);
             current = step;
@@ -549,6 +565,10 @@ public final class TestPlayer implements Bot {
                     return;
                 }
                 if (!act(life.tick()).has(Life.Action.MOVE)) {
+                    // until only watches: it still ends while the player cannot move, as when dead.
+                    if (current instanceof Script.Until until && until.check(this)) {
+                        current = null;
+                    }
                     return;
                 }
                 Script.Step step = current;
@@ -612,6 +632,11 @@ public final class TestPlayer implements Bot {
         return inventory.carried();
     }
 
+    @Override
+    public String worldSpawn() {
+        return worldSpawn;
+    }
+
     private void sendInput(Physics.Input in) {
         boolean sprint = in.sprint() && in.forward() > 0;
         if (sprint != sprinting) {
@@ -650,6 +675,47 @@ public final class TestPlayer implements Bot {
 
     long ticks() {
         return ticks;
+    }
+
+    /** Marks a heard title (or subtitle) apart from chat. */
+    static final String TITLE = "\0title ";
+    private static final int MAX_HEARD = 100;
+
+    private void hear(String line) {
+        synchronized (heard) {
+            if (heard.size() == MAX_HEARD) {
+                heard.removeFirst();
+            }
+            heard.add(line);
+            heardCount++;
+        }
+    }
+
+    /** Chat lines and titles (marked {@link #TITLE}) heard since the step before the running one began, oldest first. */
+    List<String> heardSincePreviousStep() {
+        synchronized (heard) {
+            int n = (int) Math.min(heard.size(), heardCount - heardAtPreviousStep);
+            return List.copyOf(new ArrayList<>(heard).subList(heard.size() - n, heard.size()));
+        }
+    }
+
+    /** The newest chat line heard, else null. */
+    String lastChat() {
+        synchronized (heard) {
+            return heard.reversed().stream().filter(l -> !l.startsWith(TITLE)).findFirst().orElse(null);
+        }
+    }
+
+    synchronized long deaths() {
+        return deaths;
+    }
+
+    synchronized float health() {
+        return health;
+    }
+
+    Hud hud() {
+        return hud;
     }
 
     synchronized boolean dead() {
@@ -899,11 +965,16 @@ public final class TestPlayer implements Bot {
                 // Another player's kill message is no death of this one.
                 if (p.getPlayerId() == entityId) {
                     event("[death] " + Text.plain(p.getMessage()));
+                    synchronized (this) {
+                        deaths++;
+                    }
                     // The vanilla client takes this as its death, health packet or not.
                     died();
                 }
             }
             case ClientboundGameEventPacket p -> gameEvent(p);
+            case ClientboundSetDefaultSpawnPositionPacket p -> worldSpawn = p.getGlobalPos().getX() + ","
+                    + p.getGlobalPos().getY() + "," + p.getGlobalPos().getZ() + " " + p.getGlobalPos().getDimension().asString();
             case ClientboundRespawnPacket p -> {
                 boolean wasDead;
                 synchronized (this) {
@@ -924,6 +995,9 @@ public final class TestPlayer implements Bot {
                         }
                         clickables.add(c);
                     }
+                }
+                if (!p.isOverlay()) {
+                    hear(Text.plain(p.getContent()));
                 }
                 event((p.isOverlay() ? "[actionbar] " : "[chat] ") + Text.plain(p.getContent())
                         + (found.isEmpty() ? "" : " (click: " + String.join(" | ",
@@ -951,10 +1025,23 @@ public final class TestPlayer implements Bot {
                     }
                 }
             }
-            case ClientboundPlayerChatPacket p -> event("[chat] <" + Text.plain(p.getName()) + "> "
-                    + (p.getUnsignedContent() != null ? Text.plain(p.getUnsignedContent()) : p.getContent()));
-            case ClientboundSetTitleTextPacket p -> event("[title] " + Text.plain(p.getText()));
-            case ClientboundSetSubtitleTextPacket p -> event("[subtitle] " + Text.plain(p.getText()));
+            case ClientboundPlayerChatPacket p -> {
+                String line = "<" + Text.plain(p.getName()) + "> "
+                        + (p.getUnsignedContent() != null ? Text.plain(p.getUnsignedContent()) : p.getContent());
+                // Its own words are no answer from the game: until chat ready after say ready must wait.
+                if (!Text.plain(p.getName()).equals(name)) {
+                    hear(line);
+                }
+                event("[chat] " + line);
+            }
+            case ClientboundSetTitleTextPacket p -> {
+                hear(TITLE + Text.plain(p.getText()));
+                event("[title] " + Text.plain(p.getText()));
+            }
+            case ClientboundSetSubtitleTextPacket p -> {
+                hear(TITLE + Text.plain(p.getText()));
+                event("[subtitle] " + Text.plain(p.getText()));
+            }
             case ClientboundSetActionBarTextPacket p -> event("[actionbar] " + Text.plain(p.getText()));
             case ClientboundResourcePackPushPacket p -> pack(p);
             // Like the vanilla client; Fabric API's configuration waits for this pong.

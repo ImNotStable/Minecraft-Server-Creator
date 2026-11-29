@@ -205,6 +205,12 @@ public final class GameObjectives {
         return out.toString();
     }
 
+    /** The saved "spawn:" line's value, "x,y,z [world]", else null. */
+    public synchronized String spawn() {
+        Data data = readQuietly();
+        return data == null ? null : data.spawn();
+    }
+
     /** The open objectives and walk findings for msc_status and dev_cycle; empty when there are none. */
     public synchronized String line() {
         Data data = readQuietly();

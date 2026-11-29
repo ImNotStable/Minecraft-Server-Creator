@@ -19,6 +19,7 @@ import io.github.imnotstable.msc.bench.run.ServerManager;
 import io.github.imnotstable.msc.bench.run.StepFailed;
 import io.github.imnotstable.msc.bench.task.TaskDef;
 import io.github.imnotstable.msc.bench.task.TaskLoader;
+import io.github.imnotstable.msc.bench.village.GameBenchmark;
 import io.github.imnotstable.msc.bench.village.VillageBenchmark;
 import io.github.imnotstable.msc.process.AtomicFile;
 import io.github.imnotstable.msc.process.rcon.RconClient;
@@ -52,6 +53,8 @@ import java.util.Objects;
  *                                        prints after Report: names its run folder too
  * diff &lt;beforeRunDir&gt; &lt;afterRunDir&gt;      compare two runs' results.jsonl (ADR 0143); exits {@link #FAILED} on a
  *                                        regression
+ * village|game &lt;review|pairs|score&gt; &lt;field.json&gt;
+ *                                        offline field steps: villages (ADR 0134), game-brief code and looks (ADR 0149)
  * --tasks-dir defaults to tasks, --config to bench.json, --out to ~/.msc/bench-runs (or &lt;temp&gt;/msc-bench-runs
  * when the home folder is inside a repository; it must be outside any repository or CLAUDE.md folder). Each command
  * takes only its own flags, each at most once ({@link CommandLine}).
@@ -209,6 +212,13 @@ public final class Main {
                 VillageBenchmark.run(rest.getFirst(), expandHome(rest.getLast(), home), out);
                 yield OK;
             }
+            case "game" -> {
+                if (rest.size() != 2) {
+                    throw new IllegalArgumentException("usage: game <review|pairs|score> <field.json>");
+                }
+                GameBenchmark.run(rest.getFirst(), expandHome(rest.getLast(), home), out);
+                yield OK;
+            }
             case "report" -> {
                 if (rest.size() != 1) {
                     throw new IllegalArgumentException("usage: report <runDir>");
@@ -228,7 +238,7 @@ public final class Main {
 
     static String usage() {
         return "usage: msc-bench list " + CommandLine.options("list") + " | run " + CommandLine.options("run")
-                + " | check <task> <workspace> " + CommandLine.options("check") + " | report <runDir> | diff <beforeRunDir> <afterRunDir> | village <review|pairs|score> <field.json>; --out DIR, default "
+                + " | check <task> <workspace> " + CommandLine.options("check") + " | report <runDir> | diff <beforeRunDir> <afterRunDir> | village <review|pairs|score> <field.json> | game <review|pairs|score> <field.json>; --out DIR, default "
                 + RunIsolation.DEFAULT_RUNS_SHOWN + "; a flag is given at most once";
     }
 

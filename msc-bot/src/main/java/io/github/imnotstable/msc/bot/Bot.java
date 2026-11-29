@@ -45,6 +45,11 @@ public interface Bot extends AutoCloseable {
         return Set.of();
     }
 
+    /** The world spawn the server sent, as "x,y,z dimension", or null before it came or for a bot that does not keep it. */
+    default String worldSpawn() {
+        return null;
+    }
+
     @Override
     void close();
 }

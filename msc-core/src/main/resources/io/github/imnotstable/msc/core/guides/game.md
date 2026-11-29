@@ -4,6 +4,7 @@ CORE LOOP
 - Write the loop in one sentence before any code: what the player does again and again, what it earns, and what that earning lets them do next. If a step gives nothing back, cut it or make it pay.
 - One loop, finished and fun, beats three half built. Add a mechanic only when it changes a decision the player makes.
 - Every mechanic answers: what does the player see, what can they do about it, and how do they know it worked.
+- On Minestom, check that each mechanic your loop needs exists (damage, drops, pickup, hunger, mob AI): the project's CLAUDE.md lists what Minestom does not do for you.
 
 WIN AND LOSE
 - Say how a round ends: the win condition, the lose condition, and what happens when neither comes (a time limit, sudden death, a draw). A game that cannot end is a sandbox.
@@ -46,6 +47,7 @@ PLAY IT
 - player_test with the moves a player makes (walk, forward with jump, use, interact, click, /commands the game gives players). At the end of each run it says which objectives the bot reached and why the others were not.
 - A game for several players: up to 8 bots stay joined; "Ann: walk 10,1,5" and "Bob: attack Ann" run in order, one bot at a time (nothing happens at once: a waiting bot stands frozen, so a PvP timing result may be the test, not your game), and join= adds bots.
 - Earn each objective as a player would. A tp straight into the finish proves nothing: the walk check still reports a region no walkable path reaches from spawn.
+- Use until, not wait, for anything on a timer: "until title Round 1" ends when it shows and, if it never does, says what the screen showed.
 - Use server_command "tick sprint 600" to skip waits, server_wait instead of polling, world_entities to see mobs and items.
 
 KEEP IT PLAYED THROUGH
@@ -54,7 +56,8 @@ KEEP IT PLAYED THROUGH
 - A jump the bot misses is hard for players too: widen it or say how in the game.
 
 RESET BEFORE EACH PLAYTHROUGH
-- Scores and objectives that accumulate (wins, coins, kills, round reached) keep their value between runs, and an objective already met before a run is reported as not done by it. Before each player_test, put them back: server_command "scoreboard players reset MscTester <objective>" (or set 0; the bot's name is MscTester unless player_test name= says otherwise; Minestom has no vanilla commands, so reset through a command your game registers), clear the bot's items, put blocks the game changes (doors, levers, broken walls) back.
+- Scores and objectives that accumulate (wins, coins, kills, round reached) keep their value between runs, and an objective already met before a run is reported as not done by it. Before each player_test, put them back: server_command "scoreboard players reset MscTester <objective>" (or set 0) for every bot that played (MscTester unless name= or "Ann: ..." lines named others; Minestom has no vanilla commands, so reset through a command your game registers), clear each bot's items, put blocks the game changes (doors, levers, broken walls) back.
+- player_test fresh=true does the bots' part in the same call: it resets every bot of the call (scores, items, effects, xp, health, food), puts it at the spawn: line and rejoins it, so your join handler gives the kit again. Blocks and your game's own state stay yours to reset. Not on Minestom.
 - Better: give the game its own round reset (scores to zero, arena rebuilt, players back at spawn) and play through it, so a bot run tests the reset players will meet too. Saved progress that must survive a restart is not round state: reset only what a new round starts fresh.
 - Test each part of the craft with a run: a loss and the retry after it, a full round to its end and time it, and a second round after the reset.
 
