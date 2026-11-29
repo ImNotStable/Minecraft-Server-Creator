@@ -42,6 +42,13 @@ class TextTest {
     }
 
     @Test
+    void aMissingArgumentShowsTheTemplateUnchangedAsTheClientDoes() {
+        Text.useLang(Map.of("death.attack.mob", "%1$s was slain by %2$s"));
+        Component death = Component.translatable("death.attack.mob", Component.text("Ann")); // Minestom: no killer
+        assertThat(Text.plain(death)).isEqualTo("%1$s was slain by %2$s");
+    }
+
+    @Test
     void withoutAClientJarATranslationReadsAsItsKeyAndArguments(@TempDir Path dir) {
         Text.useLang(Text.readLang(dir.resolve("missing.jar")));
         Component death = Component.translatable("death.attack.mob", Component.text("Ann"), Component.text("Zombie"));

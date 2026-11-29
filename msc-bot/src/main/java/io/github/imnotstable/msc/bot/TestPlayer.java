@@ -1258,8 +1258,9 @@ public final class TestPlayer implements Bot {
 
     private void health(float now, int newFood) {
         synchronized (this) {
+            boolean first = !healthSent; // the first packet is the starting health, not damage
             healthSent = true;
-            if (now < health - 0.01f) {
+            if (!first && now < health - 0.01f) {
                 event(String.format("[damage] health %.1f -> %.1f", health, now));
             } else if (now > health + 0.01f && now >= 20 && health < 20) {
                 event("[healed] health 20.0");

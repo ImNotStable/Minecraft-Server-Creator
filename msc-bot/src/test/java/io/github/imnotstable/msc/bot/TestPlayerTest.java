@@ -102,6 +102,7 @@ class TestPlayerTest {
         TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
         Script.Step walk = Script.parse("goto 40.5,1,0.5");
         p.begin(walk);
+        p.receive(new ClientboundSetHealthPacket(20, 20, 5));
         p.receive(new ClientboundSetHealthPacket(12, 20, 5));
         p.receive(new ClientboundSetHealthPacket(0, 20, 5));
         assertThat(walk.resultNow()).isEqualTo("stopped: died");
@@ -545,6 +546,7 @@ class TestPlayerTest {
         assertThat(p.status()).contains("health not sent yet");
         p.receive(new ClientboundSetHealthPacket(15, 20, 5));
         assertThat(p.status()).contains("health 15.0, food 20");
+        assertThat(p.run(List.of(), "w")).as("the starting health is not damage").doesNotContain("[damage]");
         p.receive(new ClientboundSetHealthPacket(-1, 20, 5));
         assertThat(p.status()).contains("health -1.0 (below 0: the server sent it)");
     }

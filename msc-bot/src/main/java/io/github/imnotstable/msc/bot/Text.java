@@ -135,21 +135,27 @@ final class Text {
             // Rendered as the client does: chat lines some servers (Minestom) send as translations, death messages.
             String text = format(t);
             Matcher m = FORMAT.matcher(text);
+            StringBuilder line = new StringBuilder();
             int next = 0;
             int at = 0;
             while (m.find()) {
-                out.append(text, at, m.start());
+                line.append(text, at, m.start());
                 if (m.group().equals("%%")) {
-                    out.append('%');
+                    line.append('%');
                 } else {
                     int i = m.group(1) != null ? Integer.parseInt(m.group(1)) - 1 : next++;
-                    if (i < t.arguments().size()) {
-                        append(t.arguments().get(i).asComponent(), out);
+                    if (i < 0 || i >= t.arguments().size()) {
+                        // The client shows the template unchanged when an argument is missing; so does the report.
+                        line.setLength(0);
+                        line.append(text);
+                        at = text.length();
+                        break;
                     }
+                    append(t.arguments().get(i).asComponent(), line);
                 }
                 at = m.end();
             }
-            out.append(text.substring(at));
+            out.append(line).append(text, at, text.length());
         } else if (c instanceof TranslatableComponent t) {
             String fallback = t.fallback();
             out.append(fallback != null ? fallback : t.key());
