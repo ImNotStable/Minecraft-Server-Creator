@@ -194,9 +194,7 @@ class MinestomEndToEndTest {
         }
         String log = ok(core, "server_logs", SHORT, "mode", "tail", "lines", 200, "all", true).text();
         List<String> lines = log.lines().filter(l -> l.contains("e2e join ") || l.contains("e2e quit ")).toList();
-        transcript.add("> join/quit order
-" + String.join("
-", lines));
+        transcript.add("> join/quit order\n" + String.join("\n", lines));
         // Three joins (first, two fresh) and two quits between them: join, quit, join, quit, join.
         assertThat(lines).hasSize(5);
         for (int i = 0; i < lines.size(); i++) {
