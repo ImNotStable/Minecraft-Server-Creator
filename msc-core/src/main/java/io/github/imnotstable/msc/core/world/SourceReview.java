@@ -42,7 +42,7 @@ public final class SourceReview {
     private static final Pattern SYNC_CALL = Pattern.compile("runTask|runTaskLater|runTaskTimer|callSyncMethod|scheduleSyncDelayedTask|scheduleSyncRepeatingTask");
     private static final Pattern CONTINUATION = Pattern.compile("then(?:Accept|Apply|Run|Compose|Combine|AcceptBoth)|whenComplete|handle");
     private static final Pattern MAIN_EXECUTOR = Pattern.compile("(?i)server|::execute|mainthread|runTask\\(");
-    private static final Pattern TICK =Pattern.compile("@EventHandler|\\b(?!\\w*(?:Stopping|Stopped|Starting|Started|Shutdown|Initializ\\w*|Setup)\\w*Event\\b)\\w+Event\\s+\\w+\\s*\\)$|"
+    private static final Pattern TICK = Pattern.compile("@EventHandler|\\b(?!\\w*(?:Stopping|Stopped|Starting|Started|Shutdown|Initializ\\w*|Setup)\\w*Event\\b)\\w+Event\\s+\\w+\\s*\\)$|"
             + "\\baddListener\\(|ServerTickEvents|\\b(?!ServerLifecycleEvents|CommandRegistrationCallback)\\w+(?:Events|Callback)\\.[A-Z_]+\\.register\\(|"
             + "\\.(?:runTask|runTaskTimer|runTaskLater|scheduleSyncDelayedTask|scheduleSyncRepeatingTask|scheduleNextTick|buildTask)\\(|"
             + "getGlobalRegionScheduler|TickEvent|\\bBukkitRunnable\\b|\\bvoid run\\(\\)$");

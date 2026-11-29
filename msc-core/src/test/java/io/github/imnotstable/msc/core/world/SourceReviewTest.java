@@ -105,7 +105,7 @@ class SourceReviewTest {
     }
 
     @Test
-    void fabricTickEventWithHttpIsFlagged()throws IOException {
+    void fabricTickEventWithHttpIsFlagged() throws IOException {
         var found = scan("package demo; import net.fabricmc.api.*; class M { void init() {\n"
                 + " ServerTickEvents.END_SERVER_TICK.register(server -> {\n  HttpRequest.newBuilder(); });\n } }");
         assertThat(checks(found)).containsExactly("blocking");
