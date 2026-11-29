@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipFile;
@@ -98,26 +97,53 @@ class ServerExportTest {
             h.ok("server_setup", "platform", "paper");
             Path run = dir.resolve("leftovers/run");
             paperServer(run);
-            Files.writeString(run.resolve("ops.json"), "[{\"name\":\"MscTester\",\"level\":4},{\"name\":\"Jeremiah\"}]");
+            // The names player_test joined as: MscTester and Ann are bots, Mscott is a real player.
+            Files.createDirectories(dir.resolve("leftovers/.msc"));
+            Files.writeString(dir.resolve("leftovers/.msc/test-bots.txt"), "MscTester\nAnn\n");
+            Files.writeString(run.resolve("ops.json"),
+                    "[{\"name\":\"MscTester\",\"level\":4},{\"name\":\"Ann\"},{\"name\":\"Mscott\"}]");
             Files.writeString(run.resolve("whitelist.json"), "[{\"name\":\"MscTester\"}]");
-            Map<String, Object> rules = new LinkedHashMap<>(Map.of("doDaylightCycle", "false", "pvp", "true"));
-            nbt(run.resolve("world/level.dat"), Map.of("Data", Map.of("GameRules", rules)));
-            Files.createDirectories(run.resolve("world/data"));
-            nbt(run.resolve("world/data/chunks.dat"), Map.of("data", Map.of("Forced", new long[] {1L, 2L})));
+            // The 26.x layout, as a real Paper 26.3 world has it: saved data per dimension, namespaced snake_case
+            // gamerules with booleans as bytes, forced chunks as chunk tickets.
+            Path overworld = Files.createDirectories(run.resolve("world/dimensions/minecraft/overworld/data/minecraft"));
+            Path nether = Files.createDirectories(run.resolve("world/dimensions/minecraft/the_nether/data/minecraft"));
+            nbt(overworld.resolve("game_rules.dat"), Map.of("data", Map.of("minecraft:advance_time", (byte) 0,
+                    "minecraft:pvp", (byte) 1, "minecraft:random_tick_speed", 3, "minecraft:max_entity_cramming", 8,
+                    "somemod:custom", (byte) 0)));
+            nbt(nether.resolve("game_rules.dat"), Map.of("data", Map.of("minecraft:keep_inventory", (byte) 1)));
+            // Vanilla, Fabric and NeoForge keep one file for the whole server.
+            nbt(Files.createDirectories(run.resolve("world/data/minecraft")).resolve("game_rules.dat"),
+                    Map.of("data", Map.of("minecraft:spawn_mobs", (byte) 0)));
+            Map<String, Object> forced = Map.of("type", "minecraft:forced", "chunk_pos", new int[] {0, 0},
+                    "level", 31, "ticks_left", Long.MIN_VALUE);
+            Map<String, Object> other = Map.of("type", "minecraft:portal", "chunk_pos", new int[] {1, 0},
+                    "level", 31, "ticks_left", 300L);
+            nbt(overworld.resolve("chunk_tickets.dat"), Map.of("data", Map.of("tickets",
+                    List.of(forced, forced, other))));
+            nbt(nether.resolve("chunk_tickets.dat"), Map.of("data", Map.of("tickets", List.of(forced))));
             String out = h.ok("server_export");
-            assertThat(out).contains("test bots dropped from ops.json: MscTester")
+            assertThat(out).contains("test bots dropped from ops.json: MscTester, Ann")
                     .contains("test bots dropped from whitelist.json: MscTester")
-                    .contains("server_command \"gamerule doDaylightCycle true\"").doesNotContain("gamerule pvp")
-                    .contains("2 forceloaded chunk(s) in world: server_command \"forceload remove all\"");
+                    .contains("gamerule advance_time is false in world (default true): server_command \"gamerule "
+                            + "advance_time true\"")
+                    .contains("server_command \"gamerule max_entity_cramming 24\"")
+                    .contains("server_command \"gamerule spawn_mobs true\"")
+                    .contains("gamerule keep_inventory is true in world (minecraft:the_nether) (default false): "
+                            + "server_command \"execute in minecraft:the_nether run gamerule keep_inventory false\"")
+                    .doesNotContain("gamerule pvp").doesNotContain("random_tick_speed").doesNotContain("custom")
+                    .contains("2 forceloaded chunk(s) in world: server_command \"forceload remove all\"")
+                    .contains("1 forceloaded chunk(s) in world (minecraft:the_nether): server_command \"execute in "
+                            + "minecraft:the_nether run forceload remove all\"");
             Path ex = dir.resolve("leftovers/export/docker/data");
-            assertThat(ex.resolve("ops.json")).content().contains("Jeremiah").doesNotContain("MscTester");
+            assertThat(ex.resolve("ops.json")).content().contains("Mscott").doesNotContain("MscTester")
+                    .doesNotContain("Ann");
             assertThat(ex.resolve("whitelist.json")).content().isEqualTo("[]");
             // Listed, not changed: the dev server's files keep them.
             assertThat(run.resolve("ops.json")).content().contains("MscTester");
         }
     }
 
-    /** Writes a gzipped NBT file of strings, compounds and long arrays (what the world files hold). */
+    /** Writes a gzipped NBT file of the tags the world files hold. */
     private static void nbt(Path file, Map<String, Object> root) throws IOException {
         try (java.io.DataOutputStream out = new java.io.DataOutputStream(new java.util.zip.GZIPOutputStream(
                 Files.newOutputStream(file)))) {
@@ -127,26 +153,48 @@ class ServerExportTest {
         }
     }
 
-    private static void compound(java.io.DataOutputStream out, Map<String, Object> map) throws IOException {
-        for (Map.Entry<String, Object> e : map.entrySet()) {
-            Object v = e.getValue();
-            out.writeByte(v instanceof String ? 8 : v instanceof long[] ? 12 : 10);
-            out.writeUTF(e.getKey());
-            switch (v) {
-                case String s -> out.writeUTF(s);
-                case long[] l -> {
-                    out.writeInt(l.length);
-                    for (long x : l) {
-                        out.writeLong(x);
-                    }
-                }
-                default -> {
-                    @SuppressWarnings("unchecked") Map<String, Object> m = (Map<String, Object>) v;
-                    compound(out, m);
-                }
-            }
+    private static int tag(Object v) {
+        return switch (v) {
+            case Byte b -> 1;
+            case Integer i -> 3;
+            case Long l -> 4;
+            case String s -> 8;
+            case List<?> l -> 9;
+            case int[] i -> 11;
+            default -> 10;
+        };
+    }
+
+    private static void compound(java.io.DataOutputStream out, Map<?, ?> map) throws IOException {
+        for (Map.Entry<?, ?> e : map.entrySet()) {
+            out.writeByte(tag(e.getValue()));
+            out.writeUTF((String) e.getKey());
+            payload(out, e.getValue());
         }
         out.writeByte(0);
+    }
+
+    private static void payload(java.io.DataOutputStream out, Object v) throws IOException {
+        switch (v) {
+            case Byte b -> out.writeByte(b);
+            case Integer i -> out.writeInt(i);
+            case Long l -> out.writeLong(l);
+            case String s -> out.writeUTF(s);
+            case List<?> l -> {
+                out.writeByte(l.isEmpty() ? 0 : tag(l.getFirst()));
+                out.writeInt(l.size());
+                for (Object x : l) {
+                    payload(out, x);
+                }
+            }
+            case int[] a -> {
+                out.writeInt(a.length);
+                for (int x : a) {
+                    out.writeInt(x);
+                }
+            }
+            default -> compound(out, (Map<?, ?>) v);
+        }
     }
 
     @Test

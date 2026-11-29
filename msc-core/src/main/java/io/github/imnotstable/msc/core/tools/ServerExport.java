@@ -4,7 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import io.github.imnotstable.msc.core.CoreConfig;
-import io.github.imnotstable.msc.core.agent.AgentHub;
 import io.github.imnotstable.msc.core.backup.WorldFolders;
 import io.github.imnotstable.msc.core.server.Network;
 import io.github.imnotstable.msc.core.server.Platform;
@@ -13,7 +12,6 @@ import io.github.imnotstable.msc.core.server.ServerManager;
 import io.github.imnotstable.msc.core.tool.Args;
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.core.world.ExportLeftovers;
-import io.github.imnotstable.msc.protocol.op.Ops;
 import io.github.imnotstable.msc.process.ServerPropertiesFile;
 import io.github.imnotstable.msc.templates.Templates;
 import java.io.IOException;
@@ -52,12 +50,10 @@ final class ServerExport {
 
     private final CoreConfig config;
     private final ServerManager server;
-    private final AgentHub hub;
 
-    ServerExport(CoreConfig config, ServerManager server, AgentHub hub) {
+    ServerExport(CoreConfig config, ServerManager server) {
         this.config = config;
         this.server = server;
-        this.hub = hub;
     }
 
     String run(Args args) throws IOException {
@@ -126,10 +122,9 @@ final class ServerExport {
             notes.add("the world (" + String.join(", ", worlds) + ") stays behind: world=true ships it (server "
                     + "stopped)");
         }
-        dropBots(data, notes);
+        dropBots(data, PlayerTools.testBots(config.dataDir().resolve(PlayerTools.BOTS_FILE)), notes);
         notes.addAll(ExportLeftovers.gamerules(run, worlds));
         notes.addAll(ExportLeftovers.forceloaded(run, worlds));
-        entities(notes);
         // Geyser bound like the dev server: in a container it listens on all addresses.
         for (String flavor : List.of("Geyser-Spigot", "Geyser-Velocity", "Geyser-BungeeCord")) {
             Path geyser = data.resolve("plugins").resolve(flavor).resolve("config.yml");
@@ -159,8 +154,12 @@ final class ServerExport {
         return jars;
     }
 
-    /** Removes player_test bots (names starting {@code Msc}) from ops.json and whitelist.json, and says so. */
-    private static void dropBots(Path data, java.util.SequencedSet<String> notes) throws IOException {
+    /** Removes the names player_test joined as from ops.json and whitelist.json, and says so. */
+    private static void dropBots(Path data, Set<String> bots, java.util.SequencedSet<String> notes)
+            throws IOException {
+        if (bots.isEmpty()) {
+            return;
+        }
         for (String file : List.of("ops.json", "whitelist.json")) {
             Path path = data.resolve(file);
             if (!Files.isRegularFile(path)) {
@@ -171,7 +170,7 @@ final class ServerExport {
             try {
                 for (JsonElement e : JsonParser.parseString(Files.readString(path)).getAsJsonArray()) {
                     String name = e.getAsJsonObject().has("name") ? e.getAsJsonObject().get("name").getAsString() : "";
-                    if (name.startsWith(PlayerTools.BOT_PREFIX)) {
+                    if (bots.contains(name)) {
                         dropped.add(name);
                     } else {
                         keep.add(e);
@@ -184,21 +183,6 @@ final class ServerExport {
                 Files.writeString(path, keep.toString());
                 notes.add("test bots dropped from " + file + ": " + String.join(", ", dropped));
             }
-        }
-    }
-
-    /** Lists player_test-tagged entities of the running server; a stopped server is not asked. */
-    private void entities(java.util.SequencedSet<String> notes) {
-        if (!server.running()) {
-            return;
-        }
-        try {
-            if (hub.call(Ops.SERVER_COMMAND, new Ops.CommandParams("execute if entity @e[tag=player_test]")).success()) {
-                notes.add("entities tagged player_test are still in the world: server_command \"kill @e[tag="
-                        + "player_test]\"");
-            }
-        } catch (Exception e) {
-            // a server that does not answer has nothing to list
         }
     }
 
