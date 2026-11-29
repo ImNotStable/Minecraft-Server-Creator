@@ -22,7 +22,9 @@ import org.junit.jupiter.params.provider.ValueSource;
  * CLAUDE.md sends readers to the Decisions table (decisions.md, ADR 0138) for the decisions, so every ADR in
  * msc-docs/docs/adr has a row or a mention there; ADR 0017 had none (#411). Every ADR states its status before its first section, and an ADR
  * that another one supersedes says so there, so an agent reading only the old ADR doesn't follow a dropped decision
- * (ADR 0128). Every table row is unique and has three cells, so a bad merge of the file shows. Runs in msc-core's repoChecks task.
+ * (ADR 0128). Every table row is unique and has three cells, so a bad merge of the file shows. No two ADR files share a
+ * number: two branches that each took the next free one merge cleanly into a clash only main shows (ADR 0151). Runs in
+ * msc-core's repoChecks task.
  */
 class DecisionsIndexTest {
     /** Declared in msc-core/build.gradle.kts, which makes these files the repoChecks task's inputs too. */
@@ -31,6 +33,8 @@ class DecisionsIndexTest {
     private static final Pattern ADR_FILE = Pattern.compile("msc-docs/docs/adr/(\\d{4})-[^/]+\\.md");
     private static final Pattern SUPERSEDES = Pattern.compile("\\bsupersedes\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern ADR_NUMBER = Pattern.compile("\\bADR (\\d{4})\\b");
+    /** Clashes older than this check, kept because many docs cite them by number (ADR 0151). */
+    private static final Set<String> OLD_CLASHES = Set.of("0056");
 
     @Test
     void readsTheDecisionsFileAndEveryAdr() {
@@ -71,6 +75,42 @@ class DecisionsIndexTest {
             }
         }
         return bad;
+    }
+
+    @Test
+    void noTwoAdrsShareANumber() {
+        assertThat(clashes(RepoFiles.list(SET))).as("ADR numbers used by two files: renumber the newer one (file, "
+                + "decisions.md row and every 'ADR NNNN' mention); take numbers with .claude/skills/adr/next-adr-number.sh")
+                .isEmpty();
+    }
+
+    /** Must flag: two files with one number, naming both; must not flag distinct numbers or a non-ADR file. */
+    @Test
+    void flagsASharedNumber() {
+        String a = "msc-docs/docs/adr/0143-run-diff.md";
+        String b = "msc-docs/docs/adr/0143-game-brief.md";
+        assertThat(clashes(List.of(a, "msc-docs/docs/adr/0144-x.md", b, "msc-docs/docs/adr/README.md")))
+                .containsExactly("0143: " + a + ", " + b);
+        assertThat(clashes(List.of("msc-docs/docs/adr/0144-x.md", "msc-docs/docs/adr/0056-a.md",
+                "msc-docs/docs/adr/0056-b.md"))).isEmpty();
+    }
+
+    /** "NNNN: file, file" for each number more than one ADR file uses, outside {@link #OLD_CLASHES}. */
+    private static List<String> clashes(List<String> files) {
+        Map<String, List<String>> byNumber = new TreeMap<>();
+        for (String file : files) {
+            Matcher adr = ADR_FILE.matcher(file);
+            if (adr.matches()) {
+                byNumber.computeIfAbsent(adr.group(1), n -> new ArrayList<>()).add(file);
+            }
+        }
+        List<String> clashes = new ArrayList<>();
+        byNumber.forEach((n, named) -> {
+            if (named.size() > 1 && !OLD_CLASHES.contains(n)) {
+                clashes.add(n + ": " + String.join(", ", named));
+            }
+        });
+        return clashes;
     }
 
     @Test
