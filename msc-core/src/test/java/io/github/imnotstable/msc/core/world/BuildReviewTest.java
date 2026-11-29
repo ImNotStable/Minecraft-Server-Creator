@@ -36,7 +36,7 @@ class BuildReviewTest {
 
     @Test
     void aPlainBoxGetsEveryFixAndTheGroundIsLeftOut() {
-        String review = BuildReview.review(box("bricks"));
+        String review = ReviewFixtures.review(box("bricks"));
         assertThat(review).startsWith("review (ground up to y 64 left out): 305 blocks, 1 type: bricks 100%\n")
                 .contains("detail blocks 0% (aim 12%+)", "lights 0")
                 .contains("1) flat walls", "few shaped blocks", "only 1 block type:", "flat roofs")
@@ -62,7 +62,7 @@ class BuildReviewTest {
             }
             text.append(".......\n");
         }
-        String review = BuildReview.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 0, 0)));
+        String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 0, 0)));
         assertThat(review).contains("8 types", "flat wall faces 0%", "shaped roof 100%", "2 light kinds")
                 .endsWith("no number below the bar; now judge the render: silhouette, story, scale");
     }
@@ -91,22 +91,22 @@ class BuildReviewTest {
 
     @Test
     void dockPostsStandingInWaterHaveNoBareBase() {
-        assertThat(BuildReview.review(dock('.'))).contains("bare base: ");
-        assertThat(BuildReview.review(dock('w'))).doesNotContain("bare base: ");
+        assertThat(ReviewFixtures.review(dock('.'))).contains("bare base: ");
+        assertThat(ReviewFixtures.review(dock('w'))).doesNotContain("bare base: ");
     }
 
     @Test
     void aPierOverDeepWaterIsADeckNotAFlatRoof() {
         // Gemini 4 Hydrogen's pier was told to pitch its roof and plant flowers (ADR 0109); on dry land it would be.
-        assertThat(BuildReview.review(dock('w', 21, 7))).doesNotContain("flat roofs", "no plants", "bare base:");
-        assertThat(BuildReview.review(dock('.', 21, 7))).contains("flat roofs", "no plants");
+        assertThat(ReviewFixtures.review(dock('w', 21, 7))).doesNotContain("flat roofs", "no plants", "bare base:");
+        assertThat(ReviewFixtures.review(dock('.', 21, 7))).contains("flat roofs", "no plants");
     }
 
     @Test
     void aRandomMixOfClashingColoursIsSpeckledButNearTonesAreNot() {
-        assertThat(BuildReview.review(box("deepslate_bricks", "prismarine_bricks")))
-                .contains("speckled walls", "speckled roof:").endsWith("then review this region again");
-        assertThat(BuildReview.review(box("stone_bricks", "mossy_stone_bricks"))).contains("speckled faces 0%",
+        assertThat(ReviewFixtures.review(box("deepslate_bricks", "prismarine_bricks")))
+                .contains("speckled walls", "speckled roof:").contains("then review this region again\nguides: ");
+        assertThat(ReviewFixtures.review(box("stone_bricks", "mossy_stone_bricks"))).contains("speckled faces 0%",
                 "speckled roof 0%").doesNotContain("speckled walls", "speckled roof:");
     }
 
@@ -119,13 +119,13 @@ class BuildReviewTest {
                 text.append(y < 6 ? (z == 2 ? "..l.." : ".....") : "ooooo").append('\n');
             }
         }
-        assertThat(BuildReview.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 0, 0))))
+        assertThat(ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 0, 0))))
                 .doesNotContain("flat roofs");
     }
 
     @Test
     void aFailingReviewSaysNotDone() {
-        assertThat(BuildReview.review(box("bricks"))).contains("\nverdict: NOT DONE, 8 checks below the bar\nfix first: 1)");
+        assertThat(ReviewFixtures.review(box("bricks"))).contains("\nverdict: NOT DONE, 8 checks below the bar\nfix first: 1)");
     }
 
     @Test
@@ -144,7 +144,7 @@ class BuildReviewTest {
                 text.append(row).append('\n');
             }
         }
-        String review = BuildReview.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0)));
+        String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0)));
         assertThat(review).contains("1 type: bricks 100%").doesNotContain("stone ");
     }
 
@@ -166,12 +166,12 @@ class BuildReviewTest {
         }
         BlockGrid grid = new BlockGrid(r, List.of("minecraft:air", "minecraft:grass_block", "minecraft:stone_bricks",
                 "minecraft:ladder[facing=east,waterlogged=false]"), blocks);
-        String review = BuildReview.review(grid);
+        String review = ReviewFixtures.review(grid);
         assertThat(review).contains("dark rooms: 100% of the floor inside").contains("broken ladders: 1 (first at 1,3,5)");
         blocks[r.index(6, 6, 6)] = 4;
         blocks[r.index(1, 2, 5)] = 3;
         blocks[r.index(1, 1, 5)] = 2;
-        String fixed = BuildReview.review(new BlockGrid(r, List.of("minecraft:air", "minecraft:grass_block",
+        String fixed = ReviewFixtures.review(new BlockGrid(r, List.of("minecraft:air", "minecraft:grass_block",
                 "minecraft:stone_bricks", "minecraft:ladder[facing=east,waterlogged=false]", "minecraft:lantern"), blocks));
         assertThat(fixed).doesNotContain("dark rooms").doesNotContain("broken ladders");
     }
@@ -231,7 +231,7 @@ class BuildReviewTest {
                 }
             }
         }
-        String review = BuildReview.review(new BlockGrid(r, List.of("minecraft:air", "minecraft:stone",
+        String review = ReviewFixtures.review(new BlockGrid(r, List.of("minecraft:air", "minecraft:stone",
                 "minecraft:bricks"), b));
         assertThat(review).doesNotContain("mostly land").contains("type: bricks 100%");
     }
@@ -258,7 +258,7 @@ class BuildReviewTest {
         }
         BlockGrid grid = new BlockGrid(r, List.of("minecraft:air", "minecraft:grass_block", "minecraft:bricks",
                 "minecraft:oak_log[axis=y]"), b);
-        assertThat(BuildReview.review(grid)).contains("fix first: 1) buildings failing: 3 of 3 fail on their own "
+        assertThat(ReviewFixtures.review(grid)).contains("fix first: 1) buildings failing: 3 of 3 fail on their own "
                 + "(world 4,0,4 11,10,11: ")
                 .contains("dark streets: 100% of the open ground within 4 blocks of the buildings")
                 .contains("look-alike buildings: 3 buildings share one footprint, height and main materials (bricks");
@@ -267,7 +267,7 @@ class BuildReviewTest {
     @Test
     void aBareBaseSaysWhereItRunsAndWhatToTry() {
         // Run 34 rebuilt whole houses after "bare base" and never touched the line itself (ADR 0112).
-        assertThat(BuildReview.review(box("bricks"))).contains("The bare line runs x 1..9, z 1..9 at y 65..65; "
+        assertThat(ReviewFixtures.review(box("bricks"))).contains("The bare line runs x 1..9, z 1..9 at y 65..65; "
                 + "for example trim 1,65,1 9,66,9 <a stair or slab of your palette> at=base, then decorate "
                 + "0,65,0 10,66,10 <your plants> on=ground");
     }
@@ -275,7 +275,7 @@ class BuildReviewTest {
     @Test
     void anEmptyRegionSaysSo() {
         BlockGrid air = TextGrid.parse("legend: #=stone\ny=0\n...\n...", "world", new BlockPos(0, 0, 0));
-        assertThat(BuildReview.review(air)).isEqualTo("review: nothing built above the ground");
+        assertThat(ReviewFixtures.review(air)).isEqualTo("review: nothing built above the ground");
     }
 
     @Test
@@ -285,7 +285,7 @@ class BuildReviewTest {
         for (int z = 0; z < 11; z++) {
             text.append(z % 3 == 0 ? "sspsssspsss\n" : "s.s.s.s.s.s\n");
         }
-        String review = BuildReview.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0)));
+        String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0)));
         assertThat(review).startsWith("review: only plants above the ground").doesNotContain("flat roofs")
                 .doesNotContain("no lights").doesNotContain("block types");
         assertThat(BuildReview.groundCover("mossy_stone_bricks")).isFalse();
