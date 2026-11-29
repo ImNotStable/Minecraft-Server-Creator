@@ -18,6 +18,7 @@ import io.github.imnotstable.msc.bench.run.ServerManager;
 import io.github.imnotstable.msc.bench.run.StepFailed;
 import io.github.imnotstable.msc.bench.task.TaskDef;
 import io.github.imnotstable.msc.bench.task.TaskLoader;
+import io.github.imnotstable.msc.bench.village.VillageBenchmark;
 import io.github.imnotstable.msc.process.AtomicFile;
 import io.github.imnotstable.msc.process.rcon.RconClient;
 import java.io.IOException;
@@ -198,6 +199,13 @@ public final class Main {
                 }
                 yield check(tasksDir, rest.get(0), expandHome(rest.get(1), home), flags, home, out);
             }
+            case "village" -> {
+                if (rest.size() != 2) {
+                    throw new IllegalArgumentException("usage: village <review|pairs|score> <field.json>");
+                }
+                VillageBenchmark.run(rest.getFirst(), expandHome(rest.getLast(), home), out);
+                yield OK;
+            }
             case "report" -> {
                 if (rest.size() != 1) {
                     throw new IllegalArgumentException("usage: report <runDir>");
@@ -210,7 +218,7 @@ public final class Main {
 
     static String usage() {
         return "usage: msc-bench list " + CommandLine.options("list") + " | run " + CommandLine.options("run")
-                + " | check <task> <workspace> " + CommandLine.options("check") + " | report <runDir>; --out DIR, default "
+                + " | check <task> <workspace> " + CommandLine.options("check") + " | report <runDir> | village <review|pairs|score> <field.json>; --out DIR, default "
                 + RunIsolation.DEFAULT_RUNS_SHOWN + "; a flag is given at most once";
     }
 
