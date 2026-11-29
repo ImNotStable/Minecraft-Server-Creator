@@ -128,7 +128,7 @@ public final class SourceReview {
                 break;
             }
             Finding f = found.get(i);
-            out.append("\n- ").append(f.where()).append(": ").append(f.problem()).append(". Fix: ").append(f.fix());
+            out.append("\n- [").append(f.check()).append("] ").append(f.where()).append(": ").append(f.problem()).append(". Fix: ").append(f.fix());
         }
         return out.toString();
     }

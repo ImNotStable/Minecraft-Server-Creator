@@ -222,7 +222,7 @@ class SourceReviewTest {
         assertThat(review.line()).isEmpty();
         scan(paper("@EventHandler public void onJoin(PlayerJoinEvent e) { Thread.sleep(5); }"));
         review.scanProject(dir);
-        assertThat(review.line()).startsWith("source review (1 finding").contains("demo/Main.java:").contains("Fix: ");
+        assertThat(review.line()).startsWith("source review (1 finding").contains("\n- [blocking] demo/Main.java:").contains("Fix: ");
         scan(paper("void ok() {}"));
         review.scanProject(dir);
         assertThat(review.line()).isEmpty();
