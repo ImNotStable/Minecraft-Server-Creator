@@ -1,0 +1,343 @@
+package io.github.imnotstable.msc.core.world;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * A review of the AI's own plugin or mod source (ADR 0133), run by {@code dev_cycle}: pattern checks over
+ * {@code src/main/java} for the bugs a player meets after a restart or under load. Every finding names its fix. List
+ * only, no gate: {@code msc_status} and {@code dev_cycle} show them with the open reviews. Comments and string
+ * literals are blanked first, and a check fires once per file, to keep false positives low.
+ */
+public final class SourceReview {
+    /** One finding: the check, {@code file:line}, what is wrong and the fix. */
+    public record Finding(String check, String where, String problem, String fix) {
+    }
+
+    static final int MAX_FILES = 400;
+    static final long MAX_BYTES = 300_000;
+    static final int SHOWN = 6;
+
+    private static final Pattern BLOCKING = Pattern.compile("Thread\\.sleep\\(|HttpRequest\\.newBuilder|HttpURLConnection"
+            + "|\\.openConnection\\(|\\.openStream\\(|DriverManager\\.getConnection\\(|Files\\.(?:read\\w*|write\\w*|copy"
+            + "|lines|list|walk|newBuffered(?:Reader|Writer))\\(|new (?:FileReader|FileWriter|FileInputStream|FileOutputStream)\\b");
+    private static final Pattern ASYNC = Pattern.compile("Async|CompletableFuture|new Thread\\b|Executor|\\bsubmit\\(|\\bvirtual\\b|Thread\\.ofVirtual");
+    private static final Pattern TICK = Pattern.compile("@EventHandler|\\w+Event\\s+\\w+\\s*\\)$|\\baddListener\\(|ServerTickEvents|"
+            + "\\.(?:runTask|runTaskTimer|runTaskLater|scheduleSyncDelayedTask|scheduleSyncRepeatingTask|scheduleNextTick|buildTask)\\(|"
+            + "getGlobalRegionScheduler|TickEvent|\\bBukkitRunnable\\b|\\bvoid run\\(\\)$");
+    private static final Pattern JOIN = Pattern.compile("PlayerJoinEvent|PlayerLoginEvent|PlayerSpawnEvent|AsyncPlayerConfigurationEvent|"
+            + "PlayerLoggedInEvent|PlayerConnectionEvent|ServerPlayConnectionEvents\\.JOIN|\\.JOIN\\b");
+    private static final Pattern REGISTER = Pattern.compile("registerEvents\\(|(?<![\\w.])\\w*[Gg]lobal\\w*(?:\\(\\))?\\s*\\.addListener\\(|"
+            + "getGlobalEventHandler\\(\\)\\s*\\.addListener\\(|\\b\\w+Events\\.[A-Z_]+\\.register\\(|EVENT_BUS\\.register\\(|registerListener\\(");
+    private static final Pattern REPEATING = Pattern.compile("runTaskTimer(?:Asynchronously)?\\(|scheduleSyncRepeatingTask\\(|"
+            + "scheduleAsyncRepeatingTask\\(|\\.runAtFixedRate\\(|\\.runTimer\\(|\\.repeat\\(|\\.scheduleAtFixedRate\\(|\\.scheduleWithFixedDelay\\(");
+    private static final Pattern POOL = Pattern.compile("new Timer\\(|Executors\\.new\\w*(?:Scheduled|Thread|Cached|Fixed)\\w*\\(");
+    private static final Pattern STOPS = Pattern.compile("\\.cancel\\(|cancelTasks?\\(|\\.shutdown(?:Now)?\\(|\\.close\\(\\)|\\.purge\\(");
+    private static final Pattern STATE = Pattern.compile("(?:Map|Set)<\\s*(?:UUID|Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
+    private static final Pattern STATE_NAME = Pattern.compile("(?i)score|point|coin|balance|money|level|xp|kill|death|win|stat|progress|rank|quest|stash|home|warp|claim|team|profile|inventor|saved|data|record");
+    private static final Pattern TRANSIENT_NAME = Pattern.compile("(?i)cooldown|cache|temp|pending|session|lock|timer|task|queue|visible|hidden|online|metadata");
+    private static final Pattern PERSISTS = Pattern.compile("saveConfig\\(|\\.save\\(|YamlConfiguration|Files\\.write\\w*\\(|FileWriter|FileOutputStream|Gson|toJson|"
+            + "ObjectOutputStream|DataOutputStream|PersistentDataContainer|PersistentData|\\.getPersistentData|NbtIo|SavedData|PersistentState|"
+            + "DriverManager|\\.store\\(|Codec|setDirty|markDirty|AtomicFile|getConfig\\(\\)\\.set\\(");
+    private static final Pattern FRAMEWORK_SAVE = Pattern.compile("SavedData|PersistentState|PersistentDataContainer|PersistentData|setDirty|markDirty");
+    private static final Pattern SHUTDOWN = Pattern.compile("void onDisable\\s*\\(|SERVER_STOPPING|SERVER_STOPPED|ServerStoppingEvent|ServerStoppedEvent|"
+            + "buildShutdownTask|addShutdownTask|addShutdownHook|onProxyShutdown|ProxyShutdownEvent|void onShutdown");
+    private static final Pattern SAVES = Pattern.compile("(?i)save|store|write|flush|persist|serializ|toJson|dump");
+    private static final Pattern COMMAND = Pattern.compile("boolean onCommand\\(|\\bCommand\\s*\\{?|\\.executes\\(|\\.addSyntax\\(|\\.setDefaultExecutor\\(|"
+            + "\\bexecute\\(\\s*(?:final\\s+)?(?:CommandSender|CommandContext|CommandSourceStack|CommandSource|Player)\\b|BasicCommand");
+    private static final Pattern WORLD_CHANGE = Pattern.compile("\\.setType\\(|\\.setBlockData\\(|\\.setBlock\\(|\\.setBlockState\\(|createExplosion\\(|"
+            + "\\.setTime\\(|\\.setStorm\\(|strikeLightning\\w*\\(|dispatchCommand\\(|\\.setOp\\(|\\.setGameMode\\(|\\.setWeather\\(|"
+            + "\\.spawnEntity\\(|\\.addEntity\\(|\\.setGameRule\\(|\\.setDifficulty\\(|\\.getWorld\\(\\)\\.spawn\\(");
+    private static final Pattern PERMISSION = Pattern.compile("(?i)hasPermission|isOp\\(|permission|\\.requires\\(|setCondition\\(|canUseCommands|hasPermissionLevel|Permissions\\.");
+
+    private record Block(String header, int start, int end) {
+    }
+
+    private volatile List<Finding> open = List.of();
+
+    /** Scans {@code project} and keeps the findings; a project that cannot be read leaves none. */
+    public void scanProject(Path project) {
+        open = scan(project);
+    }
+
+    /** The findings of the last scan for msc_status and dev_cycle; empty when there are none. */
+    public String line() {
+        List<Finding> found = open;
+        if (found.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder("source review (" + found.size() + " finding" + (found.size() == 1 ? "" : "s")
+                + " in your plugin or mod code, from pattern checks; each names its fix; list only):");
+        for (int i = 0; i < found.size(); i++) {
+            if (i == SHOWN) {
+                out.append("\n- ").append(found.size() - SHOWN).append(" more: fix these, then dev_cycle again");
+                break;
+            }
+            Finding f = found.get(i);
+            out.append("\n- ").append(f.where()).append(": ").append(f.problem()).append(". Fix: ").append(f.fix());
+        }
+        return out.toString();
+    }
+
+    public static List<Finding> scan(Path project) {
+        Path src = project.resolve("src").resolve("main");
+        if (!Files.isDirectory(src.resolve("java"))) {
+            return List.of();
+        }
+        List<Finding> out = new ArrayList<>();
+        Map<Path, String> files = new HashMap<>();
+        try (Stream<Path> walk = Files.walk(src.resolve("java"))) {
+            for (Path p : walk.filter(f -> f.toString().endsWith(".java")).limit(MAX_FILES).toList()) {
+                if (Files.size(p) <= MAX_BYTES) {
+                    files.put(p, blank(Files.readString(p, StandardCharsets.UTF_8)));
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            return List.of();
+        }
+        String all = String.join("\n", files.values());
+        boolean yamlPermission = hasYamlPermission(src);
+        for (Map.Entry<Path, String> e : files.entrySet()) {
+            fileChecks(src.relativize(e.getKey()).toString().replace('\\', '/').replaceFirst("^java/", ""), e.getValue(), family(all), yamlPermission, out);
+        }
+        projectChecks(files, all, family(all), out);
+        out.sort((a, b) -> a.where().compareTo(b.where()));
+        return out;
+    }
+
+    private static boolean hasYamlPermission(Path src) {
+        for (String name : new String[] {"plugin.yml", "paper-plugin.yml", "bungee.yml"}) {
+            try {
+                if (Files.readString(src.resolve("resources").resolve(name)).contains("permission:")) {
+                    return true;
+                }
+            } catch (IOException e) {
+                // no such file
+            }
+        }
+        return false;
+    }
+
+    private static void fileChecks(String name, String text, String family, boolean yamlPermission, List<Finding> out) {
+        List<Block> blocks = blocks(text);
+        Matcher b = BLOCKING.matcher(text);
+        while (b.find()) {
+            List<String> headers = enclosing(blocks, b.start());
+            if (headers.stream().noneMatch(h -> ASYNC.matcher(h).find()) && headers.stream().anyMatch(h -> TICK.matcher(h).find())) {
+                out.add(new Finding("blocking", where(name, text, b.start()), "blocking call (" + b.group().replaceAll("[(\\\\]", "")
+                        + ") on the tick thread or in an event handler, which freezes the server while it waits",
+                        "run it " + off(family) + " and hand the result back to the server thread"));
+                break;
+            }
+        }
+        Matcher r = REGISTER.matcher(text);
+        while (r.find()) {
+            if (enclosing(blocks, r.start()).stream().anyMatch(h -> JOIN.matcher(h).find())) {
+                out.add(new Finding("listener-leak", where(name, text, r.start()), "a listener is registered inside a player join handler, "
+                        + "so every join adds another copy", "register it once at startup (onEnable, mod init, server start)"));
+                break;
+            }
+        }
+        Matcher t = REPEATING.matcher(text);
+        while (t.find()) {
+            if (enclosing(blocks, t.start()).stream().anyMatch(h -> JOIN.matcher(h).find())) {
+                out.add(new Finding("task-leak", where(name, text, t.start()), "a repeating task is started in a player join handler, "
+                        + "so every join starts another that nothing stops", "keep one task for all players, or keep the handle and cancel it on quit"));
+                break;
+            }
+        }
+        Matcher w = WORLD_CHANGE.matcher(text);
+        while (w.find()) {
+            if (enclosing(blocks, w.start()).stream().anyMatch(h -> COMMAND.matcher(h).find())
+                    && !yamlPermission && !PERMISSION.matcher(text).find()) {
+                out.add(new Finding("permission", where(name, text, w.start()), "a command changes the world (" + w.group().replaceAll("[(\\\\]", "")
+                        + ") and the file has no permission check, so every player can run it", "add a permission check: " + permission(family)));
+                break;
+            }
+        }
+        Matcher p = POOL.matcher(text);
+        if (p.find() && !STOPS.matcher(text).find()) {
+            out.add(new Finding("task-leak", where(name, text, p.start()), "a timer or thread pool is created and never cancelled or shut down, "
+                    + "so it keeps running after the plugin or mod stops", "shut it down in the stop hook (" + stopHook(family) + ")"));
+        }
+    }
+
+    private static void projectChecks(Map<Path, String> files, String all, String family, List<Finding> out) {
+        // Paper cancels a plugin's tasks itself on disable, so a repeating task is only flagged where each join starts one.
+        Matcher s = STATE.matcher(all);
+        String field = null;
+        while (s.find()) {
+            if (STATE_NAME.matcher(s.group(1)).find() && !TRANSIENT_NAME.matcher(s.group(1)).find()) {
+                field = s.group(1);
+                break;
+            }
+        }
+        if (field == null) {
+            return;
+        }
+        for (Map.Entry<Path, String> e : files.entrySet()) {
+            Matcher m = Pattern.compile("\\b" + field + "\\s*(?:=|;)").matcher(e.getValue());
+            if (!m.find() || !STATE.matcher(e.getValue()).find()) {
+                continue;
+            }
+            String where = where(e.getKey().getFileName().toString(), e.getValue(), m.start());
+            if (!PERSISTS.matcher(all).find()) {
+                out.add(new Finding("state", where, "game state (" + field + ") lives only in memory and is lost at every restart",
+                        "save it to a file or the platform's data store and load it at startup, " + stopHook(family)));
+            } else if (!FRAMEWORK_SAVE.matcher(all).find() && !savesOnShutdown(all)) {
+                out.add(new Finding("state", where, "game state (" + field + ") is saved somewhere but nothing saves it when the server stops, "
+                        + "so changes since the last save are lost", "save it in the stop hook (" + stopHook(family) + ")"));
+            }
+            return;
+        }
+    }
+
+    private static boolean savesOnShutdown(String text) {
+        List<Block> blocks = blocks(text);
+        Matcher m = SHUTDOWN.matcher(text);
+        while (m.find()) {
+            int i = m.end();
+            while (i < text.length() && text.charAt(i) != '{' && text.charAt(i) != ';') {
+                i++;
+            }
+            int to = i;
+            for (Block b : blocks) {
+                if (b.start() == i) {
+                    to = b.end();
+                    break;
+                }
+            }
+            if (SAVES.matcher(text.substring(m.start(), Math.min(text.length(), to + 1))).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The headers of the blocks around {@code pos}, outermost first. */
+    private static List<String> enclosing(List<Block> blocks, int pos) {
+        List<String> out = new ArrayList<>();
+        for (Block b : blocks) {
+            if (b.start() < pos && pos < b.end()) {
+                out.add(b.header());
+            }
+        }
+        return out;
+    }
+
+    /** Every braced block with the statement text before its brace; the text has no comments or strings. */
+    static List<Block> blocks(String text) {
+        List<Block> out = new ArrayList<>();
+        List<int[]> open = new ArrayList<>();
+        List<String> headers = new ArrayList<>();
+        int from = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '{') {
+                open.add(new int[] {i});
+                headers.add(text.substring(from, i).replaceAll("\\s+", " ").trim());
+                from = i + 1;
+            } else if (c == '}' && !open.isEmpty()) {
+                int[] o = open.remove(open.size() - 1);
+                out.add(new Block(headers.remove(headers.size() - 1), o[0], i));
+                from = i + 1;
+            } else if (c == ';') {
+                from = i + 1;
+            }
+        }
+        return out;
+    }
+
+    private static String where(String name, String text, int pos) {
+        int line = 1;
+        for (int i = 0; i < pos; i++) {
+            if (text.charAt(i) == '\n') {
+                line++;
+            }
+        }
+        return name + ":" + line;
+    }
+
+    /** Comments and string or char literal contents become spaces; offsets and line breaks stay. */
+    static String blank(String s) {
+        StringBuilder b = new StringBuilder(s);
+        int i = 0;
+        while (i < b.length()) {
+            char c = b.charAt(i);
+            if (s.startsWith("//", i)) {
+                for (; i < b.length() && b.charAt(i) != '\n'; i++) {
+                    b.setCharAt(i, ' ');
+                }
+            } else if (s.startsWith("/*", i)) {
+                int end = s.indexOf("*/", i + 2);
+                end = end < 0 ? b.length() : end + 2;
+                for (; i < end; i++) {
+                    if (b.charAt(i) != '\n') {
+                        b.setCharAt(i, ' ');
+                    }
+                }
+            } else if (c == '"' || c == '\'') {
+                boolean block = s.startsWith("\"\"\"", i);
+                int end = i + (block ? 3 : 1);
+                while (end < b.length() && !(block ? s.startsWith("\"\"\"", end) : s.charAt(end) == c)) {
+                    end += s.charAt(end) == '\\' ? 2 : 1;
+                    if (!block && end < s.length() && s.charAt(end) == '\n') {
+                        break;
+                    }
+                }
+                for (int k = i + 1; k < Math.min(end, b.length()); k++) {
+                    if (b.charAt(k) != '\n') {
+                        b.setCharAt(k, ' ');
+                    }
+                }
+                i = end + (block ? 3 : 1);
+            } else {
+                i++;
+            }
+        }
+        return b.toString();
+    }
+
+    private static String family(String all) {
+        return all.contains("net.minestom") ? "minestom" : all.contains("net.neoforged") ? "neoforge"
+                : all.contains("net.minecraftforge") ? "forge" : all.contains("net.fabricmc") || all.contains("org.quiltmc") ? "fabric"
+                : all.contains("org.bukkit") || all.contains("io.papermc") ? "paper" : "";
+    }
+
+    private static String off(String family) {
+        return switch (family) {
+            case "paper" -> "off the main thread (Bukkit.getScheduler().runTaskAsynchronously, Folia getAsyncScheduler().runNow)";
+            case "fabric", "neoforge", "forge" -> "off the server thread (CompletableFuture.supplyAsync) and apply the result with server.execute(...)";
+            case "minestom" -> "on a virtual thread or CompletableFuture.runAsync and apply the result in a scheduler task";
+            default -> "on another thread";
+        };
+    }
+
+    private static String permission(String family) {
+        return switch (family) {
+            case "paper" -> "sender.hasPermission(\"yourplugin.cmd\") or Brigadier .requires(...), and declare it in plugin.yml";
+            case "fabric", "neoforge", "forge" -> "Brigadier .requires(source -> source.hasPermission(2)) on the command";
+            case "minestom" -> "a command condition (setCondition) or a check of the sender's own permission";
+            default -> "a permission or operator check before the change";
+        };
+    }
+
+    private static String stopHook(String family) {
+        return switch (family) {
+            case "paper" -> "onDisable";
+            case "fabric" -> "ServerLifecycleEvents.SERVER_STOPPING";
+            case "neoforge", "forge" -> "ServerStoppingEvent";
+            case "minestom" -> "SchedulerManager.buildShutdownTask";
+            default -> "the platform's shutdown hook";
+        };
+    }
+}

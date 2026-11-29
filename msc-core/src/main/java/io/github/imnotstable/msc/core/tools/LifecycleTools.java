@@ -115,6 +115,8 @@ public final class LifecycleTools {
                 args -> {
                     // A code change: objectives reached before it must be reached again (ADR 0132).
                     world.objectives().codeChanged();
+                    // Read the source first: the review is a list, it never fails or blocks the build (ADR 0133).
+                    world.sources().scanProject(args.path("project", ".", config.inWorkspace()));
                     return withOpenReviews(cycle.run(args), world);
                 });
         registry.add("server_logs",
