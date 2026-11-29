@@ -9,6 +9,8 @@ import net.kyori.adventure.text.Component;
 import org.geysermc.mcprotocollib.protocol.data.game.BossBarColor;
 import org.geysermc.mcprotocollib.protocol.data.game.BossBarDivision;
 import org.geysermc.mcprotocollib.protocol.data.game.chat.ChatFilterType;
+import org.geysermc.mcprotocollib.protocol.data.game.chat.numbers.BlankFormat;
+import org.geysermc.mcprotocollib.protocol.data.game.chat.numbers.FixedFormat;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.CollisionRule;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.NameTagVisibility;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.ObjectiveAction;
@@ -259,16 +261,28 @@ class HudTest {
         h.accept(new ClientboundSetTitleTextPacket(Component.text("Round 2")));
         h.accept(new ClientboundSetActionBarTextPacket(Component.text("Go")));
         List<String> hotbar = List.of("bow", "", "", "", "", "", "", "", "");
-        Screen on = h.screen("world", 1, 2.62, 3, 90, 10, hotbar, 0);
-        assertThat(on.sidebar()).containsExactly("Game", "Kills 3");
+        Screen on = h.screen("world", 1, 2.62, 3, 90, 10, hotbar, 0, List.of());
+        assertThat(on.sidebar()).containsExactly(new Screen.Row("Game", null), new Screen.Row("Kills", "3"));
         assertThat(on.bossBars()).containsExactly(new Screen.Bar("Boss", 0.5f));
         assertThat(on.title()).isEqualTo("Round 2");
         assertThat(on.actionBar()).isEqualTo("Go");
         assertThat(on.summary()).isEqualTo("sidebar 1 line, 1 boss bar, title shown, action bar shown");
         now.addAndGet(6_000_000_000L); // past the default 5 s title and the 3 s action bar
-        Screen later = h.screen("world", 1, 2.62, 3, 90, 10, hotbar, 0);
+        Screen later = h.screen("world", 1, 2.62, 3, 90, 10, hotbar, 0, List.of());
         assertThat(later.title()).isNull();
         assertThat(later.actionBar()).isNull();
         assertThat(later.summary()).isEqualTo("sidebar 1 line, 1 boss bar");
+    }
+
+    @Test
+    void sidebarScoresFollowTheirNumberFormat() {
+        Hud h = new Hud();
+        h.accept(new ClientboundSetObjectivePacket("side", ObjectiveAction.ADD, Component.text("Game"),
+                ScoreType.INTEGER, BlankFormat.INSTANCE));
+        h.accept(new ClientboundSetDisplayObjectivePacket(ScoreboardPosition.SIDEBAR, "side"));
+        h.accept(new ClientboundSetScorePacket("Blank", "side", 3));
+        h.accept(new ClientboundSetScorePacket("Fixed", "side", 2).withNumberFormat(new FixedFormat(Component.text("ok"))));
+        assertThat(h.screen("world", 0, 0, 0, 0, 0, List.of(), 0, List.of()).sidebar()).containsExactly(
+                new Screen.Row("Game", null), new Screen.Row("Blank", null), new Screen.Row("Fixed", "ok"));
     }
 }

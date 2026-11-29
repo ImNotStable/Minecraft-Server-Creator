@@ -290,6 +290,15 @@ class MinestomEndToEndTest {
                                             net.kyori.adventure.bossbar.BossBar.Color.RED,
                                             net.kyori.adventure.bossbar.BossBar.Overlay.PROGRESS));
                                     p.sendActionBar(net.kyori.adventure.text.Component.text("Score 10"));
+                                    // In front of the view's look 45 (towards -x, +z): a zombie and a named villager.
+                                    var at = p.getPosition();
+                                    new net.minestom.server.entity.Entity(net.minestom.server.entity.EntityType.ZOMBIE)
+                                            .setInstance(p.getInstance(), at.add(-4, 0, 5));
+                                    var shop = new net.minestom.server.entity.Entity(
+                                            net.minestom.server.entity.EntityType.VILLAGER);
+                                    shop.setCustomName(net.kyori.adventure.text.Component.text("Shopkeeper"));
+                                    shop.setCustomNameVisible(true);
+                                    shop.setInstance(p.getInstance(), at.add(-7, 0, 4));
                                 });
 
                         // Minecraft Server Creator's agent"""));
@@ -298,7 +307,8 @@ class MinestomEndToEndTest {
                 new String[] {"wait 20", "look 45 15", "view"}, "name", "MscView", "leave", true);
         assertThat(seen.image()).as("an image").isTrue();
         assertThat(seen.text()).contains("view: 512x288, sidebar 2 lines, 1 boss bar")
-                .contains("; approximate client screen: blocks as at the end of this call, no entities")
+                .contains("; approximate client screen: blocks as at the end of this call, entities as this client")
+                .contains("\nmarkers: ").contains("zombie").contains("villager \"Shopkeeper\"")
                 .contains("saved: ");
         String saved = seen.text().lines().filter(l -> l.startsWith("saved: ")).findFirst().orElseThrow()
                 .substring("saved: ".length()).strip();

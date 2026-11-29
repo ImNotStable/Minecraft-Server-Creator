@@ -694,10 +694,24 @@ public final class TestPlayer implements Bot {
         return List.copyOf(views);
     }
 
+    /** Entities within this many blocks of the eye are in a view, at most {@link #VIEW_ENTITIES} of them. */
+    static final double VIEW_REACH = 48;
+    static final int VIEW_ENTITIES = 64;
+
     /** The view action: what is on screen now, kept for the core to render; its summary is the step's result. */
     synchronized Screen screen() {
-        Screen shot = hud.screen(view == null ? null : view.world(), body.x, body.y + 1.62, body.z, yaw, pitch,
-                inventory.hotbar(), inventory.held());
+        double eyeY = body.y + 1.62;
+        // What this client was sent, so packet-only NPCs and holograms show too; the player itself is left out.
+        List<Screen.Entity> near = entities.entrySet().stream().filter(e -> e.getKey() != entityId)
+                .map(Map.Entry::getValue)
+                .map(t -> Map.entry(t, Math.sqrt(Math.pow(t.x() - body.x, 2) + Math.pow(t.y() - eyeY, 2)
+                        + Math.pow(t.z() - body.z, 2))))
+                .filter(e -> e.getValue() <= VIEW_REACH).sorted(Map.Entry.comparingByValue()).limit(VIEW_ENTITIES)
+                .map(e -> new Screen.Entity(e.getKey().type(), e.getKey().name(), e.getKey().x(), e.getKey().y(),
+                        e.getKey().z()))
+                .toList();
+        Screen shot = hud.screen(view == null ? null : view.world(), body.x, eyeY, body.z, yaw, pitch,
+                inventory.hotbar(), inventory.held(), near);
         views.add(shot);
         return shot;
     }

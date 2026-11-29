@@ -33,6 +33,8 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.play
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.border.ClientboundInitializeBorderPacket;
 import org.geysermc.mcprotocollib.protocol.data.game.item.ItemStack;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.inventory.ClientboundContainerSetContentPacket;
+import org.geysermc.mcprotocollib.protocol.data.game.entity.type.EntityType;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundAddEntityPacket;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -545,5 +547,14 @@ class TestPlayerTest {
         assertThat(p.status()).contains("health 15.0, food 20");
         p.receive(new ClientboundSetHealthPacket(-1, 20, 5));
         assertThat(p.status()).contains("health -1.0 (below 0: the server sent it)");
+    }
+
+    @Test
+    void aViewHoldsTheTrackedEntitiesNearTheEyeButNotThePlayer() {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5); // entity id 0 until a login says otherwise
+        p.receive(new ClientboundAddEntityPacket(0, java.util.UUID.randomUUID(), EntityType.PLAYER, 0.5, 1, 0.5, 0, 0, 0));
+        p.receive(new ClientboundAddEntityPacket(7, java.util.UUID.randomUUID(), EntityType.ZOMBIE, 0.5, 1, 10.5, 0, 0, 0));
+        p.receive(new ClientboundAddEntityPacket(8, java.util.UUID.randomUUID(), EntityType.COW, 60.5, 1, 0.5, 0, 0, 0));
+        assertThat(p.screen().entities()).containsExactly(new Screen.Entity("zombie", null, 0.5, 1, 10.5));
     }
 }
