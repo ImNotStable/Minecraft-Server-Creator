@@ -34,6 +34,8 @@ public final class OpenReviews {
      * percentages called a village's fields stalled while its floating blocks went 80, 20, 3 (ADR 0119).
      */
     private static final Pattern PERCENT = Pattern.compile("(?:fix first: |; )\\d+\\) [^:;]+: (\\d+)");
+    /** Failing texture and pack reviews (ADR 0131). */
+    private final Map<String, List<String>> textures = new LinkedHashMap<>();
     private final Map<Region, int[]> streaks = new java.util.HashMap<>();
     private final Map<Region, List<String>> lastFixes = new java.util.HashMap<>();
 
@@ -328,13 +330,15 @@ public final class OpenReviews {
      */
     public synchronized String count() {
         int never = neverReviewed().size();
+        String packs = textures.isEmpty() ? "" : textures.size() + (textures.size() == 1 ? " texture or pack review"
+                : " texture or pack reviews") + " still failing";
         if (open.isEmpty() && never == 0) {
-            return "";
+            return packs.isEmpty() ? "" : packs + " (msc_status lists them): the work is not done";
         }
         String failing = open.size() + (open.size() == 1 ? " review" : " reviews") + " still failing";
         String unseen = never + (never == 1 ? " build" : " builds") + " never reviewed";
         return (never == 0 ? failing : open.isEmpty() ? unseen : failing + ", " + unseen)
-                + " (msc_status lists them): the work is not done";
+                + (packs.isEmpty() ? "" : ", " + packs) + " (msc_status lists them): the work is not done";
     }
 
     /** Failing reviews at which building elsewhere stops until one is fixed (ADR 0108). */
@@ -364,7 +368,7 @@ public final class OpenReviews {
     public synchronized String line() {
         List<Region> never = neverReviewed();
         if (open.isEmpty() && never.isEmpty()) {
-            return "";
+            return textureLines();
         }
         StringBuilder out = new StringBuilder(open.isEmpty() ? "builds never reviewed (" + never.size() + "; the work "
                 + "is not done until each is reviewed and passes):" : "reviews still failing (" + open.size() + "; the "
@@ -391,6 +395,39 @@ public final class OpenReviews {
         if (same.size() > 1) {
             out.append("\nre-check them in one call: world_summary world=").append(world).append(" region=\"")
                     .append(String.join("; ", same)).append("\" review=true");
+        }
+        String packs = textureLines();
+        return packs.isEmpty() ? out.toString() : out.append('\n').append(packs).toString();
+    }
+
+    /**
+     * Texture and pack reviews still failing (ADR 0131), by what they judged ("texture msc:item/ruby", "pack"). List
+     * only: they never close the build gate. An empty {@code fixes} passes the review.
+     */
+    public synchronized void recordTexture(String what, List<String> fixes) {
+        if (fixes.isEmpty()) {
+            textures.remove(what);
+        } else {
+            textures.put(what, List.copyOf(fixes));
+        }
+    }
+
+    /** A review of the whole pack settles every texture review at once: only {@code failing} stays open. */
+    public synchronized void replaceTextures(Map<String, List<String>> failing) {
+        textures.clear();
+        failing.forEach(this::recordTexture);
+    }
+
+    private String textureLines() {
+        if (textures.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder("texture and pack reviews still failing (" + textures.size() + "; fix, "
+                + "then texture_view and pack check=true):");
+        textures.entrySet().stream().limit(SHOWN).forEach(e -> out.append("\n- ").append(e.getKey()).append(": ")
+                .append(String.join(", ", e.getValue())));
+        if (textures.size() > SHOWN) {
+            out.append("\n- ").append(textures.size() - SHOWN).append(" more");
         }
         return out.toString();
     }
