@@ -13,9 +13,12 @@ this measures and points, it generates nothing.
 1. `msc_status guide=<g> section=<NAME>` returns one section (its heading up to the first ` (` or colon, matched
    case-insensitively, e.g. `DETAIL PASS`). An unknown name lists the section names in one line. `section` and `page`
    together are refused.
-2. Each finding in a build or land review (`world_summary review=true`) ends with `(guide build/DETAIL PASS)`: the
-   section that teaches its fix, from a prefix table in `BuildReview`. A finding with no entry points to
-   `build/DONE MEANS`. `GuidesTest` checks every table entry names a real section.
+2. A build or land review (`world_summary review=true`) ends with `guides: build/DETAIL PASS, build/LAND FIRST`: each
+   section that teaches a fix, once, from a prefix table in `BuildReview` (a finding costs no extra characters, and
+   runs make many reviews). A finding with no entry points to `build/DONE MEANS`. `GuidesTest` checks every table entry
+   names a real section; `ReviewFixtures` runs the `BuildReviewTest` and `LandReviewTest` fixtures and fails if any
+   fix falls to `build/DONE MEANS`. Scope: build and land findings only; texture, objective and source findings have
+   no pointer yet.
 3. List only: the suffix is added when the review prints; it changes no number, verdict or gate, and the stall check
    reads the finding labels, not the suffix.
 
