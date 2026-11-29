@@ -1,4 +1,4 @@
-# ADR 0148: A game field scores code and looks offline, rendering each run's live Minestom world
+# ADR 0149: A game field scores code and looks offline, rendering each run's live Minestom world
 
 Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 25 (card MSC-31), within the from-scratch rule
 (ADR 0106): it measures, it generates nothing. Implements ADR 0144 item 4; mirrors ADR 0134 (village field) and ADR
@@ -23,13 +23,16 @@ Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 25 (card M
 2. `msc-bench game <review|pairs|score> <field.json>` (`GameBenchmark`, `GameReview`, `GameField`). The field is the
    village one without `briefArea`, each run naming `results` (a run folder's `results.jsonl`) and `attempt` (its
    folder under `attempts/game-brief/`).
-3. `review`, per run, on a copy of the attempt's workspace: copy `build/libs/arena-1.0.0.jar` (the jar the play checks
-   started) to `run/server.jar`, so `server_start` rebuilds nothing; code from `msc_status source=true`, 10 less 2 per
-   finding, at least 0; `server_start`, `player_test` `wait 60` `leave=true` for the join position and yaw; then
-   `world_render` of a fixed box, 96 by 96 around the join position and from 24 below the feet to 39 above, as
-   `render.png` (iso, 1024 px, entities on), and of the same box from the player's eyes (`eye x,y+1.62,z yaw N pitch 15`)
-   as `eye.png`; `server_stop`. `evidence.json` holds the findings, the play points read from the attempt's checks
-   (build 5, HUD 10, idle loss 10, restart 10, playthrough win 20, by check name) and both images' SHA-256.
+3. `review`, per run, on a copy of the attempt's workspace: copy `build/libs/arena-<scaffold version>.jar` (the jar the
+   play checks started, at `Workspaces.SCAFFOLD_VERSION`) to `run/server.jar`, so `server_start` rebuilds nothing; code
+   from `msc_status source=true`, 10 less 2 per finding, at least 0; `server_start`, `player_test` `wait 60`
+   `leave=true` for the join position and yaw; then `world_render` of a fixed box, 96 by 96 around the join position and
+   from 24 below the feet to 39 above, as `render.png` (iso, 1024 px, entities on), and of the same box from the
+   player's eyes (`eye x,y+1.62,z yaw N pitch 15`) as `eye.png`; `server_stop`. `evidence.json` holds the findings, the
+   play points read from the attempt's checks (build 5, HUD 10, idle loss 10, restart 10, playthrough win 20, by check
+   name) and both images' SHA-256. The views are where the player stands 3 seconds after joining (after a teleport into
+   an arena, say), not the first tick. An attempt whose check names differ from `GameReview.PLAY` is refused, so a
+   reworded check cannot silently score 0; a test pins `PLAY` to the shipped `task.json`.
 4. `pairs` is `BlindPairs` with the game question and `eye.png` as the second image (it now takes both; the village
    field passes its own). Votes are imported exactly as for villages. The packet folder is `msc-packets-*`, so a judge
    sees no field kind in it.
@@ -47,6 +50,7 @@ Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 25 (card M
   0134's review judged no identity leak.
 - A run whose game never built has no jar to render: `review` refuses it, naming the jar, and it is left out of the
   field (it scores play only, from its checks).
-- The jar name is the game-brief check's at scaffold version 1.0.0; a brief that changes either changes `GameReview.JAR`.
+- The jar name is the game-brief check's (`arena-{scaffoldVersion}.jar`); a brief that renames the project changes
+  `GameReview.JAR`.
 - The bot's position line is `String.format` in the default locale; on a machine whose locale writes decimal commas
   `review` refuses with "player_test reported no position" rather than reading a wrong one.

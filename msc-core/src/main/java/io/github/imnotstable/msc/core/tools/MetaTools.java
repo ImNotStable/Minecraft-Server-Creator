@@ -132,7 +132,7 @@ public final class MetaTools {
                         throw new ToolException("give one of guide, plan, objectives, builds, source or stats");
                     }
                     if (args.bool("source", false)) {
-                        // A list only (ADR 0133): it leaves dev_cycle's last review as it was (ADR 0148).
+                        // A list only (ADR 0133): it leaves dev_cycle's last review as it was (ADR 0149).
                         Path project = config.workspace();
                         if (!Files.isDirectory(project.resolve("src").resolve("main").resolve("java"))) {
                             return "source review: no src/main/java in " + project;

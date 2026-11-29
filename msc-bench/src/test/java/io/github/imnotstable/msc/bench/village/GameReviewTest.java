@@ -5,9 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import io.github.imnotstable.msc.bench.check.Check;
 import io.github.imnotstable.msc.bench.check.CheckResult;
 import io.github.imnotstable.msc.bench.run.ResultsFile;
 import io.github.imnotstable.msc.bench.run.RunRecord;
+import io.github.imnotstable.msc.bench.task.TaskLoader;
+import io.github.imnotstable.msc.buildlogic.RepoFiles;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,7 +20,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The game field's review steps with a fake core (ADR 0148): no server, no model. */
+/** The game field's review steps with a fake core (ADR 0149): no server, no model. */
 class GameReviewTest {
     @TempDir Path dir;
     private static final Gson JSON = new Gson();
@@ -76,6 +79,23 @@ class GameReviewTest {
         assertThat(evidence.won()).isFalse();
         assertThat(evidence.renderSha256()).isEqualTo(GameReview.sha256(dir.resolve("render.png")))
                 .isEqualTo(evidence.eyeSha256());
+    }
+
+    @Test void playPointsNameTheShippedGameBriefChecksInOrder() throws IOException {
+        assertThat(TaskLoader.load(RepoFiles.dir("bundledTasks", "msc-bench/tasks").resolve(GameField.TASK)).checks())
+                .extracting(Check::name).containsExactlyElementsOf(GameReview.PLAY.keySet());
+        assertThat(GameReview.PLAY.values().stream().mapToInt(Integer::intValue).sum()).isEqualTo(55);
+        assertThat(GameReview.JAR).isEqualTo("build/libs/arena-1.0.0.jar");
+    }
+
+    @Test void refusesAnAttemptWhoseChecksNoLongerMatchThePlayPoints() {
+        RunRecord renamed = new RunRecord(GameField.TASK, "game", "toolset", 1, "", true, 0, false, 0, null, null, null,
+                List.of(CheckResult.pass("project builds", "")));
+        VillageReview.Tools core = (name, args) -> name.equals("world_render")
+                ? JSON.toJsonTree(List.of(Map.of("type", "image", "mimeType", "image/png", "data", "AQI="))).getAsJsonArray()
+                : text(name.equals("msc_status") ? "source review: no findings" : "MscTester at 0.50,-60.00,0.50 yaw 0 pitch 0");
+        assertThatThrownBy(() -> GameReview.collect(new GameField.Run("west", "first", dir.resolve("results.jsonl"),
+                "toolset-1"), dir, renamed, dir, core)).hasMessageContaining("differ from GameReview.PLAY");
     }
 
     @Test void codeIsTenLessTwoPerFindingAndNeverBelowZero() throws IOException {

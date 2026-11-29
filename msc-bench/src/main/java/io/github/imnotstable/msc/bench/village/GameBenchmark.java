@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** The game field step (ADR 0148): code and looks for game-brief runs, beside the play the task bench scored. */
+/** The game field step (ADR 0149): code and looks for game-brief runs, beside the play the task bench scored. */
 public final class GameBenchmark {
     private GameBenchmark() {}
 

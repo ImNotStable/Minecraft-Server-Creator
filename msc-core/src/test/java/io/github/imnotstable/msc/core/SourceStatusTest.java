@@ -9,7 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** msc_status source=true: dev_cycle's source review without a build, for the bench's game field (ADR 0148). */
+/** msc_status source=true: dev_cycle's source review without a build, for the bench's game field (ADR 0149). */
 class SourceStatusTest {
     @TempDir
     Path workspace;

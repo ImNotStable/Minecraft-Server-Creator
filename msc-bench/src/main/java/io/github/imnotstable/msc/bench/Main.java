@@ -54,7 +54,7 @@ import java.util.Objects;
  * diff &lt;beforeRunDir&gt; &lt;afterRunDir&gt;      compare two runs' results.jsonl (ADR 0143); exits {@link #FAILED} on a
  *                                        regression
  * village|game &lt;review|pairs|score&gt; &lt;field.json&gt;
- *                                        offline field steps: villages (ADR 0134), game-brief code and looks (ADR 0148)
+ *                                        offline field steps: villages (ADR 0134), game-brief code and looks (ADR 0149)
  * --tasks-dir defaults to tasks, --config to bench.json, --out to ~/.msc/bench-runs (or &lt;temp&gt;/msc-bench-runs
  * when the home folder is inside a repository; it must be outside any repository or CLAUDE.md folder). Each command
  * takes only its own flags, each at most once ({@link CommandLine}).

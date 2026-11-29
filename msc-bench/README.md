@@ -136,7 +136,7 @@ redirect the output to keep it.
 ### Game field
 
 `game <review|pairs|score> <field.json>` scores the parts of a `game-brief` run that `run` cannot (ADR 0144 item 4,
-[ADR 0148](../msc-docs/docs/adr/0148-game-field-step.md)): code 10 and looks 25, beside the play 55 its checks gave. It
+[ADR 0149](../msc-docs/docs/adr/0149-game-field-step.md)): code 10 and looks 25, beside the play 55 its checks gave. It
 mirrors the offline village field (`msc-docs/docs/model-benchmark-2026-11.md`): the same field file, except each run
 names its run folder's `results.jsonl` and attempt folder instead of a workspace and log, and there is no `briefArea`.
 
@@ -153,7 +153,7 @@ names its run folder's `results.jsonl` and attempt folder instead of a workspace
 ```
 
 1. `review` copies `attempts/game-brief/<attempt>/workspace` beside the results file (never touching it), puts the
-   `build/libs/arena-1.0.0.jar` the play checks built in the copy's `run/server.jar`, and starts the pinned core on the
+   `build/libs/arena-{scaffoldVersion}.jar` the play checks built in the copy's `run/server.jar`, and starts the pinned core on the
    copy. Code: `msc_status source=true` (ADR 0133's source review without a build), 10 less 2 per finding, at least 0.
    Looks: `server_start` (no build; Minestom needs no EULA), `player_test` `wait 60` with `leave=true` for the join
    position and yaw, then `world_render` of a fixed 96 by 96 box around that position (24 below the feet, 39 above) as

@@ -14,7 +14,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * A game field (ADR 0148): the village field's core, judges and output, with each run named by its task bench
+ * A game field (ADR 0149): the village field's core, judges and output, with each run named by its task bench
  * {@code results.jsonl} and attempt folder instead of a saved workspace and log. Paths are relative to the field file.
  */
 record GameField(Path coreLib, Path output, List<Run> runs, List<String> judges, List<String> extraPairs, Path judgements) {

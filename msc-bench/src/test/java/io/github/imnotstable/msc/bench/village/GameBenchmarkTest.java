@@ -17,7 +17,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The game field's pairs and score (ADR 0148), on saved evidence: no server, no model. */
+/** The game field's pairs and score (ADR 0149), on saved evidence: no server, no model. */
 class GameBenchmarkTest {
     @TempDir Path dir;
     private static final Gson JSON = new Gson();

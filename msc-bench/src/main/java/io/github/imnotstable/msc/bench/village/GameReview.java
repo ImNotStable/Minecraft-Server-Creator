@@ -23,15 +23,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The game field's review of each run (ADR 0148): source review on a copy of the workspace, then renders of the live
+ * The game field's review of each run (ADR 0149): source review on a copy of the workspace, then renders of the live
  * Minestom world around where a player joins, and the play points the task bench's checks gave the attempt.
  */
 final class GameReview {
     private GameReview() {}
 
     private static final Gson JSON = new Gson();
-    /** The jar the game-brief play checks started, at the bench's scaffold version: the one these renders show. */
-    static final String JAR = "build/libs/arena-1.0.0.jar";
+    /** The jar the game-brief play checks started ({@code arena-{scaffoldVersion}.jar}): the one these renders show. */
+    static final String JAR = "build/libs/arena-" + Workspaces.SCAFFOLD_VERSION + ".jar";
     /** Play points per game-brief check (ADR 0144 item 4); the last one is the win. */
     static final Map<String, Integer> PLAY = playPoints();
     static final String WIN = "the game's own playthrough wins a round";
@@ -151,14 +151,16 @@ final class GameReview {
         VillageReview.image(tools.call("world_render", Map.of("region", region, "view",
                 String.format(Locale.ROOT, "eye %.2f,%.2f,%.2f yaw %d pitch 15", x, y + 1.62, z, yaw), "size", 1024,
                 "entities", true)), eye);
+        // A reworded check would silently score 0 and cap every run, so a mismatch stops the review instead.
+        if (!record.checks().stream().map(CheckResult::name).toList().equals(List.copyOf(PLAY.keySet()))) {
+            throw new IOException(GameField.TASK + " checks in " + run.results() + " for " + run.attempt()
+                    + " differ from GameReview.PLAY; update it to the task's checks");
+        }
         Map<String, Integer> play = new LinkedHashMap<>();
         boolean won = false;
         for (CheckResult check : record.checks()) {
-            Integer points = PLAY.get(check.name());
-            if (points != null) {
-                play.put(check.name(), check.passed() ? points : 0);
-                won |= check.passed() && WIN.equals(check.name());
-            }
+            play.put(check.name(), check.passed() ? PLAY.get(check.name()) : 0);
+            won |= check.passed() && WIN.equals(check.name());
         }
         Evidence evidence = new Evidence(run.label(), run.builder(), core.toString(), run.attempt(), findings, source,
                 Math.max(0, 10 - 2 * findings), play, won, String.format(Locale.ROOT, "%.2f,%.2f,%.2f yaw %d", x, y, z, yaw),

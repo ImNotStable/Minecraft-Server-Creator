@@ -24,7 +24,7 @@ import java.util.Set;
 /**
  * Offline ballots. Only the four anonymous images and the question go to a judge, in a temporary folder outside the
  * field output (which holds labels and builders). A vote counts only for the exact images and question it judged.
- * The village and game fields (ADR 0134, ADR 0148) differ only in the question and the second image.
+ * The village and game fields (ADR 0134, ADR 0149) differ only in the question and the second image.
  */
 final class BlindPairs {
     private static final Gson JSON = new Gson();
