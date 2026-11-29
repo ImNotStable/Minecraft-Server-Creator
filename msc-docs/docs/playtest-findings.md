@@ -16,6 +16,13 @@ Triaged against main on 2026-11-29; every other item below is Fixed or Dropped.
 - Hollowroot 10 (rest): `goto` keeps walking after a server teleport and reports it as a fall; `tp` is sent as a
   vanilla command, which Minestom does not have.
 
+- Lanternfall 1: build dry runs miss collateral damage from weathering and smoothing.
+- Lanternfall 2: saved schematic edits can leave the running Minestom map stale.
+- Lanternfall 3: schematic-load guidance leaves a silent Minestom startup stall.
+- Lanternfall 4: the Minestom playtest timeline reports zero server ticks.
+- Lanternfall 5: a batched playthrough returns only the last view.
+- Lanternfall 6: spatial tools use different arguments for their regions.
+
 Next playtest: Lanternfall (proposal 50).
 
 ## Where the time went
@@ -251,3 +258,82 @@ three times, and progress was lost on every reconnect.
 
 Not checked: how it looks in a real client, and multiplayer (beetle waves and the Warden are shared, the other trials
 are per player). graphify and ponytail run only on the owner's PC and were not reachable from this cloud thread.
+
+## Build playtest: Lanternfall on Minestom (2026-11-29)
+
+A solo build playtest on Flux using Claude Code with Sonnet 5.5 and the MSC plugin installed from main `e0871012`.
+The playtester started in a fresh workspace with the build brief and used the scaffolded project's files and MSC tools.
+`MSC_CLIENT_JAR` was unset (no). The headless views use MSC's approximate renderer.
+
+Lanternfall is a roughly 60×60 hill above a lake, with three lantern posts up the path to a ruined shrine. The bot
+joined, received the Lantern Key, walked the route, lit all three posts, saw the completion title, and reached the
+hidden room at y=-41 after the final restart. The game loop passed. The shrine's final review still had three findings.
+
+| | Hollowroot | Lanternfall |
+|---|---|---|
+| Start to finished playtest | 25 min | 13 min 59 s to Claude exit, 13 min 31 s to the bot reaching the room |
+| MSC calls | 120 | 108. Top six were 22 `build_batch`, 19 `player_test`, 13 `world_render`, 9 `world_slice`, 8 `world_heightmap`, 7 `dev_cycle`. |
+| Errors and refusals | 3 errors | 5 tool errors, including the scaffold, setup and start rejections. No permission refusals. Two additional failed dev cycles and four `walk` steps that reported no route for the requested feet block. |
+| Tool time | 633 s, 512 s in `player_test` | 382.1 s summed call-to-result time (378.0 s in MSC's log). Slowest were `dev_cycle` at 181.9 s and 33.0 s, then `player_test` at 28.1 s and 25.7 s. `player_test` took 117.6 s in all. |
+| Result text | 80k chars, 49k from `player_test` | 71,761 chars, 19,381 from `player_test`. Largest were the game guide (5,740), build guide page 2 (4,730), build guide page 1 (3,916), and first shrine review (2,418). Image references count as text. The 31 images themselves do not. |
+| Building and textures | 6 `build_batch` calls, 5 `texture` calls | 22 batches (20 edits, one dry run, one rejected), 93,147 reported placements and 77,624 changes across edits, including overwrites and air. Three `texture` calls and two `pack` calls. |
+| Dev cycles | 11 | 7 total. One red compile showed the exact checked exception and source line. One red startup timed out with an empty log. No assertion went red. |
+
+**What worked.** Heightmaps, slices and renders helped the playtester reshape the hillside and align the path and posts.
+The first spawn view looked straight into dirt. The playtester moved spawn, cut a landing and added a guide lantern.
+The final spawn view showed the path and guide lantern, while the hill hid the shrine until partway up. The altar
+view showed the completion title and amber-veined bricks. The bot got to the room at `4.57,-41.00,-11.51` with
+20.0 health. The pack's final version passed lint and texture review, and the bot downloaded all 1,600 bytes with
+a matching hash. The shrine review improved from six findings to three (speckled roof 34%, bare base 64% and two
+floating blocks). The tester did not run a whole-land review. The session detached successfully and the run supervisor
+then stopped the server and pack host.
+
+**Findings, worst first.** Evidence numbers refer to lines in the playtest transcript.
+
+1. **Open. Build previews miss damage to gameplay blocks.** `build_batch` dry-ran the shrine with aggregate counts
+   (line 174), yet a later `world_slice` showed the candle at y=-36 instead of its authored y=-34
+   (lines 178–179, 489). The tester traced the shifted altar to `weather break=`. A wide batch with three `smooth`
+   passes also crossed the lantern posts, which had to be rebuilt (lines 407–408, 436–437). The broken altar
+   delayed entry until it was rebuilt (lines 530–531, 562). Fix area: show removals and moved blocks in dry runs
+   per step, and document how to exclude gameplay blocks when weathering or smoothing a built area.
+2. **Open. Saved map edits can leave the running Minestom world stale.** After `structure_save` saved a revised map,
+   `dev_cycle` kept the running world because the jar was unchanged (lines 539–548). The tester had to stop and start
+   manually. The stop still said 26 blocks were gone and asked for another save even though the saved bounds covered
+   those edits (lines 551–554). Fix area: detect changes to external schematics on a dev cycle and use saved bounds to
+   distinguish protected edits from unsaved ones before shutdown.
+3. **Open. Schematic-load guidance leads to a silent Minestom startup stall.** The generated standard library index
+   omitted `IOException` from `Structures.place` (line 50), which cost a compile retry (line 311).
+   Waiting for `Structures.place(...).join()` before `server.start` then returned “server not ready after 180s”
+   with no logs (lines 324, 331). Moving the load after start recovered. The next cycle spent another 30.1 s
+   stopping the stuck process (lines 335–339). Fix area: show the checked exception and chunk-loading order in the
+   API index and Minestom startup guide, and surface a startup phase when the console is empty.
+4. **Open. The Minestom playtest timeline always reported zero server ticks.** Every `player_test` result said
+   `0 server ticks`, including a 26.8 s route with the title at 21.8 s (line 608). The wall-clock timeline was usable.
+   Fix area: report elapsed Minestom ticks from the agent, or show that the counter is unavailable.
+5. **Open. A batched playthrough returns only its last view.** The final run asked for four views and returned
+   only the hidden-room image. The playtester made separate spawn and halfway calls (lines 607–608, 613–616).
+   The caption further says blocks are sampled at the end of the call, so an earlier snapshot could not show
+   them as they were at that step. Fix area: make view timing clear in the action help and return per-step images
+   within a bounded limit.
+6. **Open. World-region argument names vary between tools.** `world_heightmap region=...` was rejected and worked
+   on retry with `area=...` (lines 67–71). `world_render`, `world_slice` and `world_summary` use `region`.
+   Fix area: accept a consistent argument name or show the distinction in the brief tool descriptions.
+
+**Probe results.**
+
+| Probe | Result | Evidence |
+|---|---|---|
+| #142 / #145 / #147 | Works for join, rejoin and dev teleport. UUID unverified. | `fresh` rejoined MscTester and received the kit and pack (line 347). `tp -4.5,-44,8.5` moved the bot and printed the confirmation (line 393). The trace did not record both UUIDs. |
+| #151 / p44 | Unexercised. | No `[unloaded-chunk]` finding or `review-ok` marker appeared. The startup stall happened while waiting on chunk loading and did not exercise the source check for a block read in an unloaded chunk. |
+| #149 / #153 | Rough. | The views showed a post at spawn, the shrine partway up and the white sidebar text with its red score at the right (lines 557, 615–616). Views prompted spawn and landing changes. `world_render` showed the numbered bot marker (line 569). No other entity entered a first-person view, and batched views only returned the last image. |
+| #154 / p45 | Works. | The first `LanternRulesTest` used three plain JUnit tests and no Minestom objects (line 305). The playtester reported all three passed. No game test needed `@EnvTest`. |
+| #155 / p43 | Rough coverage. | Inventory showed the Lantern Key and its model after an explicit 40-tick wait on join (line 347). Health read 20.0 throughout. Inventory without the wait and death text were unexercised. |
+| p46 | Works. | The shrine `world_render` showed the custom amber-veined texture on `cracked_stone_bricks` after the pack was served (line 569). |
+| p47 | Unexercised. | The compile error was concise (line 311). No test assertion failed, so the condensed assertion output did not run. |
+| p49 | Unexercised. | The key used `model=item` and the vanilla block was retextured without `model=block`. |
+| Result-text cost | Works. | `player_test` averaged 1,020 chars per call (19,381 across 19), about 35% below Hollowroot's approximately 1,581 (49k across 31). |
+
+**Not checked.** A real Minecraft client, multiplayer, the full land review, and `world_tour`. The first scaffold
+rejection came from the mandated transcript file already being in the workspace; scaffolding into a subfolder worked.
+The playtester used built-in file and shell tools in the generated project. The trace shows no reads of the MSC
+repository, architecture decision records or prior playtest findings.
