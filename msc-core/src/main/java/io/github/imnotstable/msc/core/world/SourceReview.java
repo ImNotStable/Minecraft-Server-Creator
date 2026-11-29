@@ -238,6 +238,24 @@ public final class SourceReview {
                     + "lines the agent should get (server_command, stop) can go to your reader instead",
                     "register the command with MinecraftServer.getCommandManager() and drop the reader"));
         }
+        Matcher uc = CHUNK_USE.matcher(text);
+        // Checked in Minestom 2026.10.07-26.2: getBlock throws "Unloaded chunk", a block batch skips the chunk with a log
+        // warning, setBlock loads the chunk itself unless auto chunk load is off, a generator unit runs inside chunk loading.
+        while (family.equals("minestom") && !CHUNK_LOADS.matcher(text).find() && uc.find()) {
+            String call = uc.group();
+            if (call.contains("apply") && !text.contains("BlockBatch") || call.contains("setBlock") && !text.contains("enableAutoChunkLoad(false")
+                    || text.startsWith("modifier()", Math.max(0, uc.start() - 10))) {
+                continue;
+            }
+            String method = startupMethod(text, blocks, uc.start());
+            if (method != null) {
+                out.add(new Finding("unloaded-chunk", where(name, text, uc.start()), "uses blocks in " + method + " at startup, where no chunk is "
+                        + "loaded yet: Minestom's getBlock throws Unloaded chunk, a block batch skips those chunks with only a log warning, "
+                        + "and setBlock fails with auto chunk load off",
+                        "load the chunks first: instance.loadChunk(cx, cz) for each chunk you touch, then use the blocks when the futures complete"));
+                break;
+            }
+        }
         Matcher w = WORLD_CHANGE.matcher(text);
         while (w.find()) {
             if (enclosing(blocks, w.start()).stream().anyMatch(h -> COMMAND.matcher(h).find())
@@ -338,6 +356,25 @@ public final class SourceReview {
             Matcher m = METHOD.matcher(headers.get(i));
             if (m.find() && !CONTROL.matcher(m.group(1)).matches() && Character.isLowerCase(m.group(1).charAt(0))) {
                 return ROUND.matcher(m.group(1)).find() ? m.group(1) : null;
+            }
+        }
+        return null;
+    }
+
+    /** The innermost method around {@code pos} when its name says it runs at startup, else null; code in a lambda runs later. */
+    private static String startupMethod(String text, List<Block> blocks, int pos) {
+        int statement = Math.max(text.lastIndexOf(';', pos), Math.max(text.lastIndexOf('{', pos), text.lastIndexOf('}', pos)));
+        if (text.substring(statement + 1, pos).contains("->")) {
+            return null;
+        }
+        List<String> headers = enclosing(blocks, pos);
+        for (int i = headers.size() - 1; i >= 0; i--) {
+            if (headers.get(i).endsWith("->")) {
+                return null;
+            }
+            Matcher m = METHOD.matcher(headers.get(i));
+            if (m.find() && !CONTROL.matcher(m.group(1)).matches() && Character.isLowerCase(m.group(1).charAt(0))) {
+                return STARTUP.matcher(m.group(1)).find() ? m.group(1) : null;
             }
         }
         return null;

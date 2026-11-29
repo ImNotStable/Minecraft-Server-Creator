@@ -32,5 +32,6 @@ Minestom runs almost no vanilla gameplay. Before a round depends on a mechanic, 
 - Dropping items (ItemDropEvent) spawns no item entity.
 - Pickup: players pick nothing up until you call setCanPickupItem(true). Then PickupItemEvent fires and, if not cancelled, the item entity is removed, but nothing goes into the inventory: add it in your listener.
 - Mobs (EntityCreature) have no AI goals and stand still. Nothing spawns naturally.
+- Chunks load only near players or when your code loads them. Before you build at startup (main, createWorld), load the chunks you touch (instance.loadChunk(cx, cz), then join or chain on the futures): before that, getBlock throws Unloaded chunk, a block batch skips those chunks with only a log warning (its callback never runs), and each setBlock stops to load its chunk.
 - Blocks never update on their own: no falling sand, fluid flow or redstone. Only placement rules and block handlers you register run.
 - Death (PlayerDeathEvent) keeps the inventory and drops nothing. Respawn goes to the respawn point, which starts at 0, 0, 0: set it, or set the position in PlayerRespawnEvent.
