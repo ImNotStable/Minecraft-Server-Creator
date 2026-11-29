@@ -304,6 +304,7 @@ public final class PlayerTools implements AutoCloseable {
             }
             String left = null;
             if (leave) {
+                playing.values().forEach(this::drop);
                 left = playing.size() == 1 ? "left the server" : String.join(", ", playing.values().stream()
                         .map(Bot::name).toList()) + " left the server";
             }

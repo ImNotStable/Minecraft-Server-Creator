@@ -2,6 +2,7 @@ package io.github.imnotstable.msc.core;
 
 import io.github.imnotstable.msc.bot.Bot;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /** A bot that reports deterministic step results without a Minecraft connection. */
@@ -10,6 +11,7 @@ final class PlaytestBot implements Bot {
     private final List<String> ran;
     private final String failure;
     private boolean connected = true;
+    private Set<String> seen = Set.of();
 
     PlaytestBot(String name, List<String> ran) {
         this(name, ran, "ok");
@@ -46,11 +48,19 @@ final class PlaytestBot implements Bot {
         StringBuilder report = new StringBuilder("chat: someone fell: this chat does not fail the playtest\n");
         for (String line : lines) {
             ran.add(name + ": " + line);
+            if (line.equals("wait 1")) {
+                seen = Set.of("title Spawn ready");
+            }
             String outcome = line.startsWith("goto ") ? failure : "ok";
             result.accept(outcome);
             report.append(line).append(": ").append(outcome).append('\n');
         }
         return report.toString();
+    }
+
+    @Override
+    public Set<String> seen() {
+        return seen;
     }
 
     @Override

@@ -14,7 +14,7 @@ Status: accepted, 2026-11-29. Decided by Andy on Jeremiah’s ask to implement R
   Automatic replay uses `MscTester` for unprefixed actions and the game's default mode.
 - After a successful deploy and restart, `dev_cycle` runs the project’s saved files in filename order with
   `fresh=true` and `leave=true`. Each file gets one line with its step count and duration or first failure.
-  `playtests=false` skips replay.
+  Replays can reach objectives reopened by the code change. `playtests=false` skips replay.
 
 ## Consequences
 

@@ -412,6 +412,19 @@ class LifecycleToolsTest {
     }
 
     @Test
+    void devCycleReplayReachesAnObjectiveReopenedByTheBuild() {
+        PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+        h.ok("server_start", "timeoutSeconds", 30);
+        h.ok("msc_status", "objectives", "spawn greeting: seen title \"Spawn ready\"");
+        assertThat(h.ok("player_test", "project", "demo", "save", "spawn", "actions", "wait 1", "leave", true))
+                .contains("objectives reached: spawn greeting");
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("playtest spawn: ok")
+                .doesNotContain("game objectives not played through");
+        assertThat(h.ok("msc_status", "builds", true)).contains("spawn greeting (seen title \"Spawn ready\"): reached");
+    }
+
+    @Test
     void devCycleBuildsDeploysRestartsAndReportsRuntimeErrors() throws Exception {
         h.ok("server_start", "timeoutSeconds", 30);
         String first = h.ok("dev_cycle", "project", "demo");
