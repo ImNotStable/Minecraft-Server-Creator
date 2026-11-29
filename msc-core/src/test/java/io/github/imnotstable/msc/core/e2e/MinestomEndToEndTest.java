@@ -200,7 +200,10 @@ class MinestomEndToEndTest {
                         // Minecraft Server Creator's agent"""));
         assertThat(ok(core, "dev_cycle", BUILD, "project", "game").text()).contains("server ready");
         String played = ok(core, "player_test", Duration.ofMinutes(2), "actions",
-                new String[] {"inventory", "say zombie", "wait 40"}, "name", "MscDeath").text();
+                new String[] {"inventory", "say zombie", "wait 40"}, "name", "MscDeath", "leave", false).text();
+        // Minestom sends the kill message a tick after the health that ended the wait: the next call reports it.
+        played += ok(core, "player_test", Duration.ofMinutes(2), "actions", new String[] {"wait 20"},
+                "name", "MscDeath").text();
         assertThat(played).as("inventory as the first action should list the join kit").contains("compass")
                 .contains("[death] ");
         if (System.getenv("MSC_CLIENT_JAR") != null) {
