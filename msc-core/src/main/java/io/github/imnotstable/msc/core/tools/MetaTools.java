@@ -115,7 +115,7 @@ public final class MetaTools {
                 Schema.of().opt("stats", "boolean", "Show call stats")
                         .opt("guide", "string", String.join(", ", GUIDES))
                         .range("page", 1, 20, "Guide page")
-                        .opt("section", "string", "With guide: one upper-case section by name, e.g. DETAIL PASS")
+                        .opt("section", "string", "With guide: one section, by name")
                         .opt("plan", "strings", "Save the site plan before building: a line for the site, then one per "
                                 + "build, \"name: place, size, palette, roof, what sets it apart\". Kept in the build ledger")
                         .opt("builds", "boolean", "List the build ledger: plan, each reviewed build, planned ones not yet built")
