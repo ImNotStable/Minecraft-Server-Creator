@@ -234,13 +234,7 @@ final class Hud {
                     bar.color() == null ? "" : bar.color().name().toLowerCase(Locale.ROOT)).strip());
         }
         if (sidebar != null) {
-            List<Map.Entry<String, Score>> rows = new ArrayList<>(scores.getOrDefault(sidebar, Map.of()).entrySet());
-            rows.sort(Comparator.<Map.Entry<String, Score>>comparingInt(e -> -e.getValue().value())
-                    .thenComparing(Map.Entry::getKey));
-            List<String> shown = new ArrayList<>();
-            for (Map.Entry<String, Score> row : rows.subList(0, Math.min(SIDEBAR_LINES, rows.size()))) {
-                shown.add(line(row.getKey(), row.getValue()));
-            }
+            List<String> shown = sidebarRows();
             lines.add("sidebar \"" + objectives.getOrDefault(sidebar, sidebar) + "\": "
                     + (shown.isEmpty() ? "no lines" : String.join(" | ", shown)));
         }
@@ -256,6 +250,43 @@ final class Hud {
         lines.add("pack: " + pack);
         lines.addAll(findings());
         return String.join("\n", lines);
+    }
+
+    /** The sidebar's lines as shown, top first. */
+    private List<String> sidebarRows() {
+        List<Map.Entry<String, Score>> rows = new ArrayList<>(scores.getOrDefault(sidebar, Map.of()).entrySet());
+        rows.sort(Comparator.<Map.Entry<String, Score>>comparingInt(e -> -e.getValue().value())
+                .thenComparing(Map.Entry::getKey));
+        List<String> shown = new ArrayList<>();
+        for (Map.Entry<String, Score> row : rows.subList(0, Math.min(SIDEBAR_LINES, rows.size()))) {
+            shown.add(line(row.getKey(), row.getValue()));
+        }
+        return shown;
+    }
+
+    /** The sidebar's title then its lines; empty with no sidebar shown. For until. */
+    synchronized List<String> sidebar() {
+        if (sidebar == null) {
+            return List.of();
+        }
+        List<String> all = new ArrayList<>(List.of(objectives.getOrDefault(sidebar, sidebar)));
+        all.addAll(sidebarRows());
+        return all;
+    }
+
+    /** The boss bars' titles. For until. */
+    synchronized List<String> bossbars() {
+        return bars.values().stream().map(Bar::title).toList();
+    }
+
+    /** The last action bar text, else null. For until. */
+    synchronized String actionBar() {
+        return actionBar;
+    }
+
+    /** The last title, else null. For until's miss report. */
+    synchronized String title() {
+        return title;
     }
 
     /** What would read badly on a real client, each with its fix. Measured only: nothing is generated or refused. */
