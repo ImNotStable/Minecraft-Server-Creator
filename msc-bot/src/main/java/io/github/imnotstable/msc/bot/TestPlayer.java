@@ -72,6 +72,7 @@ import org.geysermc.mcprotocollib.protocol.data.game.entity.metadata.EntityMetad
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundChunkBatchFinishedPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundGameEventPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundSetDefaultSpawnPositionPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundSetTimePacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetActionBarTextPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetSubtitleTextPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetTitleTextPacket;
@@ -208,8 +209,10 @@ public final class TestPlayer implements Bot {
     private long heardAtStep;
     private long heardAtPreviousStep;
     private long deaths;
-    /** When this call's deaths came (clock time), for the time line. */
+    /** When this call's deaths came (clock time), for the time line; guarded by this (the packet thread adds). */
     private final List<Long> deathsAt = new ArrayList<>();
+    /** The world's game time from the last world-time packet, in server ticks; -1: none came yet. */
+    private volatile long gameTime = -1;
     /** When the player first came into the world; the first call after it reports what showed how soon. */
     private Long joinedAt;
     private boolean joinReported;
@@ -311,6 +314,7 @@ public final class TestPlayer implements Bot {
         useWorld(world);
         recheckWorld();
         long start = clock.getAsLong();
+        long startTicks = gameTime;
         synchronized (this) {
             visited.clear();
             deathsAt.clear();
@@ -332,7 +336,7 @@ public final class TestPlayer implements Bot {
             drainEvents(out);
         }
         synchronized (this) {
-            out.append(status()).append(timeLine(start, !steps.isEmpty()));
+            out.append(status()).append(timeLine(start, startTicks, !steps.isEmpty()));
         }
         return out.toString();
     }
@@ -502,10 +506,16 @@ public final class TestPlayer implements Bot {
     /**
      * The time line after the status (ADR 0016, proposal 32): how long this call took, how soon after a join made in
      * this call the first sidebar, title and chat came, and when the player died. Empty when it would say only the
-     * time of a call with no steps.
+     * time of a call with no steps. The seconds are wall-clock; the server ticks, what a round's length is in, come
+     * from the world-time packets, which the server sends about once a second, so they are that coarse.
      */
-    String timeLine(long start, boolean stepped) {
-        StringBuilder line = new StringBuilder("\ntime: " + Hud.seconds(clock.getAsLong() - start) + " in this call");
+    synchronized String timeLine(long start, long startTicks, boolean stepped) {
+        long endTicks = gameTime;
+        String ticks = startTicks < 0 || endTicks < startTicks
+                ? "server ticks unknown (no world-time packet came before the call)"
+                : (endTicks - startTicks) + " server ticks";
+        StringBuilder line = new StringBuilder("\ntime: " + Hud.seconds(clock.getAsLong() - start)
+                + " wall-clock, " + ticks + " in this call");
         boolean more = false;
         if (joinedAt != null && !joinReported) {
             joinReported = true;
@@ -1008,6 +1018,7 @@ public final class TestPlayer implements Bot {
                 }
             }
             case ClientboundGameEventPacket p -> gameEvent(p);
+            case ClientboundSetTimePacket p -> gameTime = p.getGameTime();
             case ClientboundSetDefaultSpawnPositionPacket p -> worldSpawn = p.getGlobalPos().getX() + ","
                     + p.getGlobalPos().getY() + "," + p.getGlobalPos().getZ() + " " + p.getGlobalPos().getDimension().asString();
             case ClientboundRespawnPacket p -> {
