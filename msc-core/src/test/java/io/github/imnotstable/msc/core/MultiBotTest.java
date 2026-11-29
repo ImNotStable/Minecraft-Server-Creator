@@ -112,11 +112,56 @@ class MultiBotTest {
     }
 
     /** A joined bot that reports its name, echoes one chat line and carries what it gets once it has run. */
+    @Test
+    void freshResetsEveryBotOfTheCallThenRejoinsItBeforeItsActions() {
+        h.ok("msc_status", "objectives", "spawn: 0,-60,0 world_nether\nwin: item diamond");
+        FakeBot ann = adopt("Ann");
+        adopt("Bob");
+        List<FakeBot> rejoined = new ArrayList<>();
+        PlayerToolsAccess.rejoin(h.core.players(), name -> {
+            FakeBot bot = new FakeBot(name);
+            rejoined.add(bot);
+            return bot;
+        });
+        String out = h.ok("player_test", "actions", "Ann: jump", "join", List.of("Bob"), "fresh", true);
+        assertThat(out).startsWith("fresh: reset and rejoined Ann, Bob (scores, items, effects, xp, health, food, "
+                + "at spawn 0,-60,0 world_nether)\n");
+        assertThat(h.agent.commands).containsSubsequence("scoreboard players reset Ann", "clear Ann", "effect clear Ann",
+                "xp set Ann 0 levels", "xp set Ann 0 points", "effect give Ann minecraft:instant_health 1 20 true",
+                "effect give Ann minecraft:saturation 1 20 true", "execute in minecraft:the_nether run tp Ann 0 -60 0",
+                "scoreboard players reset Bob");
+        // The old bots left and new ones joined, so the game's join handler gave its kit to the clean player.
+        assertThat(ann.closed).isTrue();
+        assertThat(ann.runs).isEmpty();
+        assertThat(rejoined).extracting(b -> b.name).containsExactly("Ann", "Bob");
+        assertThat(rejoined.getFirst().runs).containsExactly(List.of("jump"));
+    }
+
+    @Test
+    void freshWithoutASpawnLineUsesTheWorldSpawnTheBotWasSent() {
+        FakeBot ann = adopt("Ann");
+        PlayerToolsAccess.rejoin(h.core.players(), FakeBot::new);
+        ann.worldSpawn = "3,-60,-4 minecraft:overworld";
+        assertThat(h.ok("player_test", "actions", "Ann: jump", "fresh", true)).contains("at world spawn 3,-60,-4");
+        assertThat(h.agent.commands).contains("execute in minecraft:overworld run tp Ann 3 -60 -4");
+    }
+
+    @Test
+    void freshIsRefusedOnMinestomBeforeAnythingRuns() throws Exception {
+        io.github.imnotstable.msc.core.server.Platform.remember(h.core.config(),
+                io.github.imnotstable.msc.core.server.Platform.MINESTOM);
+        FakeBot ann = adopt("Ann");
+        assertThat(h.error("player_test", "actions", "Ann: jump", "fresh", true))
+                .contains("fresh needs vanilla commands; use your game's own reset");
+        assertThat(ann.runs).isEmpty();
+    }
+
     private static final class FakeBot implements Bot {
         final String name;
         final List<List<String>> runs = new ArrayList<>();
         Set<String> gets = Set.of();
         Set<String> carried = Set.of();
+        String worldSpawn;
         boolean kickOnRun;
         boolean kicked;
         boolean closed;
@@ -151,6 +196,11 @@ class MultiBotTest {
         @Override
         public Set<String> carried() {
             return carried;
+        }
+
+        @Override
+        public String worldSpawn() {
+            return worldSpawn;
         }
 
         @Override

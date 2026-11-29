@@ -49,4 +49,22 @@ class ScriptTest {
         assertThat(Script.clicked(3.0)).isEqualTo("clicked the block");
         assertThat(Script.clicked(12.34)).isEqualTo("clicked the block from 12.3 blocks: beyond a player's reach (4.5), goto closer");
     }
+
+    @Test
+    void untilParsesItsFormsAndRefusesAMaxOverTheCap() {
+        for (String ok : new String[] {"until chat Round 1", "until title Round 1 max 600", "until actionbar 3s",
+                "until sidebar Wave 2", "until bossbar Boss", "until health<=10", "until health <= 4.5 max 100",
+                "until near 1,-60,2", "until near 1 -60 2 3", "until dead", "UNTIL dead max 1200"}) {
+            assertThat(Script.parse(ok)).as(ok).isInstanceOf(Script.Until.class);
+            assertThat(Script.parse(ok).endsOnTeleport()).as(ok).isFalse();
+        }
+        assertThatThrownBy(() -> Script.parse("until title Round 1 max 1201"))
+                .hasMessageStartingWith("until waits at most 1200 ticks (60 s), not 1201");
+        assertThatThrownBy(() -> Script.parse("until dead max 0")).hasMessageContaining("at most 1200 ticks");
+        assertThatThrownBy(() -> Script.parse("until chat")).hasMessage("missing text: until chat");
+        assertThatThrownBy(() -> Script.parse("until")).hasMessageStartingWith("not an until: until. Forms:");
+        assertThatThrownBy(() -> Script.parse("until near 1,2")).hasMessageStartingWith("expected 3 or 4 numbers");
+        // A bot may not be called until (multi-bot, ADR 0142): it is an action.
+        assertThatThrownBy(() -> Bots.check(java.util.List.of("until"))).hasMessageNotContaining("unknown action");
+    }
 }
