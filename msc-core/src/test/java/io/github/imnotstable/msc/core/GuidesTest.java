@@ -36,7 +36,7 @@ class GuidesTest {
     @Test
     void everyGuideLoadsAndNamesOnlyRealTools() {
         Set<String> tools = h.core.registry().tools().stream().map(Tool::name).collect(Collectors.toSet());
-        for (String topic : new String[] {"build", "textures", "pack", "ux", "atmosphere"}) {
+        for (String topic : new String[] {"build", "textures", "pack", "ux", "atmosphere", "game"}) {
             // ADR 0081: every page fits a result's cap, ends by naming the next, and together they hold the whole guide.
             StringBuilder all = new StringBuilder(h.ok("msc_status", "guide", topic));
             for (int page = 2; all.toString().endsWith(" page=" + page + "]"); page++) {
@@ -55,6 +55,24 @@ class GuidesTest {
                 assertThat(tools).as("%s guide names %s", topic, m.group()).contains(m.group());
             }
         }
-        assertThat(h.error("msc_status", "guide", "music")).contains("guide is one of build, textures, pack, ux, atmosphere, not \"music\"");
+        assertThat(h.error("msc_status", "guide", "music")).contains("guide is one of build, textures, pack, ux, atmosphere, game, not \"music\"");
+    }
+
+    @Test
+    void sectionReturnsOneSectionAndAnUnknownOneListsNames() {
+        String one = h.ok("msc_status", "guide", "build", "section", "detail pass");
+        assertThat(one).startsWith("DETAIL PASS").doesNotContain("PALETTE");
+        assertThat(h.error("msc_status", "guide", "build", "section", "NOPE"))
+                .contains("no section \"NOPE\"").contains("PALETTE, DETAIL PASS");
+    }
+
+    @Test
+    void everyFindingGuideSectionExists() {
+        for (String[] e : io.github.imnotstable.msc.core.world.BuildReview.guideSections()) {
+            String[] ref = e[1].split("/");
+            assertThat(h.ok("msc_status", "guide", ref[0], "section", ref[1])).startsWith(ref[1]);
+        }
+        assertThat(io.github.imnotstable.msc.core.world.BuildReview.withGuide("half doors: 1"))
+                .endsWith("(guide build/DETAIL PASS)");
     }
 }

@@ -53,6 +53,16 @@ class WalkTest {
     }
 
     @Test
+    void reachesAnyBlockOfAnObjectiveRegion() {
+        // The region's middle (7,3,0) is in the air; standing anywhere in it counts.
+        io.github.imnotstable.msc.protocol.world.Region goal =
+                io.github.imnotstable.msc.protocol.world.Region.of("world", 6, 1, 0, 8, 5, 0);
+        assertThat(row("##########").reaches(FROM, goal)).isNull();
+        assertThat(row("###.......").reaches(FROM, goal))
+                .startsWith("not reachable from 0,1,0 to 7,1,0. Closest: 2,1,0");
+    }
+
+    @Test
     void stepsListEveryBlockWithItsMove() {
         java.util.List<int[]> steps = row("###...####", "........##").steps(FROM, new BlockPos(9, 2, 0));
         assertThat(steps.stream().map(s -> s[0] + "," + s[1] + (char) s[3]).toList())

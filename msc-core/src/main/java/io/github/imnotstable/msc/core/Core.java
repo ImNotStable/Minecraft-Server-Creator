@@ -28,6 +28,7 @@ import io.github.imnotstable.msc.core.tools.WayArgs;
 import io.github.imnotstable.msc.core.tools.WorldTools;
 import io.github.imnotstable.msc.core.tools.WorldBackups;
 import io.github.imnotstable.msc.core.world.BuildLedger;
+import io.github.imnotstable.msc.core.world.GameObjectives;
 import io.github.imnotstable.msc.core.world.WorldService;
 import io.github.imnotstable.msc.process.ServerPropertiesFile;
 import java.io.IOException;
@@ -181,11 +182,12 @@ public final class Core implements AutoCloseable {
             WorldService world = new WorldService(hub);
             world.serverRun(server::serverRun);
             world.ledger(new BuildLedger(() -> config.dataDir().resolve(BuildLedger.FILE)));
+            world.objectives(new GameObjectives(() -> config.dataDir().resolve(GameObjectives.FILE)));
             ApiTools api = new ApiTools(config);
             // Kept for its detached server, it is closed to the tools until a switch back (only after a failed switch
             // is such a workspace the current one).
             MetaTools.register(tools, config, hub, server, log, api,
-                    () -> closed.get() || kept.containsKey(realOrSelf(config.workspace())), () -> world.reviews().line(), world.ledger());
+                    () -> closed.get() || kept.containsKey(realOrSelf(config.workspace())), world::openWork, world.ledger(), world.objectives());
             WorldBackups backups = LifecycleTools.register(tools, config, hub, server, pack, publisher,
                     new ProjectBuilder(config),
                     new PaperDownloader(config.downloadsUrl(), config.cacheDir(),
@@ -195,7 +197,7 @@ public final class Core implements AutoCloseable {
             api.register(tools);
             WorldTools.register(tools, config, world, backups);
             BuildTools.register(tools, config, world, new Builder(hub, world, blocks -> backups.beforeEdit()));
-            TextureTools.register(tools, hub, pack, publisher, config);
+            TextureTools.register(tools, hub, pack, publisher, config, world.reviews());
             PlayerTools players = PlayerTools.register(tools, config, hub, world, backups);
             // On a proxy every world, build and player tool answers one line before it sends, saves or stops anything,
             // whether or not it reaches the agent (ADR 0045, #591).

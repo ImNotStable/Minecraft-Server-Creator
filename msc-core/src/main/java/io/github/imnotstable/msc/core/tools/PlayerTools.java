@@ -8,6 +8,7 @@ import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.Schema;
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.core.tool.ToolRegistry;
+import io.github.imnotstable.msc.core.world.GameObjectives;
 import io.github.imnotstable.msc.core.world.Walk;
 import io.github.imnotstable.msc.core.world.WorldService;
 import io.github.imnotstable.msc.core.server.Platform;
@@ -185,6 +186,11 @@ public final class PlayerTools implements AutoCloseable {
                     .add("the test player was kicked" + (why != null ? ": " + why : "") + "\n").cut(cut(out))
                     .text(Budget.DEFAULT_CHARS - "error: ".length(), null, FEWER));
         }
+        // Which declared objectives this run reached (ADR 0132); behind a proxy there is no agent to check with.
+        String goals = proxy ? "" : this.worlds.objectives().record(probe(bot, world));
+        if (!goals.isEmpty()) {
+            out.append(goals).append('\n');
+        }
         String left = null;
         if (leave) {
             drop(bot);
@@ -217,16 +223,64 @@ public final class PlayerTools implements AutoCloseable {
         return null;
     }
 
-    /** The walk action's route: world_summary path's search over the blocks around both ends, in the player's world. */
-    private List<int[]> route(String world, BlockPos from, BlockPos to) throws Exception {
+    /** What an objective check asks of the game after a run: the bot, a block, a console answer, a walk. */
+    private GameObjectives.Probe probe(Bot bot, String world) {
+        return new GameObjectives.Probe() {
+            @Override
+            public String player() {
+                return bot.name();
+            }
+
+            @Override
+            public String world() {
+                return world;
+            }
+
+            @Override
+            public java.util.Set<String> visited() {
+                return bot.visited();
+            }
+
+            @Override
+            public java.util.Set<String> carried() {
+                return bot.carried();
+            }
+
+            @Override
+            public String block(String in, BlockPos p) throws Exception {
+                return worlds.readAll(Region.of(in, p.x(), p.y(), p.z(), p.x(), p.y(), p.z()), 1, "objective")
+                        .stateAt(p.x(), p.y(), p.z());
+            }
+
+            @Override
+            public String command(String line) throws Exception {
+                return String.join("\n", hub.call(Ops.SERVER_COMMAND, new Ops.CommandParams(line)).output());
+            }
+
+            @Override
+            public String walk(BlockPos spawn, Region goal) throws Exception {
+                Region area = around(goal.world(), spawn, goal.min(), goal.max());
+                return new Walk(worlds.readAll(area, WorldService.MAX_BULK_VOLUME, "objective walk")).reaches(spawn, goal);
+            }
+        };
+    }
+
+    /** A box holding {@code a}, {@code lo} and {@code hi} with a margin, shrunk until it can be read in one go. */
+    private static Region around(String world, BlockPos a, BlockPos lo, BlockPos hi) {
         int margin = ROUTE_MARGIN;
         Region region;
         do {
-            region = Region.of(world, Math.min(from.x(), to.x()) - margin, Math.min(from.y(), to.y()) - 4,
-                    Math.min(from.z(), to.z()) - margin, Math.max(from.x(), to.x()) + margin,
-                    Math.max(from.y(), to.y()) + 4, Math.max(from.z(), to.z()) + margin);
+            region = Region.of(world, Math.min(a.x(), lo.x()) - margin, Math.min(a.y(), lo.y()) - 4,
+                    Math.min(a.z(), lo.z()) - margin, Math.max(a.x(), hi.x()) + margin,
+                    Math.max(a.y(), hi.y()) + 4, Math.max(a.z(), hi.z()) + margin);
             margin /= 2;
         } while (region.volume() > WorldService.MAX_BULK_VOLUME && margin > 0);
+        return region;
+    }
+
+    /** The walk action's route: world_summary path's search over the blocks around both ends, in the player's world. */
+    private List<int[]> route(String world, BlockPos from, BlockPos to) throws Exception {
+        Region region = around(world, from, to, to);
         try {
             return new Walk(worlds.readAll(region, WorldService.MAX_BULK_VOLUME, "walk")).steps(from, to);
         } catch (ToolException e) {

@@ -147,16 +147,40 @@ public final class Walk {
         return out;
     }
 
+    /**
+     * Null when a player at {@code from} can walk into some block of {@code goal} (inside this region), else where it
+     * gets closest and what stops it there: the check for a game objective's region (ADR 0132).
+     */
+    public String reaches(BlockPos from, Region goal) {
+        BlockPos aim = new BlockPos(Math.floorDiv(goal.min().x() + goal.max().x(), 2), goal.min().y(),
+                Math.floorDiv(goal.min().z() + goal.max().z(), 2));
+        Search found = search(feet(from, "spawn"), aim, false);
+        int sx = region.sizeX();
+        int layer = sx * region.sizeZ();
+        for (int i = 0; i < found.parent().length; i++) {
+            if (found.parent()[i] != -2) {
+                BlockPos p = pos(i, layer, sx);
+                if (goal.contains(p.x(), p.y(), p.z())) {
+                    return null;
+                }
+            }
+        }
+        return blocked(found.start(), aim, pos(found.best(), layer, sx));
+    }
+
     private Search search(BlockPos from, BlockPos to) {
-        BlockPos start = feet(from, "from");
-        BlockPos goal = feet(to, "to");
+        return search(feet(from, "from"), feet(to, "to"), true);
+    }
+
+    /** Breadth first from {@code start}; {@code stopAtGoal} false explores everything reachable. */
+    private Search search(BlockPos start, BlockPos goal, boolean stopAtGoal) {
         int n = kind.length;
         int[] parent = new int[n];
         Arrays.fill(parent, -2);
         byte[] how = new byte[n];
         ArrayDeque<Integer> queue = new ArrayDeque<>();
         int s = region.index(start.x(), start.y(), start.z());
-        int g = region.index(goal.x(), goal.y(), goal.z());
+        int g = stopAtGoal ? region.index(goal.x(), goal.y(), goal.z()) : -1;
         parent[s] = -1;
         queue.add(s);
         int best = s;
