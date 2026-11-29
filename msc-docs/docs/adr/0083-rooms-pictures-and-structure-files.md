@@ -2,7 +2,7 @@
 
 Status: accepted, 2026-11-23. Decided by Claude, finishing the build half of Jeremiah's gap list: "no interior
 furnishing by room type", "no image-to-build or map art", "only .schem files can be imported". The plugin survey ranks
-.litematic and .nbt import as later work; it is small, so it lands here.
+.litematic and .nbt import as later work; it is small, so it lands here. Partly superseded by [ADR 0103](0103-no-content-presets.md): the `furnish` step is gone.
 
 ## Decision
 

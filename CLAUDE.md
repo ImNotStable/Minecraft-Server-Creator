@@ -22,12 +22,7 @@ server. One Gradle monorepo. The plan is `msc-docs/docs/plan.md`, decisions are 
 - `./gradlew :msc-core:test` for one module (use this while working); `./gradlew build` builds and tests everything.
   msc-core's repository-wide checks (`FromScratchTest`, `DecisionsIndexTest`, `LicenseNoticesTest`,
   `DocumentedCommandsTest`, ...) run in `./gradlew :msc-core:repoChecks`, part of `check`.
-- Versions live only in `gradle/libs.versions.toml`. Shared build setup is in `build-logic/` (`msc.java-conventions`,
-  `msc.application-conventions`, `msc.previous-protocol`, `msc.repo-inputs`, `msc.stdlib-conventions`,
-  `msc.stdlib-vanilla`).
-- A test that reads files outside its own module gets them only through `msc.repo-inputs` (`repoInputs.set(...)` in
-  the build, `RepoFiles` in the test). A repository-wide set goes on its own Test task (`repoInputs.on(task)`, like
-  `repoChecks`), so an edit elsewhere doesn't rerun a whole suite.
+- Versions live only in `gradle/libs.versions.toml`; shared build setup is in `build-logic/` convention plugins.
 - `-Xlint:all -Werror`: fix warnings, don't suppress them broadly.
 
 ## Rules
@@ -42,12 +37,19 @@ server. One Gradle monorepo. The plan is `msc-docs/docs/plan.md`, decisions are 
   code or assets.
 - **Code.** Package root `io.github.imnotstable.msc.<module>` (e.g. `...msc.agent.paper`). Prefer records and small
   classes. Every change comes with tests (JUnit 6 + AssertJ); keep test output short.
-- **Libraries.** None without a catalog entry and a row in `THIRD-PARTY-NOTICES.md` (license, where it ends up;
-  `LicenseNoticesTest`). The license must be compatible with Apache-2.0.
-- **Decisions.** A notable decision gets `msc-docs/docs/adr/NNNN-title.md` (Status line, Context, Decision,
-  Consequences) and a row in plan.md's Decisions table (`DecisionsIndexTest`). Take the next number not used on `main`
-  or on any open branch (`git ls-tree --name-only origin/<branch> msc-docs/docs/adr/`).
+- **Libraries.** None without a catalog entry and a row in `THIRD-PARTY-NOTICES.md`; Apache-2.0 compatible.
+- **Decisions.** A notable decision gets an ADR in `msc-docs/docs/adr/` and a plan.md row: use the `adr` skill.
+  Accepted ADRs bind; superseded ones say so in their status line.
 - **Autonomy.** Jeremiah hands over build and design decisions: decide, record notable ones in an ADR, don't ask.
+
+## Area rules and skills (ADR 0128)
+
+- `.claude/rules/*.md` load when you read or edit a matching file: `adr` (decision records), `build` (build files,
+  libraries, repo inputs), `tests`, `from-scratch` (templates, stdlib, textures, guides), `agents` (agents and the
+  protocol), `claude-setup` (this file, hooks, skills).
+- Skills: `adr` (record a decision), `ship` (checks, review, commit, push, hand over for Gitea), `minecraft-source`
+  (read Minecraft's own classes, decompiled locally, instead of guessing a signature).
+- A Stop hook asks once when production code changed without a test change.
 
 ## Token rules (required, ADR 0055, ADR 0116, ADR 0120)
 
@@ -88,10 +90,10 @@ order. If graphify, Serena or ponytail is missing, say so in your reply instead 
   Windows red does not block (ADR 0056).
 - Work on a branch in small commits with clear messages, never directly on `main`. Cloud sessions can't reach Gitea:
   push the branch to GitHub and say so, so it can be mirrored to Gitea for the PR.
-- Credit Jeremiah on every commit, without changing git config (ADR 0129). On Flux and omen, author commits with
-  `--author="ImNotStable <51060503+ImNotStable@users.noreply.github.com>"`. Cloud threads leave out `--author`, so
-  author and committer stay Claude, and add the trailer
-  `Co-Authored-By: ImNotStable <51060503+ImNotStable@users.noreply.github.com>`.
+- Credit Jeremiah on every commit, without changing git config (ADR 0129). On his machines (Flux, omen):
+  `git commit --author="ImNotStable <51060503+ImNotStable@users.noreply.github.com>"`. In cloud sessions, whose commits
+  are signed with Claude's key, leave `--author` out and add the trailer
+  `Co-Authored-By: ImNotStable <51060503+ImNotStable@users.noreply.github.com>` instead.
 - No force pushes, no history rewrites.
 - Shared files (`settings.gradle.kts`, `gradle.properties`, `gradle/`, `build-logic/`, `msc-protocol/`, this file)
   affect every module: change them only when the task needs it, in their own commit, and check open branches for a

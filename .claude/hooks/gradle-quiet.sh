@@ -20,7 +20,10 @@ args = event.get("tool_input") or {}
 cmd = args.get("command")
 if not isinstance(cmd, str):
     sys.exit(0)
-wrapper = re.compile(r"((?:^|[\s;&|(])(?:\.[/\\]|\S*/)gradlew(?:\.bat)?)(?=\s|$)")
+wrapper = re.compile(r"((?:^|[\s;&|(])(?:\.[/\\]|[^\s`\x27\"]*/)gradlew(?:\.bat)?)(?=\s|$)")
+# A heredoc or a quoted mention is text being written, not a run (ADR 0128: it rewrote docs being written).
+if "<<" in cmd:
+    sys.exit(0)
 skip = re.compile(r"(^|\s)(-q|--quiet|-w|--warn|-i|--info|-d|--debug|--console\S*|--scan|-m|--dry-run|--help|-h|-v|--version"
                   r"|tasks|dependencies|dependencyInsight|properties|help|MSC_GRADLE_VERBOSE=1)(?=\s|$)")
 if not wrapper.search(cmd) or skip.search(cmd):
