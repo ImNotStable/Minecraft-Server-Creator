@@ -120,11 +120,11 @@ class TextureToolsTest {
     void createWritesPngModelAndItemDefinition() throws Exception {
         String result = h.ok("texture", "name", "item/ruby",
                 "palette", List.of("r=#d4263a d=#701", "g=#00ff0080"), "rows", ruby());
-        assertThat(result).isEqualTo("""
+        assertThat(result).startsWith("""
                 wrote msc:item/ruby 16x16; item_model msc:ruby
                 warning: only 3 colors: shade each material with 3-4 tones (dark outline, shadow, base, highlight), \
                 as vanilla textures do
-                next: pack""");
+                review: flat fill:""").endsWith("\nnext: pack");
         Path assets = workspace.resolve(".msc/pack/assets/msc");
         BufferedImage image = ImageIO.read(assets.resolve("textures/item/ruby.png").toFile());
         assertThat(image.getRGB(0, 0)).isEqualTo(0xFFD4263A);
@@ -388,9 +388,48 @@ class TextureToolsTest {
         assertThat(h.ok("pack", "check", true)).startsWith("pack check: 2 files, 1 errors, ")
                 .contains("texture all = msc:block/ghost is not in the pack").doesNotContain("pack.mcmeta");
         // A build lists the problems too, so no second call is needed.
-        assertThat(h.ok("pack", "apply", false)).endsWith("\npack check: 3 files, 1 errors, 0 warnings, 0 notes\n"
+        assertThat(h.ok("pack", "apply", false)).contains("\npack check: 3 files, 1 errors, 0 warnings, 0 notes\n"
                 + "ERROR assets/msc/models/block/ghost.json: texture all = msc:block/ghost is not in the pack");
         assertThat(h.error("pack", "check", true, "limit", "x")).contains("argument limit must be an integer");
+    }
+
+    /** ADR 0131: a speckled texture is reviewed where it is written, listed in msc_status, and cleared by a redraw. */
+    @Test
+    void textureReviewListsSpeckleWithItsFixAndClearsWhenRedrawn() {
+        List<String> speckled = new ArrayList<>();
+        for (int y = 0; y < 16; y++) {
+            StringBuilder row = new StringBuilder();
+            for (int x = 0; x < 16; x++) {
+                row.append((char) ('a' + (x + 2 * y) % 5));
+            }
+            speckled.add(row.toString());
+        }
+        List<String> palette = List.of("a=#203040", "b=#405060", "c=#607080", "d=#8090a0", "e=#a0b0c0");
+        assertThat(h.ok("texture", "name", "item/noisy", "palette", palette, "rows", speckled))
+                .contains("review: speckle: ").contains(". Fix: draw in clusters");
+        assertThat(h.ok("msc_status")).contains("texture and pack reviews still failing (1;")
+                .contains("assets/msc/textures/item/noisy.png: speckle ");
+        List<String> clustered = new ArrayList<>();
+        for (int y = 0; y < 16; y++) {
+            StringBuilder row = new StringBuilder();
+            for (int x = 0; x < 16; x++) {
+                row.append((char) ('a' + (x / 4 + y / 4) % 5));
+            }
+            clustered.add(row.toString());
+        }
+        assertThat(h.ok("texture", "name", "item/noisy", "palette", palette, "rows", clustered))
+                .doesNotContain("review:");
+        assertThat(h.ok("msc_status")).doesNotContain("texture and pack reviews");
+    }
+
+    @Test
+    void packCheckListsTextureReviewFindingsWithoutBlockingTheBuild() {
+        h.ok("texture", "name", "item/lonely", "palette", Drawings.palette("#d4263a"), "rows", Drawings.rows(),
+                "model", "none");
+        String check = h.ok("pack", "check", true);
+        assertThat(check).contains("texture review (").contains("list only")
+                .contains("assets/msc/textures/item/lonely.png: unreferenced texture");
+        assertThat(h.ok("pack", "apply", false)).contains("pack built:").contains("texture review");
     }
 
     @Test
