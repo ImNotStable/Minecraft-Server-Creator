@@ -30,18 +30,18 @@ class LandReviewTest {
     void paintedFlatGroundIsFlaggedButStraightPathsAreNot() {
         BlockGrid g = painted((x, z) -> z == 20 || x == 10 ? Character.valueOf('d')
                 : x > 25 && z > 25 ? Character.valueOf('s') : null);
-        String review = BuildReview.review(g);
+        String review = ReviewFixtures.review(g);
         assertThat(review).contains("mostly land", "ground at one level 100%", "flat land: 100% of the ground is at y 0",
                 "ground at one level 100%").doesNotContain("straight", "land on the dev world");
-        assertThat(BuildReview.review(g, true)).contains("land on the dev world", "world_create");
+        assertThat(ReviewFixtures.review(g, true)).contains("land on the dev world", "world_create");
     }
 
     @Test
     void aRandomMixOfGroundIsSpeckledButPatchesAreNot() {
         java.util.Random random = new java.util.Random(7);
-        String mixed = BuildReview.review(painted((x, z) -> random.nextBoolean() ? Character.valueOf('s') : null));
+        String mixed = ReviewFixtures.review(painted((x, z) -> random.nextBoolean() ? Character.valueOf('s') : null));
         assertThat(mixed).contains("speckled ground:");
-        String patches = BuildReview.review(painted((x, z) -> x + z / 3 < 20 ? Character.valueOf('s') : null));
+        String patches = ReviewFixtures.review(painted((x, z) -> x + z / 3 < 20 ? Character.valueOf('s') : null));
         assertThat(patches).contains("speckled ground 0%").doesNotContain("speckled ground:");
     }
 
@@ -55,7 +55,7 @@ class LandReviewTest {
         for (Step s : steps) {
             s.draw(c);
         }
-        String review = BuildReview.review(c.grid(Region.of("world", 0, 0, 0, 63, 24, 63)));
+        String review = ReviewFixtures.review(c.grid(Region.of("world", 0, 0, 0, 63, 24, 63)));
         assertThat(review).contains("mostly land", "ground at one level").doesNotContain("flat land:",
                 "floating", "speckled ground:");
     }
@@ -68,7 +68,7 @@ class LandReviewTest {
         text.append("y=2\n").append(".....\n".repeat(5));
         text.append("y=3\n").append(".....\n").append(".ll..\n").append(".ll..\n").append(".....\n".repeat(2));
         BlockGrid g = TextGrid.parse(text.toString(), "world", new BlockPos(10, 64, 20));
-        String review = BuildReview.review(g);
+        String review = ReviewFixtures.review(g);
         assertThat(review).contains("floating 4 blocks in 1 clumps", "(at 11,67,21 oak_leaves)");
         assertThat(review).doesNotContain("12,65,22");
     }
@@ -83,7 +83,7 @@ class LandReviewTest {
         text.append("y=4\n").append(".......\n".repeat(3)).append("...lll.\n").append(".......\n".repeat(3));
         text.append("y=5\n").append(".......\n".repeat(3)).append("..p....\n").append(".......\n".repeat(3));
         BlockGrid g = TextGrid.parse(text.toString(), "world", new BlockPos(10, 64, 20));
-        String review = BuildReview.review(g);
+        String review = ReviewFixtures.review(g);
         assertThat(review).contains("floating 1 blocks in 1 clumps", "oak_planks").doesNotContain("acacia_log)");
     }
 }
