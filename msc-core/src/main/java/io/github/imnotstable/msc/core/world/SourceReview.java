@@ -53,6 +53,7 @@ public final class SourceReview {
     private static final Pattern INSTANCE_REMOVED = Pattern.compile("unregisterInstance\\(|unloadWorld\\(");
     private static final Pattern LISTENER_REMOVED = Pattern.compile("removeListener\\(|removeChild\\(|HandlerList\\.unregisterAll\\(|\\.unregister\\(");
     private static final Pattern COMMAND_CLASS = Pattern.compile("class\\s+(\\w+)\\s+extends\\s+(?:[\\w.]+\\.)?Command\\b");
+    private static final Pattern STDIN = Pattern.compile("\\bSystem\\.in\\b");
     private static final Pattern STATE = Pattern.compile("(?:Map|Set)<\\s*(?:UUID|Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern PLAYER_KEY = Pattern.compile("(?:Map|Set)<\\s*(?:Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern QUIT = Pattern.compile("PlayerQuitEvent|PlayerDisconnectEvent|PlayerLoggedOutEvent|\\.DISCONNECT\\b|\\bDisconnectEvent");
@@ -229,6 +230,13 @@ public final class SourceReview {
             out.add(new Finding("command-usage", where(name, text, cc.start()), "command " + cc.group(1) + " has syntaxes but no default executor: "
                     + "a player who types it without the right arguments gets no answer",
                     "setDefaultExecutor((sender, ctx) -> sender.sendMessage(<usage in your own words>))"));
+        }
+        Matcher in = STDIN.matcher(text);
+        // On Minestom the MSC agent's Console reads stdin (ADR 0073); a second reader takes lines meant for it.
+        if (family.equals("minestom") && in.find()) {
+            out.add(new Finding("stdin-reader", where(name, text, in.start()), "reads standard input, which the MSC agent's console already reads: "
+                    + "lines the agent should get (server_command, stop) can go to your reader instead",
+                    "register the command with MinecraftServer.getCommandManager() and drop the reader"));
         }
         Matcher w = WORLD_CHANGE.matcher(text);
         while (w.find()) {
