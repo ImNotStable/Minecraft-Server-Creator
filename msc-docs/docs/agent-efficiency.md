@@ -2,7 +2,8 @@
 
 How Claude sessions on this repo keep token use down, which tools are set up for it, and what was looked at and
 left out. Decision records: [ADR 0055](adr/0055-agent-efficiency-tooling.md),
-[ADR 0116](adr/0116-cloud-agent-tools-and-quiet-gradle.md) (cloud threads, quiet Gradle, required use). This is a standing task: when a
+[ADR 0116](adr/0116-cloud-agent-tools-and-quiet-gradle.md) (cloud threads, quiet Gradle, required use),
+[ADR 0128](adr/0128-claude-code-rules-skills-and-checks.md) (rules, skills, the tests Stop hook). This is a standing task: when a
 session finds a tool or habit that saves tokens, it checks it against the rules at the end and adds a row here.
 
 ## In use
@@ -15,6 +16,10 @@ session finds a tool or habit that saves tokens, it checks it against the rules 
 | Serena | Semantic Java tools over JDTLS: a file's outline, one symbol's body, exact references, renames. Which tool when: CLAUDE.md's Token rules table | Jeremiah's claude.ai plugin (cloud and desktop sessions); `.claude/settings.json` enables `serena@claude-plugins-official` for CLI sessions in the repo. `agent-tools.sh` sets the Java import up for this build ([ADR 0120](adr/0120-tool-choice-rules-and-serena.md)); `.serena/project.yml` |
 | Quiet Gradle hook | Adds `-q` to `./gradlew` runs; failures, warnings and failed tests still print. `MSC_GRADLE_VERBOSE=1` opts out | `.claude/hooks/gradle-quiet.sh` |
 | graphify guard hook | Before a Grep, a search command, or a Read/Glob of source, adds a short note pointing at the graph with the nodes it already has for that call. Advisory, never blocks, at most 5 notes per agent | `.claude/hooks/graphify-guard.sh`, registered in `.claude/settings.json` |
+| Path-scoped rules | `.claude/rules/<area>.md` with `paths:` globs: area knowledge (ADRs, build files, tests, from-scratch files, agents, the Claude setup) loads only when a session reads or edits a matching file, so root `CLAUDE.md` stays short. Verified in a cloud thread: a rule loads on the first Read of a matching file | `.claude/rules/` ([ADR 0128](adr/0128-claude-code-rules-skills-and-checks.md)) |
+| Project skills | `adr` (next free number across branches, file, plan.md row), `ship` (checks, review, author, push, Gitea hand-over), `minecraft-source` (search and print Minecraft's classes, decompiled locally by Loom, instead of guessing a signature). Only each description sits in context until one is used | `.claude/skills/`; cloud threads discover them in the checkout |
+| Tests Stop hook | When a session stops with production code changed on its branch and no test file changed, asks once to add a test or say why none is needed | `.claude/hooks/tests-check.sh`; self-check `python3 .claude/hooks/hooks-selftest.py` |
+| Permissions allowlist | `allow` for `./gradlew`, `graphify`, read-only git and the skill scripts; `deny` for force pushes and `git config`. Fewer prompts on the PC | `.claude/settings.json` `permissions` (Jeremiah approved, ADR 0128) |
 | Deferred tool loading | MCP tool schemas load only when used | User settings `ENABLE_TOOL_SEARCH` |
 | MSC's own output caps | msc tools cap their results and ask for a narrower request instead of more characters | msc-core (`Budget`, `Output`) |
 
@@ -71,6 +76,12 @@ follows the model tier, so match the tier to the task, not to habit. As it appli
 | sqz, julius (API proxies) | Route all API traffic through a local proxy that trims it | Every prompt and secret would pass through third-party code |
 | Cloudflare Code Mode (reel, 2026-11-20) | MCP server lists only `search` and `execute`; the model writes a script against a typed API that runs in a sandbox | msc's 35 tools are about 4,100 tokens and already deferred; batches already exist (`build_batch`, `dev_cycle`). A JS sandbox in the Java server is a new trust boundary for little gain. [ADR 0058](adr/0058-no-code-mode-mcp-server.md) |
 | graphify's own project install (`graphify install --project`) | Same hooks plus a skill and a CLAUDE.md section | Its hooks look for `graphify-out/` in the working folder, which worktrees don't have, so they never fired here; the skill mostly covers LLM extraction, which needs an API key this PC doesn't use |
+| Code-intelligence plugin `jdtls-lsp` (official marketplace) | Diagnostics after every edit and an `LSP` tool, via a `jdtls` on PATH | Serena already runs JDTLS with this build's Gradle settings (ADR 0120); a second JDTLS doubles memory and import time, the plugin doesn't start in cloud sessions, and its page lists Java up to 24, not 25. Revisit if Serena goes |
+| zircote `java-lsp` plugin | JDTLS plus hooks that run google-java-format, a Maven/Gradle compile and Checkstyle on every `.java` edit | A Gradle compile per edit is slow on this monorepo, and the repo has no formatter or Checkstyle config to enforce |
+| Formatter hook (Spotless, google-java-format) on Edit/Write | Reformat each edited file | No formatter is configured; adopting one reformats every module in one diff that conflicts with every open branch. `-Xlint:all -Werror` already catches what matters |
+| Minecraft source MCP servers (`@mcdxai/minecraft-dev-mcp`, `mcdev-mcp`) | Decompile and search Minecraft classes as MCP tools | Node servers from single maintainers, mcdev-mcp is client-only; Loom already decompiles the server for `msc-agent-fabric`, so the `minecraft-source` skill reads that with no new dependency |
+| Context7 MCP | Current library docs on request | Sends queries to a third party, and Paper, Fabric and Minestom docs change less than their jars, which are already local (`javap`) |
+| `AGENTS.md` | Tool-neutral instructions file | Jeremiah uses Claude Code only; `CLAUDE.md` plus rules is the native form |
 
 ## Adding a tool
 

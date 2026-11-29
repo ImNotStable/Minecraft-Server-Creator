@@ -3,7 +3,7 @@
 Status: accepted, 2026-11-23. Decided by Claude. Jeremiah asked to fill the gaps in the build tools and the standard
 library, comprehensively, starting with what makes builds look made by a person. The gap list put trees first: "no tree,
 bush or flower generation, which is the main reason builds look artificial". The plugin survey
-(`msc-docs/docs/plugin-survey.md`) agrees that trees are the biggest tell.
+(`msc-docs/docs/plugin-survey.md`) agrees that trees are the biggest tell. Partly superseded by [ADR 0103](0103-no-content-presets.md): the `tree`, `forest` and flora styles are gone.
 
 ## Context
 

@@ -2,7 +2,7 @@
 
 Status: accepted, 2026-11-23. Decided by Claude, filling Jeremiah's gap list ("no tools to place mobs, villagers, armor
 stands or item frames", "biomes can't be painted after a world is made", "no easy signs, banners, books or player
-heads", "no automatic lighting") and the plugin survey's `feature`, `biome` and `entity` steps.
+heads", "no automatic lighting") and the plugin survey's `feature`, `biome` and `entity` steps. Partly superseded by [ADR 0103](0103-no-content-presets.md): the `feature` step is gone.
 
 ## Decision
 
