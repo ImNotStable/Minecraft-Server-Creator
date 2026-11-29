@@ -207,8 +207,9 @@ class MinestomEndToEndTest {
         assertThat(played).as("inventory as the first action should list the join kit").contains("compass")
                 .contains("[death] ");
         if (System.getenv("MSC_CLIENT_JAR") != null) {
+            // Minestom's own Damage.buildDeathMessage passes only the player's name, so the client shows no killer.
             assertThat(played).as("the death message from the client jar's language file")
-                    .contains("MscDeath was slain by Zombie");
+                    .contains("[chat] MscDeath was slain by").doesNotContain("death.attack.mob");
         }
         assertThat(ok(core, "server_stop", SHORT).text()).contains("stopped");
     }
