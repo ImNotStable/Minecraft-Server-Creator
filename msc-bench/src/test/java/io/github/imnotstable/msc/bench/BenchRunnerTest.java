@@ -687,7 +687,7 @@ class BenchRunnerTest {
         while (fakeAgents() < 2 && System.nanoTime() < deadline) {
             Thread.sleep(100);
         }
-        assertThat(fakeAgents()).as("the agent and its child are running").isEqualTo(2);
+        assertThat(fakeAgents()).as(() -> "the agent and its child are running" + processes()).isEqualTo(2);
         return thread;
     }
 
@@ -697,6 +697,30 @@ class BenchRunnerTest {
                 // The command line as Linux and macOS show it, or the arguments Windows only gives through a query.
                 .filter(p -> (p.info().commandLine().orElse("") + " " + String.join(" ", arguments.apply(p)
                         .orElse(List.of()))).contains("-Dmsc.fakeAgent=" + HANG_MARKER)).count();
+    }
+
+    /** Diagnostic for a CI-only failure: this JVM's descendants and every marked process, with Linux state. */
+    private static String processes() {
+        StringBuilder out = new StringBuilder("\nself ").append(ProcessHandle.current().pid());
+        ProcessHandle.allProcesses().forEach(p -> {
+            String stat;
+            String line;
+            try {
+                stat = Files.readString(Path.of("/proc", Long.toString(p.pid()), "stat"));
+                stat = stat.substring(stat.lastIndexOf(')') + 2);
+                line = Files.readString(Path.of("/proc", Long.toString(p.pid()), "cmdline")).replace('\0', ' ');
+            } catch (IOException | RuntimeException e) {
+                stat = "?";
+                line = p.info().commandLine().orElse("");
+            }
+            boolean descends = ProcessHandle.current().descendants().anyMatch(d -> d.pid() == p.pid());
+            if (descends || line.contains(HANG_MARKER) || stat.startsWith("Z") || stat.startsWith("T")) {
+                out.append("\n").append(p.pid()).append(descends ? " desc" : "").append(" alive=").append(p.isAlive())
+                        .append(" stat=").append(stat, 0, Math.min(12, stat.length()))
+                        .append(" cmd=").append(line, 0, Math.min(160, line.length()));
+            }
+        });
+        return out.toString();
     }
 
     private BenchRunner hangingRunner() throws IOException {
@@ -720,7 +744,7 @@ class BenchRunnerTest {
         thread.join(Duration.ofSeconds(120)); // a slow machine (the Windows runner) takes over 30 s
 
         assertThat(thread.isAlive()).isFalse();
-        assertThat(fakeAgents()).as("no agent or agent child outlives the run").isZero();
+        assertThat(fakeAgents()).as(() -> "no agent or agent child outlives the run" + processes()).isZero();
         assertThat(result).singleElement().satisfies(records -> assertThat(records).isEmpty());
         assertThat(dir.resolve("run/attempts/hang/baseline-2")).doesNotExist();
         assertThat(dir.resolve("run").resolve(BenchRunner.RESULTS_FILE)).doesNotExist();
@@ -736,7 +760,7 @@ class BenchRunnerTest {
         thread.join(Duration.ofSeconds(120)); // a slow machine (the Windows runner) takes over 30 s
 
         assertThat(thread.isAlive()).isFalse();
-        assertThat(fakeAgents()).as("the child is killed with the agent, not only the agent").isZero();
+        assertThat(fakeAgents()).as(() -> "the child is killed with the agent, not only the agent" + processes()).isZero();
         assertThat(result).singleElement().satisfies(records -> assertThat(records).isEmpty());
         assertThat(dir.resolve("run/attempts/hang/baseline-2")).doesNotExist();
     }
