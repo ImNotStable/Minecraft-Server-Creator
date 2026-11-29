@@ -28,9 +28,10 @@ the `claude/*` branches found:
 2. **Flux: keep Jeremiah's key, add the noreply identity.** `gpg --quick-add-uid <fpr> "ImNotStable
    <51060503+ImNotStable@users.noreply.github.com>"`, then re-upload the public key to GitHub (and Gitea). The private
    key never leaves Flux. Using the noreply address also keeps his personal email out of new commits (ADR 0125).
-3. **omen: a dedicated SSH signing key**, `~/.ssh/msc_signing_ed25519` for `jere`, not a copy of Jeremiah's key:
-   a key per machine can be revoked alone, and SSH signing needs no gpg-agent on a headless server. Global git config
-   for `jere`: `gpg.format ssh`, `user.signingkey`, `commit.gpgsign` and `tag.gpgsign true`, an allowed-signers file,
+3. **omen: its own SSH key signs**, `~/.ssh/id_ed25519` for `jere` (already there, used for SSH; a new key only if it
+   has a passphrase), not a copy of Jeremiah's key: a key per machine can be revoked alone, and SSH signing needs no
+   gpg-agent on a headless server. Global git config
+   for `jere`: `gpg.format ssh`, `user.signingkey`, `commit.gpgsign true`,
    and the committer set to `ImNotStable` noreply (it was `Claude <claude@localhost>`, which no GitHub account owns).
    The public key goes on GitHub as a Signing key (and on Gitea).
 4. **Never move a private key** into the cloud, the repository or project files.
