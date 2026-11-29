@@ -280,6 +280,43 @@ class SourceReviewTest {
         assertThat(scan(fabric + " Map<ServerPlayer, Integer> lives = new HashMap<>(); }").get(0).fix()).contains("getUUID()");
     }
 
+    private static String minestom(String body) {
+        return "package demo; import net.minestom.server.*; class Game { Task task;\n" + body + "\n}";
+    }
+
+    @Test
+    void repeatingTimerInARoundStartWithNoCancelIsFlagged() throws IOException {
+        var found = scan(minestom("void startRound() {\n task = MinecraftServer.getSchedulerManager().buildTask(() -> tick())\n"
+                + "  .repeat(TaskSchedule.seconds(1)).schedule(); }"));
+        assertThat(checks(found)).containsExactly("round-timer");
+        assertThat(found.get(0).where()).isEqualTo("demo/Main.java:3");
+        assertThat(found.get(0).problem()).contains("startRound");
+    }
+
+    @Test
+    void roundTimerWithACancelInTheFileIsNotFlagged() throws IOException {
+        assertThat(scan(minestom("void startRound() {\n if (task != null) task.cancel();\n"
+                + " task = scheduler.buildTask(() -> tick()).repeat(TaskSchedule.seconds(1)).schedule(); }"))).isEmpty();
+    }
+
+    @Test
+    void repeatOutsideARoundMethodOrOnAStringIsNotFlagged() throws IOException {
+        assertThat(scan(minestom("void spawnParticles() {\n scheduler.buildTask(() -> puff()).repeat(TaskSchedule.tick(5)).schedule(); }"))).isEmpty();
+        assertThat(scan(minestom("void startGame() {\n broadcast(\"-\".repeat(30)); }"))).isEmpty();
+    }
+
+    @Test
+    void roundTimerHonoursTheOkMarker() throws IOException {
+        assertThat(scan(minestom("// msc-review-ok: round-timer, one timer for the whole server\n"
+                + "void startRound() {\n scheduler.buildTask(() -> tick()).repeat(TaskSchedule.seconds(1)).schedule(); }"))).isEmpty();
+    }
+
+    @Test
+    void bukkitRunTaskTimerInARestartIsFlagged() throws IOException {
+        var found = scan(paper("public void restartGame() {\n Bukkit.getScheduler().runTaskTimer(this, () -> countdown--, 0, 20); }"));
+        assertThat(checks(found)).containsExactly("round-timer");
+    }
+
     @Test
     void textBlocksAndCharLiteralsAreBlanked() {
         assertThat(SourceReview.blank("var s = \"\"\"\n Thread.sleep(5)\n \"\"\"; char q = '\"'; call();"))

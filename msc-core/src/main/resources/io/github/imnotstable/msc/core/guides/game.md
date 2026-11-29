@@ -9,6 +9,7 @@ WIN AND LOSE
 - Say how a round ends: the win condition, the lose condition, and what happens when neither comes (a time limit, sudden death, a draw). A game that cannot end is a sandbox.
 - A loss is quick, clear and cheap to retry: the player sees why they lost and is playing again within seconds, not walking back across the map.
 - Make the end visible: who won, by what, and what they keep. Then a clean way into the next round or back to the lobby.
+- A round's timers belong to the round: cancel them when it ends or restarts.
 
 FIRST MINUTE
 - On join a player sees where they are, what the goal is and the first thing to do, without reading chat. Teach by a first task that cannot fail, then one that can.
@@ -67,4 +68,4 @@ SOURCE REVIEW (dev_cycle lists findings after the open reviews; each names its f
 - Blocking on the tick thread: Thread.sleep, HTTP, database or file reads in an event handler or a tick task freeze the server. Run them async (Paper runTaskAsynchronously, Folia getAsyncScheduler, CompletableFuture elsewhere) and apply the result on the server thread.
 - Leaks: register listeners once at startup, never in a join handler. Start one repeating task for all players or cancel the handle on quit; shut down every Timer or executor you create when the plugin or mod stops (Paper cancels its own scheduler tasks on disable).
 - Commands that change the world (blocks, time, weather, explosions, game mode, console commands) need a permission check: hasPermission and plugin.yml on Paper, .requires on Brigadier, a condition on Minestom.
-- The checks are patterns: a finding you have reason to keep is fine: put `// msc-review-ok: <check>` (blocking, listener-leak, task-leak, permission, state or player-key) in that file, with the reason, and it drops off the list; fix the rest and dev_cycle again.
+- The checks are patterns: a finding you have reason to keep is fine: put `// msc-review-ok: <check>` (blocking, listener-leak, task-leak, permission, state, player-key or round-timer) in that file, with the reason, and it drops off the list; fix the rest and dev_cycle again.
