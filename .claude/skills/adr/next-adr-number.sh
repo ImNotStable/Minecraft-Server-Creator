@@ -1,7 +1,12 @@
 #!/bin/bash
 # Prints the next free ADR number (4 digits): one above the highest used in the working tree, on main, or on any
-# branch of any remote, so two threads working in parallel don't take the same one. Fetch first for a current answer.
+# branch of any remote, so two threads working in parallel don't take the same one. Fetches gitea first, where the open
+# branches live (ADR 0151); without gitea (cloud sessions) it checks the refs it has and says so on stderr.
 cd "$(git rev-parse --show-toplevel)" || exit 1
+if ! git remote get-url gitea >/dev/null 2>&1 || ! timeout 30 git fetch -q gitea 2>/dev/null; then
+  git fetch -q origin 2>/dev/null
+  echo "gitea unreachable: checked local branches and origin (main) only; an open gitea branch may hold this number" >&2
+fi
 {
   ls msc-docs/docs/adr/
   for ref in $(git for-each-ref --format='%(refname)' refs/remotes refs/heads); do
