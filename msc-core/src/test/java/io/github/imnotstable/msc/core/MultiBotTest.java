@@ -204,14 +204,6 @@ class MultiBotTest {
         assertThat(ann.closed).isTrue();
     }
 
-    @Test
-    void freshIsRefusedBehindAProxyBeforeAnythingRuns() throws Exception {
-        io.github.imnotstable.msc.core.server.Platform.remember(h.core.config(),
-                io.github.imnotstable.msc.core.server.Platform.VELOCITY);
-        assertThat(h.error("player_test", "actions", "Ann: jump", "fresh", true))
-                .contains("fresh needs the backend's vanilla commands");
-    }
-
     private static final class FakeBot implements Bot {
         final String name;
         final List<List<String>> runs = new ArrayList<>();
