@@ -67,12 +67,21 @@ class GuidesTest {
     }
 
     @Test
+    void gameGuideCoversGameCraftAndTheResetBeforeAPlaythrough() {
+        for (String s : new String[] {"CORE LOOP", "WIN AND LOSE", "FIRST MINUTE", "PACING", "FEEDBACK", "FAIRNESS"}) {
+            assertThat(h.ok("msc_status", "guide", "game", "section", s)).startsWith(s);
+        }
+        assertThat(h.ok("msc_status", "guide", "game", "section", "RESET BEFORE EACH PLAYTHROUGH"))
+                .contains("scoreboard players reset MscTester");
+    }
+
+    @Test
     void everyFindingGuideSectionExists() {
         for (String[] e : io.github.imnotstable.msc.core.world.BuildReview.guideSections()) {
             String[] ref = e[1].split("/");
             assertThat(h.ok("msc_status", "guide", ref[0], "section", ref[1])).startsWith(ref[1]);
         }
-        assertThat(io.github.imnotstable.msc.core.world.BuildReview.withGuide("half doors: 1"))
-                .endsWith("(guide build/DETAIL PASS)");
+        assertThat(io.github.imnotstable.msc.core.world.BuildReview.guideFor("half doors: 1"))
+                .isEqualTo("build/DETAIL PASS");
     }
 }

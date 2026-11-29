@@ -1,17 +1,49 @@
-GAME GUIDE: how to know a game plays, not only that it compiles. Unit tests and test players inside the server prove pieces; a game is done only when a player_test bot has reached each of its objectives after the last code change. MSC measures; the objectives, the rules and every line of the game are yours.
+GAME GUIDE: how to know a game plays, not only that it compiles. Unit tests and test players inside the server prove pieces; a game is done only when a player_test bot has reached each of its objectives after the last code change. MSC measures; the objectives, the rules and every line of the game are yours. The craft sections below are questions to answer for your own game, not a game to copy.
+
+CORE LOOP
+- Write the loop in one sentence before any code: what the player does again and again, what it earns, and what that earning lets them do next. If a step gives nothing back, cut it or make it pay.
+- One loop, finished and fun, beats three half built. Add a mechanic only when it changes a decision the player makes.
+- Every mechanic answers: what does the player see, what can they do about it, and how do they know it worked.
+
+WIN AND LOSE
+- Say how a round ends: the win condition, the lose condition, and what happens when neither comes (a time limit, sudden death, a draw). A game that cannot end is a sandbox.
+- A loss is quick, clear and cheap to retry: the player sees why they lost and is playing again within seconds, not walking back across the map.
+- Make the end visible: who won, by what, and what they keep. Then a clean way into the next round or back to the lobby.
+
+FIRST MINUTE
+- On join a player sees where they are, what the goal is and the first thing to do, without reading chat. Teach by a first task that cannot fail, then one that can.
+- No dead time: waiting for players, a countdown or a respawn shows how long it lasts and gives something to look at or do.
+
+PACING
+- Difficulty rises: each stage, wave or round asks a little more (speed, count, precision, fewer resources), and a break follows a peak.
+- Watch for idle stretches (long walks, empty waits, nothing to spend on) and dead ends (a state the player cannot win or leave). Shorten the first, give the second a way out.
+- Rewards come often early and spread out later; each one is shown when it is earned, not only in a menu.
+- Rounds have a target length; time several playthroughs and tune toward it.
+
+FEEDBACK
+- Every action answers within a tick or two: a hit, a point, a pickup, a failed use. The ux guide (msc_status guide=ux) says how: sound, text, particles, the right channel.
+- The player can always see the state that decides the game: score, lives, time left, what the others are doing when it matters.
+
+FAIRNESS
+- The same rules for every player: the same start, kit and spawn safety; no position or join order that wins by itself.
+- Losing comes from a choice or a miss the player could have avoided, never from hidden rules, random kills or lag. Randomness changes the situation, not the result.
+- Decide the group sizes the game supports (solo, the smallest group, the largest) and what changes: teams, spawn count, arena size, the minimum to start. Say what happens when a player leaves mid round.
+- Nothing a player can do breaks the game for others: spawn camping, leaving to dodge a loss, blocks placed or broken where they should not be.
 
 DECLARE OBJECTIVES FIRST
-- Before writing game code, save what a player must be able to do: msc_status objectives=, one line per objective, "name: check", in your game's own words. Add a "spawn: x,y,z [world]" line with where players start. A block, item or score objective counts only when the run changes it, so reset it before replaying.
+- Before writing game code, save what a player must be able to do: msc_status objectives=, one line per objective, "name: check", in your game's own words. Add a "spawn: x,y,z [world]" line with where players start. A block, item or score objective counts only when the run changes it, so reset it before replaying (RESET BEFORE EACH PLAYTHROUGH).
 - Pick the check that proves the objective, not the easiest one to pass:
   - region x,y,z x,y,z [world]: the bot stood in that box during the run (the finish of a parkour course, the boss arena, the shop).
   - block x,y,z id[props] [world]: a block is in that state after the run (lever[powered=true], a door opened, an altar lit).
   - item id: the bot carries the item after the run (the key, the quest reward).
   - score objective holder >=N (or <=, =, >, <): a scoreboard value after the run; holder @bot is the test player (wins, coins, round reached).
+  - Start a check with a bot's name when one player must do it: "red wins: Ann: score wins @bot >=1". Without a name any bot of the run counts.
 - Cover the whole loop: the first goal, each stage or level, the win, and the reward. A game with stages gets an objective per stage.
 - msc_status builds=true lists every objective with its state.
 
 PLAY IT
 - player_test with the moves a player makes (walk, forward with jump, use, interact, click, /commands the game gives players). At the end of each run it says which objectives the bot reached and why the others were not.
+- A game for several players: up to 8 bots stay joined; "Ann: walk 10,1,5" and "Bob: attack Ann" run in order, one bot at a time (nothing happens at once: a waiting bot stands frozen, so a PvP timing result may be the test, not your game), and join= adds bots.
 - Earn each objective as a player would. A tp straight into the finish proves nothing: the walk check still reports a region no walkable path reaches from spawn.
 - Use server_command "tick sprint 600" to skip waits, server_wait instead of polling, world_entities to see mobs and items.
 
@@ -19,6 +51,11 @@ KEEP IT PLAYED THROUGH
 - Every dev_cycle is a code change: it reopens every reached objective, and msc_status and dev_cycle list the open ones until a bot reaches them again. Replay after the last change, not before it.
 - "no walkable path from spawn": a gap wider than a sprint jump, a drop that hurts, a wall or a door the route cannot open. Fix the level (or give the player the way you meant: a ladder, a bridge, a button that opens the door), then play again.
 - A jump the bot misses is hard for players too: widen it or say how in the game.
+
+RESET BEFORE EACH PLAYTHROUGH
+- Scores and objectives that accumulate (wins, coins, kills, round reached) keep their value between runs, and an objective already met before a run is reported as not done by it. Before each player_test, put them back: server_command "scoreboard players reset MscTester <objective>" (or set 0; the bot's name is MscTester unless player_test name= says otherwise; Minestom has no vanilla commands, so reset through a command your game registers), clear the bot's items, put blocks the game changes (doors, levers, broken walls) back.
+- Better: give the game its own round reset (scores to zero, arena rebuilt, players back at spawn) and play through it, so a bot run tests the reset players will meet too. Saved progress that must survive a restart is not round state: reset only what a new round starts fresh.
+- Test each part of the craft with a run: a loss and the retry after it, a full round to its end and time it, and a second round after the reset.
 
 CHECK
 - msc_status shows no "game objectives not played through" lines, and each objective's check is one you would accept as proof from a tester.
