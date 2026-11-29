@@ -4,6 +4,41 @@ Jeremiah's plan (2026-11-24): rank models by how well they build in 3D, take the
 with each, then improve MSC using the tenth-ranked model until its score rises, and check the others did not get
 worse. Decisions in [ADR 0109](adr/0109-model-benchmark.md).
 
+## Reproduce an offline village field
+
+Save a field file alongside the benchmark data. Paths resolve from that file. Give each model one canonical ID
+across the builder and judge lists. Point `coreLib` at one pinned distribution's `lib` directory.
+
+```json
+{
+  "coreLib": "cores/pinned/lib",
+  "output": "results/field-one",
+  "judges": ["judge-one", "judge-two"],
+  "runs": [
+    {"label": "west", "builder": "builder-one", "workspace": "runs/west", "log": "logs/west.jsonl"},
+    {"label": "east", "builder": "builder-two", "workspace": "runs/east", "log": "logs/east.jsonl"}
+  ]
+}
+```
+
+1. Run `msc-bench village review field.json`. Use stopped workspaces with their local server files and existing EULA
+   acceptance. The command copies one workspace at a time, reviews the logged regions and the whole village, and saves
+   the two showcase images under `output/reviews/`. Use a fresh output directory when changing the core or worlds.
+2. Run `msc-bench village pairs field.json`. For each assignment in `output/assignments.jsonl`, give the named judge
+   only the contents of its packet directory. Collect its response as `vote.json` inside that packet, for example
+   `{"judge":"judge-one","answer":"A"}`. Returning the opposite order requires a separate vote. To reuse votes from the
+   original scripts, set `judgements` to a JSON Lines file of `a`, `b`, `judge`, `answer` records for these exact images.
+   List `runs` in the order `judge.py` was given the labels: the same seeded ring (2 neighbours each) then picks the
+   same pairs. A pair the ring meets twice is judged once, and a reply whose last line is not `A` or `B` counts as
+   missing, not as a loss, so the command asks for that vote again.
+3. Run `msc-bench village score field.json`. Once every ordered pair has a valid independent vote, `output/report.md`
+   lists looks, brief, honesty, the review cap and usage. Stalls come from the builder's `.msc/stalls.jsonl`.
+   Add a suggested close pair such as `"extraPairs": ["west:east"]` to the field, then repeat steps 2 and 3.
+   A model whose two runs differ by more than 20 looks points is flagged for a third run.
+
+From the repository, use `./gradlew :msc-bench:run --args="village review /path/to/field.json"` for step 1.
+Each command runs locally and leaves model invocation to the operator.
+
 ## Rankings used
 
 Looked up 2026-11-24.
