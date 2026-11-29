@@ -38,6 +38,19 @@ class ApiToolsTest {
         assertThat(api.index().search("thing", null, 5, 100)).contains("org.bukkit.NewerThing");
     }
 
+    @Test
+    void theWorkspacesStdlibJarsAreIndexedToo() throws Exception {
+        Path files = dir.resolve("gradle/caches/modules-2/files-2.1");
+        jar(files.resolve("io.papermc.paper/paper-api/1.0/h/paper-api-1.0.jar"), "org.bukkit.PaperThing");
+        Path ws = dir.resolve("ws");
+        jar(ws.resolve("libs/repo/io/github/msc-stdlib/1.0/msc-stdlib-1.0.jar"), "io.github.msc.stdlib.Hologram");
+        jar(ws.resolve("libs/repo/io/github/msc-stdlib/1.0/msc-stdlib-1.0-sources.jar"), "io.github.msc.stdlib.Skipped");
+        ApiTools api = new ApiTools(CoreConfig.forWorkspace(ws).withGradleUserHome(dir.resolve("gradle")));
+
+        assertThat(api.index().search("hologram", null, 5, 100)).contains("io.github.msc.stdlib.Hologram");
+        assertThat(api.index().search("skipped", null, 5, 100)).doesNotContain("Skipped");
+    }
+
     private static Path jar(Path jar, String className) throws Exception {
         Files.createDirectories(jar.getParent());
         byte[] bytes = ClassFile.of().build(ClassDesc.of(className), cb -> cb.withFlags(ClassFile.ACC_PUBLIC));
