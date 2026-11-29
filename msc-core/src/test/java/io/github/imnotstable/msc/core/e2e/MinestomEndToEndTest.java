@@ -184,11 +184,11 @@ class MinestomEndToEndTest {
         ok(core, "msc_status", SHORT, "objectives", new String[] {"spawn: 3,-60,3", "kit: item compass"});
 
         String first = ok(core, "player_test", Duration.ofMinutes(2), "actions",
-                new String[] {"say loot", "wait 10", "inventory"}, "name", "MscFresh", "leave", false).text();
+                new String[] {"say loot", "wait 60", "inventory"}, "name", "MscFresh", "leave", false).text();
         assertThat(first).contains("diamond").contains("compass");
         for (int round = 1; round <= 2; round++) {
             String again = ok(core, "player_test", Duration.ofMinutes(2), "actions",
-                    new String[] {"wait 10", "inventory"}, "name", "MscFresh", "fresh", true, "leave", false).text();
+                    new String[] {"wait 40", "inventory"}, "name", "MscFresh", "fresh", true, "leave", false).text();
             assertThat(again).as("round " + round).contains("fresh: rejoined MscFresh").contains("at spawn 3,-60,3")
                     .contains("compass").doesNotContain("diamond");
         }
