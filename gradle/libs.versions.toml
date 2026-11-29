@@ -43,7 +43,7 @@ h2 = "2.5.252"  # msc-stdlib: embedded and in-memory SQL database (DatabaseType.
 mongodb = "5.15.0"  # msc-stdlib Mongo stores and repositories: compile-only, projects that use Mongo add the driver
 jedis = "8.0.2"  # msc-stdlib Redis stores, caches and messaging: compile-only, projects that use Redis add it
 postgresql = "42.7.14"  # tests only: msc-stdlib live checks against PostgreSQL
-mariadb-client = "3.5.11"  # tests only: msc-stdlib live checks against MariaDB and MySQL
+mariadb-client = "4.0.0"  # tests only: msc-stdlib live checks against MariaDB and MySQL
 
 [libraries]
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
