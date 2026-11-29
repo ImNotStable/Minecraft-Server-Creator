@@ -32,8 +32,8 @@ public final class Checks {
                 "packFormat"));
         types.put("rcon", UserJson.Keys.of("type", "name", "command", "expect"));
         types.put("blocks", UserJson.Keys.of("type", "name", "blocks", "regions"));
-        types.put("player", UserJson.Keys.of("type", "name", "jar", "command", "port", "player", "script", "console",
-                "ready", "expect", "timeoutSeconds"));
+        types.put("player", UserJson.Keys.of("type", "name", "jar", "command", "port", "player", "script", "scriptFile",
+                "console", "ready", "expect", "timeoutSeconds"));
         return types;
     }
 
