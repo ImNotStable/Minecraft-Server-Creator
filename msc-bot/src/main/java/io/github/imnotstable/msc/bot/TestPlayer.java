@@ -10,6 +10,7 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -153,6 +154,9 @@ public final class TestPlayer implements Bot {
     /** A server move longer than this is a teleport, not a correction. */
     static final double TELEPORT = 2.0;
     final Physics body = new Physics();
+    /** Feet blocks stood in during this run ("world x y z"), capped so a long run cannot fill the heap. */
+    private final Set<String> visited = new LinkedHashSet<>();
+    static final int MAX_VISITED = 100_000;
     private WorldView view;
     /** The world the core named in the last call: the server's first, its overworld. */
     private String baseWorld;
@@ -290,6 +294,9 @@ public final class TestPlayer implements Bot {
         }
         useWorld(world);
         recheckWorld();
+        synchronized (this) {
+            visited.clear();
+        }
         StringBuilder out = new StringBuilder();
         drainEvents(out); // what happened since the last call, joining included
         for (Script.Step step : steps) {
@@ -562,6 +569,7 @@ public final class TestPlayer implements Bot {
                         return;
                     }
                 }
+                visit();
                 sendInput(in);
                 outbox.move(new ServerboundMovePlayerPosRotPacket(body.onGround, body.horizontalCollision, body.x,
                         body.y, body.z, yaw, pitch));
@@ -575,6 +583,23 @@ public final class TestPlayer implements Bot {
         } catch (RuntimeException e) {
             event("[error] " + e);
         }
+    }
+
+    private void visit() {
+        if (view != null && visited.size() < MAX_VISITED) {
+            visited.add(view.world() + " " + (int) Math.floor(body.x) + " " + (int) Math.floor(body.y) + " "
+                    + (int) Math.floor(body.z));
+        }
+    }
+
+    @Override
+    public synchronized Set<String> visited() {
+        return Set.copyOf(visited);
+    }
+
+    @Override
+    public Set<String> carried() {
+        return inventory.carried();
     }
 
     private void sendInput(Physics.Input in) {

@@ -53,6 +53,13 @@ class TestPlayerTest {
     }
 
     @Test
+    void keepsTheBlocksThePlayerStoodInForObjectiveChecks() {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+        Players.drive(p, Script.parse("goto 3.5,1,0.5"), 200);
+        assertThat(p.visited()).contains("w 0 1 0", "w 1 1 0", "w 2 1 0", "w 3 1 0");
+    }
+
+    @Test
     void tpReportsWhetherTheServerMovedThePlayer() {
         List<Packet> sent = new ArrayList<>();
         TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5, sent);
