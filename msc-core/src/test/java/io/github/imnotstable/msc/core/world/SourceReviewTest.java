@@ -331,7 +331,7 @@ class SourceReviewTest {
     @Test
     void commandWithADefaultExecutorOrOnPaperIsNotFlagged() throws IOException {
         assertThat(scan(GAME_COMMAND + " setDefaultExecutor((s, c) -> s.sendMessage(\"/game restart\"));\n"
-                + " addSyntax((s, c) -> restart(), ArgumentType.Literal(\"restart\")); } }"))).isEmpty();
+                + " addSyntax((s, c) -> restart(), ArgumentType.Literal(\"restart\")); } }")).isEmpty();
         assertThat(scan(paper("class GameCommand extends Command { GameCommand() { addSyntax((s, c) -> {}); } }"))).isEmpty();
     }
 
