@@ -297,6 +297,7 @@ public final class TestPlayer implements Bot {
         synchronized (this) {
             visited.clear();
         }
+        hud.clearSeen();
         StringBuilder out = new StringBuilder();
         drainEvents(out); // what happened since the last call, joining included
         for (Script.Step step : steps) {
@@ -595,6 +596,11 @@ public final class TestPlayer implements Bot {
     @Override
     public synchronized Set<String> visited() {
         return Set.copyOf(visited);
+    }
+
+    @Override
+    public Set<String> seen() {
+        return hud.seen();
     }
 
     @Override

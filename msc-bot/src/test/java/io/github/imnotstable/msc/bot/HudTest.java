@@ -38,6 +38,25 @@ class HudTest {
     }
 
     @Test
+    void keepsEveryTextShownThisRunUntilCleared() {
+        hud.accept(new ClientboundSetTitleTextPacket(Component.text("§6You win")));
+        hud.accept(new ClientboundSetSubtitleTextPacket(Component.text("Round 2")));
+        hud.accept(new ClientboundSetActionBarTextPacket(Component.text("Checkpoint 2/5")));
+        hud.accept(new ClientboundSystemChatPacket(Component.text("Wave 3 begins"), false));
+        hud.accept(new ClientboundBossEventPacket(UUID.randomUUID(), Component.text("Boss"), 1f, BossBarColor.RED,
+                BossBarDivision.NONE, false, false, false));
+        hud.accept(new ClientboundSetObjectivePacket("side", ObjectiveAction.ADD, Component.text("Game"),
+                ScoreType.INTEGER, null));
+        hud.accept(new ClientboundSetDisplayObjectivePacket(ScoreboardPosition.SIDEBAR, "side"));
+        hud.accept(new ClientboundSetScorePacket("Kills", "side", 3));
+        hud.accept(new ClientboundSetTitleTextPacket(Component.text("Next")));
+        assertThat(hud.seen()).contains("title You win", "title Next", "subtitle Round 2", "actionbar Checkpoint 2/5",
+                "chat Wave 3 begins", "bossbar Boss", "sidebar Kills 3");
+        hud.clearSeen();
+        assertThat(hud.seen()).isEmpty();
+    }
+
+    @Test
     void followsBossBars() {
         UUID id = UUID.randomUUID();
         hud.accept(new ClientboundBossEventPacket(id, Component.text("Wave 3"), 1f, BossBarColor.RED,

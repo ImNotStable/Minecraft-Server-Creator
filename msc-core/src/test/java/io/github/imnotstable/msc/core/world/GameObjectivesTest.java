@@ -148,6 +148,66 @@ class GameObjectivesTest {
                 .hasMessageContaining("spawn: x,y,z [world]");
     }
 
+    /** A bot that was shown {@code seen} this run, as "channel text". */
+    private record Shown(String player, Set<String> seen) implements GameObjectives.Probe {
+        @Override
+        public String world() {
+            return "world";
+        }
+
+        @Override
+        public Set<String> visited() {
+            return Set.of();
+        }
+
+        @Override
+        public Set<String> carried() {
+            return Set.of();
+        }
+
+        @Override
+        public String block(String world, BlockPos pos) {
+            return null;
+        }
+
+        @Override
+        public String command(String line) {
+            return "";
+        }
+
+        @Override
+        public String walk(BlockPos spawn, Region goal) {
+            return null;
+        }
+    }
+
+    @Test
+    void readsSeenChecksAndRefusesAnUnknownChannel() {
+        assertThat(GameObjectives.parse("seen title \"You win\"", "world"))
+                .isEqualTo(new GameObjectives.Seen("title", "You win"));
+        assertThat(GameObjectives.parse("Ann: seen chat \"a: b\"", "world").base())
+                .isEqualTo(new GameObjectives.Seen("chat", "a: b"));
+        assertThatThrownBy(() -> GameObjectives.parse("seen tablist \"x\"", "world")).hasMessageContaining("seen title|");
+        assertThatThrownBy(() -> GameObjectives.parse("seen title You win", "world")).hasMessageContaining("one of");
+        assertThatThrownBy(() -> GameObjectives.parse("seen title \" \"", "world")).hasMessageContaining("one of");
+    }
+
+    @Test
+    void aSeenCheckIsMetByTextShownThisRunAndNeverBefore() {
+        GameObjectives o = objectives();
+        o.declare("win: seen title \"You win\"\nwave: Ann: seen sidebar \"§eWave 3\"");
+        Shown ann = new Shown("Ann", Set.of("title §6You win!", "sidebar Wave 3 7"));
+        Shown bob = new Shown("Bob", Set.of("chat You win", "sidebar Wave 3 7"));
+        assertThat(o.metBefore(List.of(ann, bob))).isEmpty();
+        assertThat(o.record(List.of(bob), Set.of())).isEqualTo("""
+                objectives reached: none
+                objectives not reached: win (the bot was not shown title "You win" this run); wave (Ann did not \
+                play this run)""");
+        assertThat(o.record(List.of(bob, ann), Set.of())).isEqualTo("objectives reached: win, wave");
+        assertThat(o.record(List.of(new Shown("Ann", Set.of("title you win"))), Set.of()))
+                .contains("win (the bot was not shown title");
+    }
+
     @Test
     void readsScoreLinesWithoutSpaces() {
         assertThat(GameObjectives.parse("score wins @bot>=3", "world"))

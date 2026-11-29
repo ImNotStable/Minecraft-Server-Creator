@@ -44,8 +44,12 @@ public final class GameObjectives {
     /** A check for one bot: "Ann: region ...", as a player_test action line names its bot. */
     private static final Pattern BY_BOT = Pattern.compile("([A-Za-z0-9_]{3,16}):\\s*(.+)");
     private static final Pattern SCORE_ANSWER = Pattern.compile("has (-?\\d+) \\[");
+    private static final Pattern SEEN = Pattern.compile("(\\S+)\\s+\"(.+)\"");
+    private static final Pattern CODES = Pattern.compile("§.");
+    static final Set<String> CHANNELS = Set.of("title", "subtitle", "chat", "actionbar", "sidebar", "bossbar");
     private static final String CHECKS = "region x,y,z x,y,z [world], block x,y,z id[props] [world], item id, "
-            + "or score objective holder >=N (holder @bot is the test player); \"Name: check\" holds only for that bot";
+            + "score objective holder >=N (holder @bot is the test player), or seen title|subtitle|chat|actionbar|"
+            + "sidebar|bossbar \"text\" (shown to the bot this run); \"Name: check\" holds only for that bot";
     private static final String ALREADY = "already met before this run, so this run did not do it: reset it, then "
             + "play it";
     static final String REOPENED = "reached before the last code change";
@@ -84,6 +88,11 @@ public final class GameObjectives {
 
         /** Item ids the player carries. */
         Set<String> carried();
+
+        /** Texts shown to the player this run, as "channel text" with formatting codes stripped. */
+        default Set<String> seen() {
+            return Set.of();
+        }
 
         /** The block state at one position. */
         String block(String world, BlockPos pos) throws Exception;
@@ -250,8 +259,8 @@ public final class GameObjectives {
         for (Objective o : data.objectives()) {
             try {
                 Check check = parse(o.check(), probes.getFirst().world());
-                if (check.base() instanceof InRegion) {
-                    continue;
+                if (check.base() instanceof InRegion || check.base() instanceof Seen) {
+                    continue; // only this run's moves and screens count: never met before it
                 }
                 if (anyBot(check)) {
                     for (Probe p : probes) {
@@ -387,7 +396,7 @@ public final class GameObjectives {
     }
 
     /** A check the agent picked; {@code miss} is null when the game meets it, else what the bot found. */
-    sealed interface Check permits InRegion, HasItem, BlockIs, Score, ByBot {
+    sealed interface Check permits InRegion, HasItem, BlockIs, Score, Seen, ByBot {
         String miss(Probe probe) throws Exception;
 
         /** The check without a bot's name. */
@@ -500,14 +509,29 @@ public final class GameObjectives {
         }
     }
 
+    /** Text shown on a channel this run: a case-sensitive part of it, formatting codes stripped. */
+    record Seen(String channel, String text) implements Check {
+        @Override
+        public String miss(Probe probe) {
+            String want = CODES.matcher(text).replaceAll("");
+            for (String s : probe.seen()) {
+                if (s.startsWith(channel + " ")
+                        && CODES.matcher(s.substring(channel.length() + 1)).replaceAll("").contains(want)) {
+                    return null;
+                }
+            }
+            return "the bot was not shown " + channel + " \"" + text + "\" this run";
+        }
+    }
+
     /** Reads a check; {@code world} is used when the check names none. */
     static Check parse(String check, String world) {
         Matcher bot = BY_BOT.matcher(check.strip());
         if (bot.matches()) {
             Check one = parse(bot.group(2), world);
             if (!one.perBot() || one instanceof ByBot) {
-                throw new IllegalArgumentException("\"" + check + "\": a bot's name fits region, item and score @bot "
-                        + "checks; this one is the same whichever bot plays");
+                throw new IllegalArgumentException("\"" + check + "\": a bot's name fits region, item, seen and "
+                        + "score @bot checks; this one is the same whichever bot plays");
             }
             return new ByBot(bot.group(1), one);
         }
@@ -542,6 +566,13 @@ public final class GameObjectives {
                         break;
                     }
                     return new Score(m.group(1), m.group(2), m.group(3), Integer.parseInt(m.group(4)));
+                }
+                case "seen" -> {
+                    Matcher m = SEEN.matcher(rest);
+                    if (!m.matches() || !CHANNELS.contains(m.group(1)) || m.group(2).isBlank()) {
+                        break;
+                    }
+                    return new Seen(m.group(1), m.group(2));
                 }
                 default -> {
                 }

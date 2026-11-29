@@ -389,6 +389,11 @@ public final class PlayerTools implements AutoCloseable {
             }
 
             @Override
+            public java.util.Set<String> seen() {
+                return bot.seen();
+            }
+
+            @Override
             public java.util.Set<String> carried() {
                 return bot.carried();
             }

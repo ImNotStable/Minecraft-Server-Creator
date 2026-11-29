@@ -27,6 +27,14 @@ public interface Bot extends AutoCloseable {
         return Set.of();
     }
 
+    /**
+     * Texts shown to the player during the last {@link #run}, as "channel text" with formatting codes stripped; channel
+     * is title, subtitle, chat, actionbar, sidebar or bossbar. For seen objectives (ADR 0132).
+     */
+    default Set<String> seen() {
+        return Set.of();
+    }
+
     /** The item ids the player carries now (held, hotbar, backpack, worn), such as "diamond". */
     default Set<String> carried() {
         return Set.of();
