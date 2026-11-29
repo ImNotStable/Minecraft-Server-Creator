@@ -498,8 +498,8 @@ class PackLifecycleOrderTest {
         try {
             HttpURLConnection c = (HttpURLConnection) URI.create("http://127.0.0.1:" + port + "/msc-pack-host").toURL()
                     .openConnection(Proxy.NO_PROXY);
-            c.setConnectTimeout(2000);
-            c.setReadTimeout(2000);
+            c.setConnectTimeout(ANSWER_MS);
+            c.setReadTimeout(ANSWER_MS);
             try {
                 if (c.getResponseCode() != 200) {
                     return -1;
@@ -535,7 +535,8 @@ class PackLifecycleOrderTest {
                     .isEqualTo(standalone.get().pid());
         }
         String sent = lastSent(server.get().pid());
-        assertThat(sent == null || serves(sent)).as("%s: the sent %s served", when, sent).isTrue();
+        assertThat(sent == null || serves(sent)).as("%s: the sent %s served (%s)", when, sent, hostState())
+                .isTrue();
     }
 
     /** The URL the fake server {@code pid} was last sent, which its agent hands joining players, or null. */
@@ -800,7 +801,7 @@ class PackLifecycleOrderTest {
             assertThat(serves(url)).as("%s: %s served (%s)", when, url, hostState()).isEqualTo(built && hostUp);
         } else if (built && (running || detached)) {
             // This session's server; a leftover's agent has no connection to it, so only its offer is checked below.
-            assertThat(serves(url)).as("%s: %s served", when, url).isTrue();
+            assertThat(serves(url)).as("%s: %s served (%s)", when, url, hostState()).isTrue();
         }
         Path properties = ws.resolve("run/server.properties");
         if (!platform.readsPackProperties()) {
@@ -839,27 +840,42 @@ class PackLifecycleOrderTest {
                     + ", host " + PidFile.peek(msc.resolve("pack-host.pid"))
                             .map(p -> p.pid() + (p.isAlive() ? " alive" : " dead")).orElse("none")
                     + ", host log " + (Files.exists(log) ? Files.readAllLines(log) : "none")
-                    + ", builds " + builds;
+                    + ", builds " + builds + ", last miss " + MISS.get();
         } catch (IOException e) {
             return e.toString();
         }
     }
 
+    /**
+     * How long a check waits for a host to answer. A standalone host answers its first request in a JVM that just
+     * started, which on a CI runner busy with parallel test JVMs took over 2 s; the core gives a host 15 s to come up.
+     */
+    private static final int ANSWER_MS = 15_000;
+
+    /** Why the last {@link #serves} on this thread was false, shown by {@link #hostState}. */
+    private static final ThreadLocal<String> MISS = ThreadLocal.withInitial(() -> "none");
+
     /** True when {@code url} serves the pack now (a 200). */
     private static boolean serves(String url) {
+        MISS.set("none");
         if (url == null) {
             return false;
         }
         try {
             HttpURLConnection c = (HttpURLConnection) URI.create(url).toURL().openConnection(Proxy.NO_PROXY);
-            c.setConnectTimeout(2000);
-            c.setReadTimeout(2000);
+            c.setConnectTimeout(ANSWER_MS);
+            c.setReadTimeout(ANSWER_MS);
             try {
-                return c.getResponseCode() == 200;
+                int code = c.getResponseCode();
+                if (code != 200) {
+                    MISS.set(url + " answered " + code);
+                }
+                return code == 200;
             } finally {
                 c.disconnect();
             }
         } catch (IOException e) {
+            MISS.set(url + ": " + e);
             return false;
         }
     }
