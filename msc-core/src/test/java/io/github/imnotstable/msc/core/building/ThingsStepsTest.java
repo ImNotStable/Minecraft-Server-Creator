@@ -9,7 +9,7 @@ import io.github.imnotstable.msc.protocol.world.Region;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Block entity helpers, entities, biomes, features and light (ADR 0082), drawn over stone floor at y 0. */
+/** Block entity helpers, entities, biomes and light (ADR 0082), drawn over stone floor at y 0. */
 class ThingsStepsTest {
     /** Stone at y 0 and below; a closed stone room from 20,1,0 to 30,5,10. */
     private static BlockGrid world(Region r) {
@@ -64,6 +64,26 @@ class ThingsStepsTest {
                 .hasMessageContaining("rotation");
         assertThatThrownBy(() -> draw("banner 0,1,0 white_banner[rotation=0] patterns=stripe_top:plaid"))
                 .isInstanceOf(ToolException.class).hasMessageContaining("pattern:colour");
+        // The game drops an unknown item with only a log line; the build must not say it went well.
+        assertThatThrownBy(() -> draw("container 0,1,0 chest[facing=north] items=bread:2,nope_item:2"))
+                .hasMessageContaining("unknown item minecraft:nope_item");
+        assertThatThrownBy(() -> draw("frame 0,1,0 item=nope_thing facing=north"))
+                .hasMessageContaining("unknown item minecraft:nope_thing");
+        assertThat(Things.itemId("mymod:gadget")).isEqualTo("mymod:gadget");
+    }
+
+    @Test
+    void aNameWrittenAsQuotedJsonBecomesAComponent() {
+        // Run 6's villagers showed {"text":"Archivist Vela","color":"gold"} over their heads.
+        assertThat(Things.components("{VillagerData:{profession:\"minecraft:librarian\"},CustomName:'{\"text\":\"Archivist Vela\","
+                + "\"color\":\"gold\"}'}")).isEqualTo("{VillagerData:{profession:\"minecraft:librarian\"},"
+                + "CustomName:{\"text\":\"Archivist Vela\",\"color\":\"gold\"}}");
+        assertThat(Things.components("{CustomName:\"Plain\"}")).isEqualTo("{CustomName:\"Plain\"}");
+        // Sonnet 5.5's hamlet hologram showed [{"text":"SALTWICK"}] (ADR 0109); front_text is not a text value.
+        assertThat(Things.components("{text:'[{\"text\":\"SALTWICK\",\"color\":\"gold\"}]',front_text:{}}"))
+                .isEqualTo("{text:[{\"text\":\"SALTWICK\",\"color\":\"gold\"}],front_text:{}}");
+        // A JSON string in quotes showed its quotes: "Old Fisher" with the quote marks (ADR 0109).
+        assertThat(Things.components("{CustomName:'\"Old Fisher\"'}")).isEqualTo("{CustomName:\"Old Fisher\"}");
     }
 
     @Test
@@ -93,13 +113,6 @@ class ThingsStepsTest {
                         + "minecraft:plains");
         assertThat(Things.dimension("msc:frostveil")).isEqualTo("msc:frostveil");
         assertThat(Things.dimension("world_nether")).isEqualTo("minecraft:the_nether");
-    }
-
-    @Test
-    void featuresLandOnTheGround() throws Exception {
-        Canvas c = draw("feature 10,5,10 fancy_oak count=4 spread=6 seed=2");
-        assertThat(c.commands()).hasSize(4)
-                .allMatch(s -> s.matches("execute in minecraft:overworld run place feature minecraft:fancy_oak -?\\d+ 1 -?\\d+"));
     }
 
     @Test

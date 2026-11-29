@@ -24,7 +24,8 @@ import org.junit.jupiter.api.io.TempDir;
 class ArrayArgumentLinesTest {
     /** Every array argument of every tool, each with a test below. */
     private static final Set<String> COVERED = Set.of("player_test actions", "texture palette", "texture rows",
-            "model_create textures", "plugins install", "world_create biomes", "world_create layers");
+            "model_create textures", "plugins install", "world_create biomes", "world_create layers", "server_setup servers",
+            "msc_status plan");
 
     @TempDir
     Path workspace;
@@ -75,6 +76,21 @@ class ArrayArgumentLinesTest {
     }
 
     @Test
+    void msc_statusTakesOnePlanLinePerLine() {
+        assertThat(h.ok("msc_status", "plan", "smithy: by the ford\ninn: on the rise")).contains("(smithy, inn)");
+        assertThat(h.ok("msc_status", "plan", List.of("a hamlet", "smithy: by the ford"))).contains("(smithy)");
+    }
+
+    @Test
+    void serverSetupTakesOneServerPerLine() {
+        // Names are checked before any download, so the second line's bad name is what the call names (ADR 0088).
+        assertThat(h.error("server_setup", "platform", "velocity", "servers", "lobby\nBad Name!"))
+                .isEqualTo("error: a server name is 1 to 16 of a-z, 0-9, _ and -, not \"Bad Name!\"");
+        assertThat(h.error("server_setup", "platform", "velocity", "servers", "lobby\nLOBBY"))
+                .isEqualTo("error: server lobby is named twice");
+    }
+
+    @Test
     void pluginsInstallTakesOneIdPerLine() {
         // Ids are checked before any download, so the second line's bad source is what the call names.
         assertThat(h.error("plugins", "install", "spigot:1\ncurseforge:x"))
@@ -91,8 +107,8 @@ class ArrayArgumentLinesTest {
 
     @Test
     void modelCreateTakesTexturesOneSlotPerLine() throws Exception {
-        h.ok("texture", "name", "block/a", "kind", "noise", "color", "#808080");
-        h.ok("texture", "name", "block/b", "kind", "noise", "color", "#404040");
+        h.ok("texture", "name", "block/a", "palette", Drawings.palette("#808080"), "rows", Drawings.rows());
+        h.ok("texture", "name", "block/b", "palette", Drawings.palette("#404040"), "rows", Drawings.rows());
         h.ok("model_create", "name", "block/lines", "kind", "cube_column", "textures", "side=block/a\nend=block/b",
                 "item", false);
         h.ok("model_create", "name", "block/items", "kind", "cube_column", "textures",

@@ -3,7 +3,7 @@
 Status: accepted, 2026-11-22. Decided by Claude. Jeremiah: builds look "like a 3-year-old or an AI built it",
 straight-lined or mathematically curved; make them look placed by a skilled builder, with comprehensive tooling, no
 style-biasing templates (ADR 0073, 0074), deciding without decision cards. He added that straight lines are fine and
-needed: good builds also have individually placed blocks wherever they make the whole look better.
+needed: good builds also have individually placed blocks wherever they make the whole look better. Partly superseded by [ADR 0103](0103-no-content-presets.md): the `roof` step is gone.
 
 ## What builders do that the tools could not
 

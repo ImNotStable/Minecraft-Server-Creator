@@ -24,7 +24,9 @@ class TemplatesTest {
     void listsTemplates() {
         assertThat(Templates.ids()).containsExactly(
                 Templates.FABRIC_MOD, Templates.FORGE_MOD, Templates.MINESTOM_SERVER, Templates.NEOFORGE_MOD,
-                Templates.PAPER_PLUGIN, Templates.PAPER_SERVER, Templates.VELOCITY_PLUGIN);
+                Templates.PAPER_PLUGIN, Templates.PAPER_SERVER, Templates.VELOCITY_PLUGIN, Templates.WATERFALL_PLUGIN);
+        assertThat(Templates.info(Templates.WATERFALL_PLUGIN)).containsEntry("platform", "waterfall");
+        assertThat(Templates.versions().get("waterfallVersion")).matches("\\d+\\.\\d+");
         assertThat(Templates.info(Templates.VELOCITY_PLUGIN)).containsEntry("platform", "velocity");
         assertThat(Templates.versions().get("velocityVersion")).matches("\\d+\\.\\d+\\.\\d+");
         assertThat(Templates.info(Templates.NEOFORGE_MOD)).containsEntry("platform", "neoforge");
@@ -177,7 +179,8 @@ class TemplatesTest {
             }
         }
         assertThat(Files.readString(r.root().resolve("src/main/java/com/example/spawnlobby/SpawnLobbyServer.java")))
-                .contains("package com.example.spawnlobby;", "MscAgent.start();", "server.start(\"127.0.0.1\", 25565);");
+                .contains("package com.example.spawnlobby;", "MscAgent.start();", "getOrDefault(\"SERVER_IP\", \"127.0.0.1\")",
+                        "getOrDefault(\"SERVER_PORT\", \"25565\")", "Minestom listening on ");
         assertThat(Files.readString(r.root().resolve("build.gradle.kts")))
                 .contains("mainClass = \"com.example.spawnlobby.SpawnLobbyServer\"", "libs/msc-agent-minestom.jar");
         assertThat(Files.readString(r.root().resolve("gradle/libs.versions.toml")))

@@ -1,6 +1,6 @@
 # Tools reference
 
-All 29 tools, one line each. You rarely call them by name: ask Claude in plain words and it picks the tool. Full arguments are in [tools.md](https://github.com/ImNotStable/Minecraft-Server-Creator/blob/main/msc-docs/docs/tools.md).
+All 32 tools, one line each. You rarely call them by name: ask Claude in plain words and it picks the tool. Full arguments are in [tools.md](https://github.com/ImNotStable/Minecraft-Server-Creator/blob/main/msc-docs/docs/tools.md).
 
 Coordinates are text: a position is `x,y,z`, a region is `x1,y1,z1 x2,y2,z2`, an area is `x1,z1 x2,z2`.
 
@@ -25,6 +25,8 @@ Coordinates are text: a position is `x,y,z`, a region is `x1,y1,z1 x2,y2,z2`, an
 | `server_logs` | Shows errors, the last lines, or lines matching a pattern, with stack traces trimmed. |
 | `server_command` | Runs a console command and returns its output; several commands, one per line, run in one call. `tick sprint 600` skips 30 game seconds ahead. |
 | `server_wait` | Waits until a log or chat line matches a pattern, instead of polling. |
+| `server_export` | Ships the dev server: a Docker Compose project (the server keeps itself and its Modrinth and SpigotMC plugins up to date, and the world is backed up every 6 hours) or a Pterodactyl egg with the server's files. Your world goes too if you ask. |
+| `server_profile` | Profiles the running server for a few seconds while it is busy: where the time goes (your code, each plugin or mod, chunk generation, entities...), the hottest methods with their source lines, garbage collection and memory, and which settings to change. |
 
 ## API lookup
 
@@ -42,6 +44,7 @@ Coordinates are text: a position is `x,y,z`, a region is `x1,y1,z1 x2,y2,z2`, an
 | `world_entities` | Lists the entities in a region with name, position, health and tags. |
 | `world_heightmap` | Shows the ground height of an area, one character per column. |
 | `world_render` | Draws a region as a PNG picture from any angle. |
+| `world_tour` | Walks a build at eye height: views of its doors, rooms and flagged spots, with its review. |
 
 ## Building
 
@@ -56,7 +59,7 @@ Coordinates are text: a position is `x,y,z`, a region is `x1,y1,z1 x2,y2,z2`, an
 
 | Tool | What it does |
 | --- | --- |
-| `player_test` | A test player joins your dev server and plays: walks to points, follows the `world_summary path` route with `walk x,y,z` (saying where it falls off or gets stuck), sprints and jumps gaps, presses buttons, attacks, right-clicks NPCs, runs commands. It reports what happened, such as damage, deaths, chat, titles and whether the resource pack downloaded. Ask it for `inventory` to see what it holds and any menu the server opened, or `hud` for boss bars, the sidebar, the action bar and whether the resource pack loaded. It speaks Minecraft 26.3 and 26.2, so it also joins Minestom servers, which are one version behind. If the server kicks it, the call fails and says why. Movement follows vanilla closely, so a jump it misses is usually hard for people too, but not always. |
+| `player_test` | A test player joins your dev server and plays: walks to points, follows the `world_summary path` route with `walk x,y,z` (saying where it falls off or gets stuck), sprints and jumps gaps, presses buttons, attacks, right-clicks NPCs by name, clicks menu slots and chat buttons, runs commands. It reports what happened, such as damage, deaths, chat, titles and whether the resource pack downloaded. Ask it for `inventory` to see what it holds and any menu the server opened, or `hud` for boss bars, the sidebar, the action bar, whether the resource pack loaded and what is wrong in it, and any sounds or font glyphs the pack is missing. It speaks Minecraft 26.3 and 26.2, so it also joins Minestom servers, which are one version behind. If the server kicks it, the call fails and says why. Movement follows vanilla closely, so a jump it misses is usually hard for people too, but not always. |
 
 ## Textures and resource pack
 
