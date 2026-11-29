@@ -531,8 +531,13 @@ public final class WorldService {
         String full = type == null || type.isBlank() ? null : BlockNames.full(type.strip().toLowerCase(java.util.Locale.ROOT));
         // Minestom lists every entity of the instance and has no forceload command (ADR 0010).
         boolean loadedChunksOnly = !"minestom".equals(hub.require().agent().platform());
-        Ops.EntitiesResult r = hub.call(Ops.WORLD_ENTITIES, new Ops.EntitiesParams(region, full, Math.max(1, limit)));
+        Ops.EntitiesResult r = entityInfos(region, full, Math.max(1, limit));
         return Budget.truncate(formatEntities(r, full, ids, region, loadedChunksOnly), maxChars, "Pass type, a smaller region or a lower limit.");
+    }
+
+    /** The agent's entity listing as data, for reviews that count instead of print ({@code type} a full id or null). */
+    public Ops.EntitiesResult entityInfos(Region region, String type, int limit) throws InterruptedException {
+        return hub.call(Ops.WORLD_ENTITIES, new Ops.EntitiesParams(region, type, limit));
     }
 
     /**
