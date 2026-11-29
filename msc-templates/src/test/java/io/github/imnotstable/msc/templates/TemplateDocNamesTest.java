@@ -3,6 +3,7 @@ package io.github.imnotstable.msc.templates;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
@@ -10,6 +11,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
+import net.minestom.testing.Env;
+import net.minestom.testing.EnvTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,6 +35,12 @@ class TemplateDocNamesTest {
             Templates.FORGE_MOD, Set.of("Missing"),
             Templates.VELOCITY_PLUGIN, Set.of("Hi"),
             Templates.WATERFALL_PLUGIN, Set.of());
+    /**
+     * Names from a library the template ships on its test classpath, read from the pinned jar here, so a version
+     * bump that renames one fails this test.
+     */
+    private static final Map<String, Set<String>> LIBRARY = Map.of(
+            Templates.MINESTOM_SERVER, apiNames(EnvTest.class, Env.class));
 
     @TempDir
     Path dir;
@@ -80,6 +89,7 @@ class TemplateDocNamesTest {
         }
         known.addAll(PLACEHOLDERS);
         known.addAll(NOT_CODE.getOrDefault(id, Set.of()));
+        known.addAll(LIBRARY.getOrDefault(id, Set.of()));
         Set<String> missing = new TreeSet<>();
         for (String doc : TemplateDocs.DOCS) {
             Path file = project.resolve(doc);
@@ -90,5 +100,16 @@ class TemplateDocNamesTest {
             }
         }
         return missing;
+    }
+
+    private static Set<String> apiNames(Class<?>... types) {
+        Set<String> names = new TreeSet<>();
+        for (Class<?> type : types) {
+            names.add(type.getSimpleName());
+            for (Method m : type.getMethods()) {
+                names.add(m.getName());
+            }
+        }
+        return names;
     }
 }
