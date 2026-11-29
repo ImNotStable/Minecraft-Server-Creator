@@ -253,15 +253,16 @@ public final class PlayerTools implements AutoCloseable {
         return image == null ? new Tool.Output(text, null, 0) : new Tool.Output(text, image.png(), image.estimatedTokens());
     }
 
-    /** What a view image shows and leaves out: blocks are read when the call ends, entities at the view step. */
-    static final String VIEW_CAPTION = "approximate client screen: blocks as at the end of this call, entities as this "
-            + "client saw them at the view step (numbered dots), pixel font; no health/xp bars or crosshair";
+    /** What a view image shows and leaves out: blocks and signs are read when the call ends, entities at the view step. */
+    static final String VIEW_CAPTION = "approximate client screen: blocks and signs as at the end of this call, "
+            + "entities as this client saw them at the view step (numbered dots), pixel font; no health/xp bars or crosshair";
     /** About this many characters of the renderer's marker list follow the caption. */
     static final int MARKER_CHARS = 160;
 
     /**
      * The renderer's numbered marker list from a render caption, without its colour legend and cut at an entry
-     * boundary to about {@link #MARKER_CHARS}, as "\nmarkers: 1 zombie at 3,64,5; ..."; "" when nothing is marked.
+     * boundary to about {@link #MARKER_CHARS}, as "\nmarkers: 1 zombie at 3,64,5; ...; +N more"; "" when nothing is
+     * marked.
      */
     static String markerLine(String caption) {
         String prefix = "Markers, numbered (";
@@ -273,7 +274,17 @@ public final class PlayerTools implements AutoCloseable {
         String line = caption.substring(caption.indexOf("): ", at) + 3, end < 0 ? caption.length() : end);
         if (line.length() > MARKER_CHARS) {
             int cut = line.lastIndexOf("; ", MARKER_CHARS);
-            line = (cut > 0 ? line.substring(0, cut) : line.substring(0, MARKER_CHARS)) + "; ...";
+            String kept = cut > 0 ? line.substring(0, cut) : line.substring(0, MARKER_CHARS);
+            int dot = line.indexOf('.');
+            String entries = dot >= 0 ? line.substring(0, dot) : line;
+            int total = entries.split("; ").length;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(" (\\d+) more not drawn:").matcher(line);
+            if (m.find()) {
+                total += Integer.parseInt(m.group(1));
+            }
+            int keptCount = kept.split("; ").length;
+            int leftOut = total - keptCount;
+            line = kept + "; +" + leftOut + " more";
         }
         return "\nmarkers: " + line;
     }

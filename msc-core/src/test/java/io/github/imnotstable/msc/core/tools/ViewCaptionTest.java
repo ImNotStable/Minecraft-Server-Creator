@@ -20,7 +20,23 @@ class ViewCaptionTest {
             many.append(i == 1 ? "" : "; ").append(i).append(" zombie at ").append(i).append(",64,").append(i);
         }
         String cut = PlayerTools.markerLine(many.toString());
-        assertThat(cut).startsWith("\nmarkers: 1 zombie at 1,64,1; ").endsWith("; ...").doesNotContain("hostile");
-        assertThat(cut.length()).isLessThanOrEqualTo("\nmarkers: ".length() + PlayerTools.MARKER_CHARS + 5);
+        assertThat(cut).startsWith("\nmarkers: 1 zombie at 1,64,1; ").endsWith("; +12 more").doesNotContain("hostile");
+        assertThat(cut.length()).isLessThanOrEqualTo("\nmarkers: ".length() + PlayerTools.MARKER_CHARS + 15);
+    }
+
+    @Test
+    void viewCaptionMentionsBlocksAndSignsReadAtEnd() {
+        assertThat(PlayerTools.VIEW_CAPTION).contains("blocks and signs as at the end of this call");
+    }
+
+    @Test
+    void cutMarkerListCountsDrawnAndUndrawnMarkers() {
+        StringBuilder many = new StringBuilder("Markers, numbered (red dot = hostile): ");
+        for (int i = 1; i <= 20; i++) {
+            many.append(i == 1 ? "" : "; ").append(i).append(" zombie at ").append(i).append(",64,").append(i);
+        }
+        many.append(". 5 more not drawn: 5 zombie; world_entities lists entities.");
+        String cut = PlayerTools.markerLine(many.toString());
+        assertThat(cut).startsWith("\nmarkers: 1 zombie at 1,64,1; ").endsWith("; +17 more");
     }
 }
