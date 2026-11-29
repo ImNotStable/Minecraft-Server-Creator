@@ -54,6 +54,16 @@ class ModelTexturesTest {
     }
 
     @Test
+    void withoutABlockstateMagmaBlockFindsTheMagmaTextureByName() throws IOException {
+        png("block/magma", 0x00ff00);
+        try (PackTextures textures = new PackTextures(List.of(pack))) {
+            assertThat(Scenes.green(renderTopCentre(textures, "magma_block"))).isGreaterThan(150);
+            assertThat(Scenes.red(renderTopCentre(textures, "magma_block"))).isLessThan(60);
+        }
+        assertThat(BlockColors.candidates("slime_block")).startsWith("slime_block", "slime");
+    }
+
+    @Test
     void parentChainAndHashReferencesResolvePerFace() throws IOException {
         file("minecraft/blockstates/pillar.json", "{\"variants\":{\"axis=x\":{\"model\":\"block/pillar_x\"},"
                 + "\"axis=y\":[{\"model\":\"block/pillar\"},{\"model\":\"block/other\"}]}}");
