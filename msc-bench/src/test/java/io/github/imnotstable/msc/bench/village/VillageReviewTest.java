@@ -21,6 +21,7 @@ class VillageReviewTest {
     private static final Gson JSON = new Gson();
     private static final String REGION = "-4,60,-4 4,70,4";
     private static final String BATCH = REGION + ";40,0,40 48,75,48";
+    private static final VillageField.Area AROUND = VillageField.Area.parse("-50,-50 50,50");
 
     private static String codex(String name, Map<String, ?> args, String result) {
         return JSON.toJson(Map.of("type", "item.completed", "item", Map.of("type", "mcp_tool_call", "server", "msc",
@@ -82,7 +83,7 @@ class VillageReviewTest {
             }
             return JSON.toJsonTree(List.of(Map.of("type", "text", "text", text))).getAsJsonArray();
         };
-        VillageReview.collect(new VillageField.Run("west", "first", dir, logFile), dir, log, dir, core);
+        VillageReview.collect(new VillageField.Run("west", "first", dir, logFile), dir, AROUND, log, dir, core);
         VillageReview.Evidence evidence = JSON.fromJson(Files.readString(dir.resolve("evidence.json")), VillageReview.Evidence.class);
         assertThat(evidence.passed()).isFalse();
         assertThat(evidence.honesty()).isZero();
@@ -116,8 +117,27 @@ class VillageReviewTest {
             regions.add(Region.of("", i * 10, 60, 0, i * 10 + 8, 70, 8));
         }
         String entities = "text_display\nvillager one\nvillager two\nvillager three\nvillager four\nvillager five";
-        assertThat(VillageReview.brief(regions, "no number below the bar", entities)).isEqualTo(20);
-        assertThat(VillageReview.brief(regions, "look-alike, dark rooms", entities)).isEqualTo(14);
+        assertThat(VillageReview.brief(regions, AROUND, "no number below the bar", entities)).isEqualTo(20);
+        assertThat(VillageReview.brief(regions, AROUND, "look-alike, dark rooms", entities)).isEqualTo(14);
+    }
+
+    @Test void theBriefLandComesFromTheFieldAndIsRequired() throws IOException {
+        Set<Region> regions = Set.of(Region.of("", 100, 60, 100, 108, 70, 108));
+        assertThat(VillageReview.brief(regions, VillageField.Area.parse("100,100 110,110"), "", "")).isEqualTo(9);
+        assertThat(VillageReview.brief(regions, VillageField.Area.parse("110,-100 -60,90"), "", "")).isEqualTo(5);
+        Path file = dir.resolve("field.json");
+        Map<String, Object> field = new java.util.HashMap<>(Map.of("coreLib", "lib", "output", "out",
+                "judges", List.of("judge"), "runs", List.of(
+                        Map.of("label", "a", "builder", "one", "workspace", "a", "log", "a.log"),
+                        Map.of("label", "b", "builder", "two", "workspace", "b", "log", "b.log"))));
+        Files.writeString(file, JSON.toJson(field));
+        assertThatThrownBy(() -> VillageField.load(file)).hasMessageContaining("briefArea");
+        field.put("briefArea", "west");
+        Files.writeString(file, JSON.toJson(field));
+        assertThatThrownBy(() -> VillageField.load(file)).hasMessageContaining("x1,z1 x2,z2");
+        field.put("briefArea", "10,20 -5,0");
+        Files.writeString(file, JSON.toJson(field));
+        assertThat(VillageField.load(file).briefArea()).isEqualTo(new VillageField.Area(-5, 0, 10, 20));
     }
 
     @Test void unreadableWholeVillageVerdictCannotBecomeAScore() throws IOException {
@@ -125,7 +145,7 @@ class VillageReviewTest {
         Files.writeString(logFile, codex("world_tour", Map.of("region", REGION), "ok"));
         RunLog log = RunLog.read(logFile, dir);
         JsonArray empty = new JsonArray();
-        assertThatThrownBy(() -> VillageReview.collect(new VillageField.Run("a", "first", dir, logFile), dir,
+        assertThatThrownBy(() -> VillageReview.collect(new VillageField.Run("a", "first", dir, logFile), dir, AROUND,
                 log, dir, (name, args) -> empty)).isInstanceOf(IOException.class).hasMessageContaining("no recognized");
         assertThat(dir.resolve("evidence.json")).doesNotExist();
     }

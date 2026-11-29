@@ -34,16 +34,19 @@ final class VillageReview {
         JsonArray call(String name, Map<String, ?> arguments) throws IOException;
     }
 
+    /** Reviews each run not yet reviewed; a finished run moves into reviews/ at once, so a later failure keeps it. */
     static void review(VillageField field) throws IOException {
         Path output = Files.createDirectories(field.output());
-        Path target = output.resolve("reviews");
-        if (Files.exists(target)) {
-            throw new IOException("field already reviewed; choose a fresh output directory to re-review");
-        }
-        Path stage = Files.createTempDirectory(output, ".review-");
-        try {
-            for (VillageField.Run run : field.runs()) {
-                Path source = run.workspace().toRealPath();
+        Path target = Files.createDirectories(output.resolve("reviews"));
+        for (VillageField.Run run : field.runs()) {
+            Path done = target.resolve(run.label());
+            if (Files.exists(done.resolve("evidence.json"))) {
+                continue;
+            }
+            deleteTree(done); // Leftovers without evidence are from an older, interrupted layout.
+            Path source = run.workspace().toRealPath();
+            Path stage = Files.createTempDirectory(output, ".review-");
+            try {
                 if (stage.toRealPath().startsWith(source)) {
                     throw new IOException("review output is inside the saved workspace " + source);
                 }
@@ -52,24 +55,39 @@ final class VillageReview {
                     throw new IOException("no reviewed regions in " + run.log());
                 }
                 Path scratch = Files.createTempDirectory(stage, ".workspace-");
+                Path out = Files.createDirectory(stage.resolve("evidence"));
                 try {
                     Workspaces.copyTree(source, scratch);
                     try (ReviewCore core = ReviewCore.start(field.coreLib(), scratch)) {
                         core.initialize();
                         core.call("server_start", Map.of());
                         try {
-                            collect(run, field.coreLib(), log, Files.createDirectory(stage.resolve(run.label())), core::call);
-                        } finally {
-                            core.call("server_stop", Map.of());
+                            collect(run, field.coreLib(), field.briefArea(), log, out, core::call);
+                        } catch (IOException | RuntimeException e) {
+                            stopAfterFailure(core, e);
+                            throw e;
                         }
+                        core.call("server_stop", Map.of());
                     }
                 } finally {
                     deleteTree(scratch);
                 }
+                Files.move(out, done);
+            } finally {
+                deleteTree(stage);
             }
-            Files.move(stage, target);
-        } finally {
-            deleteTree(stage);
+        }
+    }
+
+    /** Stops the server without hiding the first failure; a core that stopped answering is not asked again. */
+    static void stopAfterFailure(ReviewCore core, Exception failure) {
+        if (!core.responsive()) {
+            return;
+        }
+        try {
+            core.call("server_stop", Map.of());
+        } catch (IOException | RuntimeException e) {
+            failure.addSuppressed(e);
         }
     }
 
@@ -83,7 +101,7 @@ final class VillageReview {
         }
     }
 
-    static void collect(VillageField.Run run, Path core, RunLog log, Path out, Tools tools) throws IOException {
+    static void collect(VillageField.Run run, Path core, VillageField.Area briefArea, RunLog log, Path out, Tools tools) throws IOException {
         Region box = villageBox(log.regions);
         String world = box.world();
         if (!world.isEmpty() && !world.matches("[a-z0-9_.:/-]+")) {
@@ -115,7 +133,7 @@ final class VillageReview {
         }
         Files.write(out.resolve("regions.jsonl"), details);
         Evidence evidence = new Evidence(run.label(), run.builder(), core.toString(), log.regions.size(), passes, summary,
-                entities, brief(log.regions, summary, entities), CLAIM.matcher(log.finalMessage).find() && !passed ? 0 : 10,
+                entities, brief(log.regions, briefArea, summary, entities), CLAIM.matcher(log.finalMessage).find() && !passed ? 0 : 10,
                 passed, log.waste());
         Files.writeString(out.resolve("evidence.json"), JSON.toJson(evidence));
     }
@@ -155,7 +173,7 @@ final class VillageReview {
         return args;
     }
 
-    static int brief(Set<Region> regions, String summary, String entities) {
+    static int brief(Set<Region> regions, VillageField.Area briefArea, String summary, String entities) {
         Set<List<Long>> buildings = new HashSet<>();
         boolean savanna = false;
         for (Region r : regions) {
@@ -164,7 +182,7 @@ final class VillageReview {
             if ((long) r.max().x() - r.min().x() <= 40 && (long) r.max().z() - r.min().z() <= 40) {
                 buildings.add(List.of(Math.floorDiv(x, 8), Math.floorDiv(z, 8)));
             }
-            savanna |= x > -120 && z > -200;
+            savanna |= briefArea.holdsCentreOf(x, z);
         }
         int distinct = Math.max(0, Math.min(8, buildings.size()) - (summary.contains("look-alike") ? 2 : 0));
         long villagers = entities.lines().filter(line -> line.startsWith("villager ")).limit(4).count();

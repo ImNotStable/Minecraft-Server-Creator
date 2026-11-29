@@ -14,8 +14,45 @@ import java.util.Locale;
 import java.util.Set;
 
 /** One fixed core and the saved inputs of every entrant. Paths are relative to the field file. */
-record VillageField(Path coreLib, Path output, List<Run> runs, List<String> judges, List<String> extraPairs, Path judgements) {
+record VillageField(Path coreLib, Path output, List<Run> runs, List<String> judges, List<String> extraPairs, Path judgements,
+                    Area briefArea) {
     record Run(String label, String builder, Path workspace, Path log) {}
+
+    /** The brief's land (savanna) on this field's seed: x and z bounds a building's centre must fall in. */
+    record Area(int minX, int minZ, int maxX, int maxZ) {
+        static Area parse(String value) {
+            String[] corners = value.strip().split("\\s+");
+            if (corners.length == 2) {
+                String[] a = corners[0].split(",", -1);
+                String[] b = corners[1].split(",", -1);
+                if (a.length == 2 && b.length == 2) {
+                    try {
+                        int x1 = Integer.parseInt(a[0]);
+                        int z1 = Integer.parseInt(a[1]);
+                        int x2 = Integer.parseInt(b[0]);
+                        int z2 = Integer.parseInt(b[1]);
+                        return new Area(Math.min(x1, x2), Math.min(z1, z2), Math.max(x1, x2), Math.max(z1, z2));
+                    } catch (NumberFormatException ignored) {
+                        // Falls through to the usage message.
+                    }
+                }
+            }
+            throw new IllegalArgumentException("briefArea must be \"x1,z1 x2,z2\" block coordinates: " + value);
+        }
+
+        /** Whether a region's centre lies inside; works on doubled coordinates to stay in integers. */
+        boolean holdsCentreOf(long doubledX, long doubledZ) {
+            return doubledX >= 2L * minX && doubledX <= 2L * maxX && doubledZ >= 2L * minZ && doubledZ <= 2L * maxZ;
+        }
+    }
+
+    /**
+     * Whether two canonical model ids may name the same model: one contains the other, so a dated snapshot
+     * (claude-opus-5-5-20261101) or a short alias (opus) still counts as claude-opus-5-5. Errs toward "same".
+     */
+    static boolean sameModel(String a, String b) {
+        return a.contains(b) || b.contains(a);
+    }
 
     static VillageField load(Path file) throws IOException {
         JsonElement tree = StrictJson.parse(Files.readString(file), file.toString());
@@ -23,8 +60,8 @@ record VillageField(Path coreLib, Path output, List<Run> runs, List<String> judg
             throw new IllegalArgumentException("expected a village field object in " + file);
         }
         UserJson json = UserJson.of(tree.getAsJsonObject(), "field ", Keys.of("coreLib", "output", "runs",
-                "judges", "extraPairs", "judgements"));
-        json.require("coreLib", "output", "judges", "runs");
+                "judges", "extraPairs", "judgements", "briefArea"));
+        json.require("coreLib", "output", "judges", "runs", "briefArea");
         Path base = file.toAbsolutePath().getParent();
         Path output = resolve(base, json.path("output", null));
         List<Run> runs = new ArrayList<>();
@@ -48,7 +85,8 @@ record VillageField(Path coreLib, Path output, List<Run> runs, List<String> judg
         }
         return new VillageField(resolve(base, json.path("coreLib", null)), output, List.copyOf(runs),
                 judges, json.exactStrings("extraPairs", List.of()), json.has("judgements")
-                        ? resolve(base, json.path("judgements", null)) : null);
+                        ? resolve(base, json.path("judgements", null)) : null,
+                Area.parse(json.exactString("briefArea", null)));
     }
 
     private static String model(String value) {

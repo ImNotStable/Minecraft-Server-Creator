@@ -42,8 +42,9 @@ public final class VillageBenchmark {
         }
         BlindPairs pairs = new BlindPairs(field);
         if (action.equals("pairs")) {
-            pairs.prepare();
-            out.println(pairs.ballots.size() + " blind ballots listed in " + field.output().resolve("assignments.jsonl"));
+            Path packets = pairs.prepare();
+            out.println(pairs.ballots.size() + " blind packets in " + packets + "; listed in "
+                    + field.output().resolve("assignments.jsonl") + "; return votes to " + pairs.votes());
         } else {
             Path target = field.output().resolve("report.md");
             String report = report(reviews, pairs.wins());

@@ -21,7 +21,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Offline ballots. Only the four anonymous images and the question go to a judge. */
+/**
+ * Offline ballots. Only the four anonymous images and the question go to a judge, in a temporary folder outside the
+ * field output (which holds labels and builders). A vote counts only for the exact images and question it judged.
+ */
 final class BlindPairs {
     private static final Gson JSON = new Gson();
     private static final String QUESTION = """
@@ -30,8 +33,10 @@ final class BlindPairs {
             Which village would make an arriving player want to stay? Consider building variety, fit to the land,
             detail and atmosphere. Give one line on each village, then write A or B alone on the last line.
             """;
+    static final String QUESTION_HASH = HexFormat.of().formatHex(sha256().digest(QUESTION.getBytes(StandardCharsets.UTF_8)));
     record Ballot(int a, int b, String judge, String id) {}
-    private record Key(String a, String b, String judge) {}
+    /** A saved vote's identity: the ordered pair, its judge, both image fingerprints and the question it answered. */
+    private record Key(String a, String b, String judge, String imagesA, String imagesB, String question) {}
     private record Pair(int a, int b) {
         static Pair of(int i, int j) {
             return new Pair(Math.min(i, j), Math.max(i, j));
@@ -40,13 +45,14 @@ final class BlindPairs {
 
     private final VillageField field;
     final List<Ballot> ballots = new ArrayList<>();
+    /** Per run: SHA-256 of its render.png then tour.png bytes. */
+    final List<String> fingerprints = new ArrayList<>();
 
     BlindPairs(VillageField field) throws IOException {
         this.field = field;
         int size = field.runs().size();
         List<Integer> ring = new ArrayList<>();
         List<String> labels = new ArrayList<>();
-        List<String> fingerprints = new ArrayList<>();
         for (int i = 0; i < size; i++) {
             ring.add(i);
             VillageField.Run run = field.runs().get(i);
@@ -81,11 +87,12 @@ final class BlindPairs {
                 int b = a == pair.a() ? pair.b() : pair.a();
                 VillageField.Run left = field.runs().get(a);
                 VillageField.Run right = field.runs().get(b);
-                String judge = field.judges().stream().filter(j -> !j.equals(left.builder()) && !j.equals(right.builder()))
+                String judge = field.judges().stream().filter(j -> !VillageField.sameModel(j, left.builder())
+                        && !VillageField.sameModel(j, right.builder()))
                         .findFirst().orElseThrow(() -> new IllegalArgumentException("no independent judge for "
                                 + left.label() + " and " + right.label()));
                 byte[] key = JSON.toJson(List.of(left.label(), right.label(), left.builder(), right.builder(), judge,
-                        fingerprints.get(a), fingerprints.get(b))).getBytes(StandardCharsets.UTF_8);
+                        fingerprints.get(a), fingerprints.get(b), QUESTION_HASH)).getBytes(StandardCharsets.UTF_8);
                 ballots.add(new Ballot(a, b, judge, HexFormat.of().formatHex(sha256().digest(key))));
             }
         }
@@ -103,25 +110,26 @@ final class BlindPairs {
         return field.output().resolve("reviews").resolve(field.runs().get(index).label());
     }
 
-    void prepare() throws IOException {
-        Path packets = Files.createDirectories(field.output().resolve("packets"));
+    /** Writes fresh packets to a new temporary folder and returns it; assignments.jsonl names each packet's path. */
+    Path prepare() throws IOException {
+        Path packets = Files.createTempDirectory("msc-village-packets-");
         StringBuilder assignments = new StringBuilder();
         for (Ballot ballot : ballots) {
-            Path packet = packets.resolve(ballot.id());
-            if (!Files.isDirectory(packet)) {
-                Path stage = Files.createTempDirectory(packets, ".pair-");
-                try {
-                    copyImages(ballot.a(), "A", stage);
-                    copyImages(ballot.b(), "B", stage);
-                    Files.writeString(stage.resolve("question.txt"), QUESTION);
-                    Files.move(stage, packet);
-                } finally {
-                    VillageReview.deleteTree(stage);
-                }
-            }
-            assignments.append(JSON.toJson(Map.of("packet", ballot.id(), "judge", ballot.judge()))).append('\n');
+            Path packet = Files.createDirectory(packets.resolve(ballot.id()));
+            copyImages(ballot.a(), "A", packet);
+            copyImages(ballot.b(), "B", packet);
+            Files.writeString(packet.resolve("question.txt"), QUESTION);
+            assignments.append(JSON.toJson(Map.of("packet", ballot.id(), "path", packet.toString(),
+                    "judge", ballot.judge()))).append('\n');
         }
+        Files.createDirectories(votes());
         AtomicFile.replace(field.output().resolve("assignments.jsonl"), f -> Files.writeString(f, assignments));
+        return packets;
+    }
+
+    /** Returned ballots: votes/&lt;packet id&gt;.json, written by the operator, never inside a judge's packet. */
+    Path votes() {
+        return field.output().resolve("votes");
     }
 
     private void copyImages(int index, String side, Path folder) throws IOException {
@@ -135,8 +143,9 @@ final class BlindPairs {
         for (Ballot ballot : ballots) {
             String a = field.runs().get(ballot.a()).label();
             String b = field.runs().get(ballot.b()).label();
-            String answer = cache.get(new Key(a, b, ballot.judge()));
-            Path vote = field.output().resolve("packets").resolve(ballot.id()).resolve("vote.json");
+            String answer = cache.get(new Key(a, b, ballot.judge(), fingerprints.get(ballot.a()),
+                    fingerprints.get(ballot.b()), QUESTION_HASH));
+            Path vote = votes().resolve(ballot.id() + ".json");
             if (Files.exists(vote)) {
                 JsonObject data = voteObject(Files.readString(vote), vote);
                 if (!ballot.judge().equals(string(data, "judge"))) {
@@ -167,7 +176,8 @@ final class BlindPairs {
         }
         Set<Key> requested = new HashSet<>();
         for (Ballot ballot : ballots) {
-            requested.add(new Key(field.runs().get(ballot.a()).label(), field.runs().get(ballot.b()).label(), ballot.judge()));
+            requested.add(new Key(field.runs().get(ballot.a()).label(), field.runs().get(ballot.b()).label(), ballot.judge(),
+                    fingerprints.get(ballot.a()), fingerprints.get(ballot.b()), QUESTION_HASH));
         }
         try (BufferedReader reader = Files.newBufferedReader(field.judgements())) {
             for (String line; (line = reader.readLine()) != null;) {
@@ -175,7 +185,8 @@ final class BlindPairs {
                     continue;
                 }
                 JsonObject data = voteObject(line, field.judgements());
-                Key key = new Key(string(data, "a"), string(data, "b"), string(data, "judge"));
+                Key key = new Key(string(data, "a"), string(data, "b"), string(data, "judge"), optional(data, "imagesA"),
+                        optional(data, "imagesB"), optional(data, "question"));
                 if (!requested.contains(key)) {
                     continue;
                 }
@@ -209,6 +220,11 @@ final class BlindPairs {
             throw new IOException("vote is missing text field " + name);
         }
         return value.getAsString();
+    }
+
+    /** A text field that may be absent; absent never matches a hash, so such a vote is ignored. */
+    private static String optional(JsonObject row, String name) throws IOException {
+        return row.has(name) ? string(row, name) : "";
     }
 
     private static String lastLine(String answer) {

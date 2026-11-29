@@ -18,32 +18,50 @@ import org.junit.jupiter.api.io.TempDir;
 class SavedWorldTest {
     @TempDir Path dir;
 
-    @Test void reviewsInDisposableCopiesAndPublishesOnlyACompleteField() throws IOException {
-        Path core = Files.createDirectory(dir.resolve("pinned core"));
-        installFakeCore(core);
-        Path log = dir.resolve("builder.jsonl");
-        Files.writeString(log, """
+    private Path field() throws IOException {
+        installFakeCore(Files.createDirectory(dir.resolve("pinned core")));
+        Files.writeString(dir.resolve("builder.jsonl"), """
                 {"type":"item.completed","item":{"type":"mcp_tool_call","tool":"world_tour","arguments":{"region":"0,60,0 4,70,4"}}}
                 """);
-        Path a = Files.createDirectory(dir.resolve("saved-a"));
-        Path b = Files.createDirectory(dir.resolve("saved-b"));
-        Files.writeString(b.resolve("fail"), "");
+        Files.createDirectory(dir.resolve("saved-a"));
+        Files.createDirectory(dir.resolve("saved-b"));
         Path field = dir.resolve("field.json");
         Files.writeString(field, new Gson().toJson(Map.of("coreLib", "pinned core", "output", "result",
-                "judges", List.of("other"), "runs", List.of(
+                "judges", List.of("other"), "briefArea", "0,0 10,10", "runs", List.of(
                         Map.of("label", "first", "builder", "one", "workspace", "saved-a", "log", "builder.jsonl"),
                         Map.of("label", "second", "builder", "two", "workspace", "saved-b", "log", "builder.jsonl")))));
+        return field;
+    }
+
+    @Test void aFailedRunKeepsEveryFinishedReviewAndARetryReviewsOnlyTheRest() throws IOException {
+        Path field = field();
+        Path a = dir.resolve("saved-a");
+        Path b = dir.resolve("saved-b");
+        Files.writeString(b.resolve("fail"), "");
         assertThatThrownBy(() -> VillageBenchmark.run("review", field, System.out))
                 .isInstanceOf(IOException.class).hasMessageContaining("world_summary");
-        assertThat(dir.resolve("result/reviews")).doesNotExist();
+        assertThat(dir.resolve("result/reviews/first/evidence.json")).exists();
+        assertThat(dir.resolve("result/reviews/second")).doesNotExist();
+        assertThat(a.resolve("started")).doesNotExist();
+        Files.delete(a); // The retry must not touch the finished run, not even its workspace.
         Files.delete(b.resolve("fail"));
         VillageBenchmark.run("review", field, System.out);
-        assertThat(dir.resolve("result/reviews/first/evidence.json")).exists();
         assertThat(dir.resolve("result/reviews/second/render.png")).exists();
-        assertThat(a.resolve("started")).doesNotExist();
         assertThat(b.resolve("started")).doesNotExist();
+        try (var left = Files.list(dir.resolve("result"))) {
+            assertThat(left.map(p -> p.getFileName().toString())).containsExactly("reviews");
+        }
+        VillageBenchmark.run("review", field, System.out); // Nothing left to do.
+    }
+
+    @Test void aCoreThatStopsAnsweringReportsItsOwnFailureNotTheStop() throws IOException {
+        Path field = field();
+        Files.writeString(dir.resolve("saved-a/die"), "");
         assertThatThrownBy(() -> VillageBenchmark.run("review", field, System.out))
-                .hasMessageContaining("already reviewed");
+                .hasMessageContaining("closed its output during tools/call")
+                .hasMessageNotContaining("stopped responding")
+                .satisfies(e -> assertThat(e.getSuppressed()).extracting(Throwable::getMessage)
+                        .noneMatch(m -> m.contains("stopped responding")));
     }
 
     /** A tiny stdio core fixture, launched through the very same lib wildcard as a saved core distribution. */
@@ -74,6 +92,7 @@ class SavedWorldTest {
                                 if (!started) { throw new AssertionError("not started"); }
                                 if (line.contains("server_stop")) { started = false; }
                                 result = "{\\"content\\":[{\\"type\\":\\"text\\",\\"text\\":\\"no number below the bar\\"}]}";
+                                if (line.contains("world_summary") && Files.exists(Path.of("die"))) { System.exit(0); }
                                 if (line.contains("world_summary") && Files.exists(Path.of("fail"))) {
                                     result = "{\\"isError\\":true,\\"content\\":[]}";
                                 }

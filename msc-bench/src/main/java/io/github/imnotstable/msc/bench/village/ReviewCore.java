@@ -45,6 +45,11 @@ final class ReviewCore implements AutoCloseable {
         output = process.inputReader(StandardCharsets.UTF_8);
     }
 
+    /** False once a call timed out or broke the stream; further calls would only fail. */
+    boolean responsive() {
+        return responsive;
+    }
+
     void initialize() throws IOException {
         request("initialize", Map.of("protocolVersion", "2025-06-18", "capabilities", Map.of(),
                 "clientInfo", Map.of("name", "msc-bench", "version", "1")));
