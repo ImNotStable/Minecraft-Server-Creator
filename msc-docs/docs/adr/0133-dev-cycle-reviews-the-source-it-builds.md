@@ -1,7 +1,7 @@
 # ADR 0133: dev_cycle reviews the plugin or mod source it builds
 
 Status: accepted, 2026-11-29. Decided by Claude, from Ryan's source-review proposal (card MSC-5), within the
-from-scratch rule (ADR 0106): a check that measures the agent's code, never a generator. Builds on ADR 0132's
+from-scratch rule (ADR 0106): a check that measures the agent's code, never a generator. Partly superseded by [ADR 0139](0139-source-review-fixes-after-design-review.md): lifecycle, command, proxy and state-name rules. Builds on ADR 0132's
 `openWork` list and ADR 0084/0108's list-only reviews.
 
 ## Context

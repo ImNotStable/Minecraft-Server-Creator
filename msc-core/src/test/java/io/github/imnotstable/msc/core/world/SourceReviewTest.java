@@ -182,4 +182,82 @@ class SourceReviewTest {
     void aProjectWithoutSourceHasNoFindings() {
         assertThat(SourceReview.scan(dir)).isEmpty();
     }
+
+    private static String neo(String body) {
+        return "package demo; import net.neoforged.neoforge.event.*; class M {\n" + body + "\n}";
+    }
+
+    @Test
+    void neoForgeStopHandlerSaveIsNotBlockingButAChatHandlerIs() throws IOException {
+        assertThat(scan(neo("@SubscribeEvent void onStopping(ServerStoppingEvent e) {\n Files.writeString(p, d); }"))).isEmpty();
+        var found = scan(neo("@SubscribeEvent void onChat(ServerChatEvent e) {\n Thread.sleep(5); }"));
+        assertThat(checks(found)).containsExactly("blocking");
+        assertThat(found.get(0).fix()).contains("server.execute");
+    }
+
+    @Test
+    void forgeStateWithoutSavingIsFlaggedWithItsStopHook() throws IOException {
+        var found = scan("package demo; import net.minecraftforge.fml.*; class M {\n private final Map<UUID, Integer> coins = new HashMap<>(); }");
+        assertThat(checks(found)).containsExactly("state");
+        assertThat(found.get(0).fix()).contains("ServerStoppingEvent");
+    }
+
+    private static String velocity(String body) {
+        return "package demo; import com.velocitypowered.api.event.*; class M {\n" + body + "\n}";
+    }
+
+    @Test
+    void velocityShutdownSaveAndInitLoadAreFineAndNothingIsTickBlocking() throws IOException {
+        assertThat(scan(velocity("@Subscribe void onInit(ProxyInitializeEvent e) {\n Files.readString(p); }\n"
+                + "@Subscribe void onStop(ProxyShutdownEvent e) {\n Files.writeString(p, d); }\n"
+                + "@Subscribe void onJoin(PostLoginEvent e) {\n Files.readString(p); }"))).isEmpty();
+    }
+
+    @Test
+    void velocityListenerRegisteredOnLoginIsFlagged() throws IOException {
+        var found = scan(velocity("@Subscribe void onLogin(PostLoginEvent e) {\n server.getEventManager().register(this, new Other()); }"));
+        assertThat(checks(found)).containsExactly("listener-leak");
+    }
+
+    @Test
+    void waterfallListenerRegisteredOnLoginIsFlaggedAndStopHookIsOnDisable() throws IOException {
+        String w = "package demo; import net.md_5.bungee.api.*; class M {\n";
+        var found = scan(w + "@EventHandler void onLogin(PostLoginEvent e) {\n getProxy().getPluginManager().registerListener(this, new Other()); }\n}");
+        assertThat(checks(found)).containsExactly("listener-leak");
+        found = scan(w + " private final Map<UUID, Integer> coins = new HashMap<>(); }");
+        assertThat(found.get(0).fix()).contains("onDisable");
+    }
+
+    @Test
+    void commandExecutorOnAPaperMainClassIsNotACommand() throws IOException {
+        assertThat(scan("package demo; import org.bukkit.*; class Main extends JavaPlugin implements CommandExecutor, Listener {\n"
+                + "@EventHandler void onBreak(BlockBreakEvent e) {\n e.getBlock().setType(Material.AIR); }\n}")).isEmpty();
+    }
+
+    @Test
+    void fabricJoinCallbackWithHttpIsFlaggedButStopCallbackSaveIsNot() throws IOException {
+        String f = "package demo; import net.fabricmc.api.*; class M { void init() {\n";
+        assertThat(checks(scan(f + " ServerPlayConnectionEvents.JOIN.register((h, s, srv) -> {\n  HttpRequest.newBuilder(); });\n } }")))
+                .containsExactly("blocking");
+        assertThat(scan(f + " ServerLifecycleEvents.SERVER_STOPPING.register(server -> {\n  Files.writeString(p, d); });\n } }")).isEmpty();
+    }
+
+    @Test
+    void perRoundMapsAreNotGameState() throws IOException {
+        assertThat(scan(paper("private final Map<UUID, Integer> roundKills = new HashMap<>();\n private final Set<UUID> winners = new HashSet<>();"))).isEmpty();
+    }
+
+    @Test
+    void reviewOkMarkerKeepsThatCheckOffTheList() throws IOException {
+        assertThat(scan(paper("// msc-review-ok: blocking, a one-off\n@EventHandler public void onJoin(PlayerJoinEvent e) {\n Thread.sleep(5); }"))).isEmpty();
+        assertThat(scan(paper("// msc-review-ok: state\nprivate final Map<UUID, Integer> coins = new HashMap<>();"))).isEmpty();
+        assertThat(checks(scan(paper("// msc-review-ok: state\n@EventHandler public void onJoin(PlayerJoinEvent e) {\n Thread.sleep(5); }"))))
+                .containsExactly("blocking");
+    }
+
+    @Test
+    void textBlocksAndCharLiteralsAreBlanked() {
+        assertThat(SourceReview.blank("var s = \"\"\"\n Thread.sleep(5)\n \"\"\"; char q = '\"'; call();"))
+                .doesNotContain("sleep").contains("call();");
+    }
 }
