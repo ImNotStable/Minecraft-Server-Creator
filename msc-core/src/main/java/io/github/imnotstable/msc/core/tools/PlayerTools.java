@@ -72,7 +72,7 @@ public final class PlayerTools implements AutoCloseable {
     private boolean closed;
     private final WorldRenderer renderer;
 
-    private PlayerTools(CoreConfig config, AgentHub hub, WorldService worlds, WorldBackups backups) {
+    PlayerTools(CoreConfig config, AgentHub hub, WorldService worlds, WorldBackups backups) {
         this.config = config;
         this.hub = hub;
         this.worlds = worlds;
@@ -80,14 +80,9 @@ public final class PlayerTools implements AutoCloseable {
         this.renderer = WorldTools.renderer(config);
     }
 
-    public static PlayerTools register(ToolRegistry registry, CoreConfig config, AgentHub hub, WorldService worlds,
-                                       WorldBackups backups) {
-        PlayerTools t = new PlayerTools(config, hub, worlds, backups);
+    public void register(ToolRegistry registry) {
         registry.addImage("player_test",
-                "Play-test: headless players (up to " + MAX_BOTS + ", they stay joined) join the dev server, run actions, "
-                        + "report results, damage, deaths, chat, titles. Vanilla-like moves: a jump it misses is hard "
-                        + "for players too. inventory/hud: items, menu, bossbars, sidebar, served pack lint, sounds, "
-                        + "glyphs it lacks.",
+                "Run up to " + MAX_BOTS + " bots. Reports steps, damage, deaths, chat and HUD.",
                 Schema.of().opt("actions", "strings", "\"Ann: jump\" runs on bot Ann. goto x,y,z|forward ticks [sprint] "
                                 + "[jump], walk x,y,z (path route), jump, look yaw pitch, lookat x,y,z, wait ticks, until chat|title|"
                                 + "actionbar|sidebar|bossbar text|health<=N|near x,y,z|dead, use "
@@ -99,10 +94,9 @@ public final class PlayerTools implements AutoCloseable {
                         .opt("leave", "boolean", "Disconnect its bots after")
                         .opt("fresh", "boolean", "Reset its bots first: scores, items, xp, health, spawn")
                         .opt("save", "string", "Save passing actions to playtests/<name>.txt")
-                        .opt("replay", "string", "Read actions from playtests/<name>.txt")
-                        .opt("project", "string", "Project folder for save or replay. Default: the workspace"),
-                t::run);
-        return t;
+                        .opt("replay", "string", "Run saved actions")
+                        .opt("project", "string", "Save/replay project (default .)"),
+                this::run);
     }
 
     private synchronized Tool.Output run(Args args) throws Exception {

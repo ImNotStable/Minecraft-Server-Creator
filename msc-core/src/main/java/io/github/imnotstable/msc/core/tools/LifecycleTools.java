@@ -54,7 +54,7 @@ public final class LifecycleTools {
         });
         ServerConsole console = new ServerConsole(hub, server, marks);
         WorldBackups backups = new WorldBackups(config, hub, server, run, world, java.time.Clock.systemDefaultZone());
-        PlayerTools players = PlayerTools.register(registry, config, hub, world, backups);
+        PlayerTools players = new PlayerTools(config, hub, world, backups);
         DevCycle cycle = new DevCycle(config, server, builder, run, warmup, background, players);
         registry.add("project_scaffold",
                 "Create a bare project from a template (Gradle KTS build, dev server task, empty entry point). Target directory must be empty.",
@@ -111,11 +111,10 @@ public final class LifecycleTools {
                         + "The next session's server_start, dev_cycle or server_stop stops them.",
                 Schema.of(), run::detach);
         registry.add("dev_cycle",
-                "Build, deploy and restart in one call. Tests run during the restart; an unchanged "
-                        + "jar skips it. Replays saved playtests after restart. Reports failures and phase times.",
+                "Build, deploy, restart and replay. An unchanged jar skips restart.",
                 Schema.of().opt("project", "string", "Project folder in the workspace. Default: the workspace")
                         .opt("restart", "boolean", "Default true. false still deploys")
-                        .opt("playtests", "boolean", "Replay the project's saved playtests after restart. Default true")
+                        .opt("playtests", "boolean", "Replay saved playtests. Default true")
                         .maxChars(),
                 args -> {
                     // A code change: objectives reached before it must be reached again (ADR 0132).

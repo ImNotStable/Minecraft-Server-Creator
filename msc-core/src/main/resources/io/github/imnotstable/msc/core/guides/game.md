@@ -53,7 +53,7 @@ PLAY IT
 - Use server_command "tick sprint 600" to skip waits, server_wait instead of polling, world_entities to see mobs and items.
 
 KEEP IT PLAYED THROUGH
-- Save a passing playthrough with player_test save=<name>; dev_cycle replays it after a successful deploy and restart.
+- Save a passing playthrough with player_test save=<name>. Use the same project= as dev_cycle, which replays it after deploy and restart.
 - Every dev_cycle is a code change: it reopens every reached objective, and msc_status and dev_cycle list the open ones until a bot reaches them again. Replay after the last change, not before it.
 - "no walkable path from spawn": a gap wider than a sprint jump, a drop that hurts, a wall or a door the route cannot open. Fix the level (or give the player the way you meant: a ladder, a bridge, a button that opens the door), then play again.
 - A jump the bot misses is hard for players too: widen it or say how in the game.

@@ -200,6 +200,7 @@ public final class Core implements AutoCloseable {
             BuildTools.register(tools, config, world, new Builder(hub, world, blocks -> backups.beforeEdit()));
             TextureTools.register(tools, hub, pack, publisher, config, world.reviews());
             PlayerTools players = lifecycle.players();
+            players.register(tools);
             // On a proxy every world, build and player tool answers one line before it sends, saves or stops anything,
             // whether or not it reaches the agent (ADR 0045, #591).
             tools.gate(WORLD_TOOLS.stream().filter(t -> !t.equals(PLAYER_TEST)).toList(),
