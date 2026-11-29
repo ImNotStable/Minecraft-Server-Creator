@@ -168,7 +168,7 @@ class TaskNumbersTest {
             return JsonNumbers.BLOCK_Y.text();
         } else if (leaf.endsWith("]")) {
             return JsonNumbers.BLOCK_XZ.text();
-        } else if (leaf.equals("timeoutSeconds")) {
+        } else if (leaf.equals("timeoutSeconds") || leaf.equals("minSeconds")) {
             return JsonNumbers.SECONDS.text();
         } else if (leaf.equals("expectExit")) {
             return JsonNumbers.EXIT_CODE.text();
