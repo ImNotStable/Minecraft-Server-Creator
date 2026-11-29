@@ -151,16 +151,17 @@ record PlayerCheck(
                 return CheckResult.fail(name, prefix + tail(read(log), CheckResult.MAX_DETAIL - prefix.length()));
             }
             StringBuilder seen = new StringBuilder();
+            // Only in the result detail, never in seen: the expect patterns must not match it.
             String blocksNote = "";
-            if (!script.isEmpty()) {
+            if (!lines.isEmpty()) {
                 int p = Integer.parseInt(port.strip());
                 GameAgent.Blocks blocks = agent.blocks(
                         Duration.ofNanos(Math.min(GameAgent.WAIT.toNanos(), deadline - System.nanoTime())), FLAT);
-                blocksNote = blocks.note();
-                seen.append(blocksNote).append('\n');
                 try (Bot bot = Bots.join(player, "127.0.0.1", p, blocks.source(), Duration.ofSeconds(30),
                         protocols())) {
-                    seen.append(bot.run(script, "world")).append('\n');
+                    seen.append(bot.run(lines, "world")).append('\n');
+                } finally {
+                    blocksNote = blocks.note();
                 }
             }
             OutputStream in = server.getOutputStream();

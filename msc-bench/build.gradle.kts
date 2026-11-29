@@ -49,6 +49,8 @@ tasks.test {
     systemProperty("java.io.tmpdir", temp.absolutePath)
     workingDir = work
     environment.keys.removeIf { it.startsWith("FAKE_") || it.startsWith("MSC_") }
+    // GameAgentE2eTest builds and plays a real Minestom game; off unless -Pmsc.bench.e2e=true.
+    providers.gradleProperty("msc.bench.e2e").orNull?.let { systemProperty("msc.bench.e2e", it) }
     doFirst {
         machine.deleteRecursively()
         listOf(temp, work, home.resolve(".claude"), home.resolve(".git")).forEach { it.mkdirs() }

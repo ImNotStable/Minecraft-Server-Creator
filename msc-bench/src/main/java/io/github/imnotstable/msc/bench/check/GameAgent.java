@@ -1,9 +1,12 @@
 package io.github.imnotstable.msc.bench.check;
 
+import io.github.imnotstable.msc.bench.Text;
 import io.github.imnotstable.msc.bot.BlockSource;
 import io.github.imnotstable.msc.protocol.op.Ops;
 import io.github.imnotstable.msc.protocol.transport.CoreServer;
 import io.github.imnotstable.msc.protocol.transport.RequestHandler;
+import io.github.imnotstable.msc.protocol.world.BlockGrid;
+import io.github.imnotstable.msc.protocol.world.Region;
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -52,8 +55,48 @@ final class GameAgent implements AutoCloseable {
         return builder;
     }
 
-    /** Where the test player's blocks come from, and the note the check result carries about it. */
-    record Blocks(BlockSource source, String note) {
+    /**
+     * Where the test player's blocks come from: the game's agent, or {@code fallback} when there is none. An agent
+     * that leaves or fails a read mid-script hands over to {@code fallback} for the rest of the check, so a correct
+     * game does not fail for it; {@link #note()} says which happened.
+     */
+    final class Blocks {
+        private final boolean fromAgent;
+        private final BlockSource fallback;
+        private volatile String failure;
+
+        private Blocks(boolean fromAgent, BlockSource fallback) {
+            this.fromAgent = fromAgent;
+            this.fallback = fallback;
+        }
+
+        BlockSource source() {
+            return fromAgent ? this::read : fallback;
+        }
+
+        /** {@code blocks: agent}, {@code blocks: flat} or {@code blocks: agent then flat (<why>)}. */
+        String note() {
+            String why = failure;
+            return !fromAgent ? "blocks: flat" : why == null ? "blocks: agent" : "blocks: agent then flat (" + why + ")";
+        }
+
+        private BlockGrid read(Region region) throws Exception {
+            if (failure == null) {
+                CoreServer.AgentSession session = latest;
+                try {
+                    return session.connection().call(Ops.WORLD_READ, new Ops.ReadParams(region, false), READ_TIMEOUT)
+                            .get().grid();
+                } catch (InterruptedException e) {
+                    throw e;
+                } catch (Exception e) {
+                    Throwable cause = e instanceof ExecutionException && e.getCause() != null ? e.getCause() : e;
+                    failure = session.connection().isOpen() && session == latest
+                            ? "read failed: " + Text.singleLine(String.valueOf(cause.getMessage()), 80)
+                            : "agent left";
+                }
+            }
+            return fallback.read(region);
+        }
     }
 
     /**
@@ -65,19 +108,9 @@ final class GameAgent implements AutoCloseable {
         try {
             session = first.get(Math.max(0, wait.toMillis()), TimeUnit.MILLISECONDS);
         } catch (ExecutionException | TimeoutException e) {
-            return new Blocks(fallback, "blocks: flat");
+            return new Blocks(false, fallback);
         }
-        if (!session.agent().operations().contains(Ops.WORLD_READ.name())) {
-            return new Blocks(fallback, "blocks: flat");
-        }
-        return new Blocks(region -> {
-            try {
-                return latest.connection().call(Ops.WORLD_READ, new Ops.ReadParams(region, false), READ_TIMEOUT)
-                        .get().grid();
-            } catch (ExecutionException e) {
-                throw e.getCause() instanceof Exception cause ? cause : e;
-            }
-        }, "blocks: agent");
+        return new Blocks(session.agent().operations().contains(Ops.WORLD_READ.name()), fallback);
     }
 
     @Override

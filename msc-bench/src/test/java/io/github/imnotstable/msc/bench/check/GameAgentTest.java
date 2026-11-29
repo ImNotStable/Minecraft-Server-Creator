@@ -38,12 +38,12 @@ class GameAgentTest {
     }
 
     /** Connects as the game's agent would, from the environment the check gives the server. */
-    private static void connectAgent(GameAgent agent, String token, RequestHandler handler, List<String> operations)
-            throws Exception {
+    private static AgentClient.Session connectAgent(GameAgent agent, String token, RequestHandler handler,
+            List<String> operations) throws Exception {
         Map<String, String> env = agent.environment(new ProcessBuilder()).environment();
         String address = env.get("MSC_CORE_ADDRESS");
         int port = Integer.parseInt(address.substring(address.lastIndexOf(':') + 1));
-        AgentClient.connect("127.0.0.1", port, token == null ? env.get("MSC_TOKEN") : token,
+        return AgentClient.connect("127.0.0.1", port, token == null ? env.get("MSC_TOKEN") : token,
                 new AgentInfo("minestom", "test", "26.3", operations), handler, new Connection.Listener() {
                 }, WAIT);
     }
@@ -66,6 +66,24 @@ class GameAgentTest {
             assertThat(Footing.of(grid.stateAt(1, -60, 0))).isEqualTo(Footing.OPEN);
             // The flat fallback has no wall: there the player walked through it.
             assertThat(Footing.of(PlayerCheck.FLAT.read(AROUND_WALL).stateAt(2, -60, 0))).isEqualTo(Footing.OPEN);
+        }
+    }
+
+    @Test
+    void anAgentThatLeavesMidScriptHandsOverToFlatGroundAndSaysSo() throws Exception {
+        OpRouter router = new OpRouter().on(Ops.WORLD_READ,
+                p -> new Ops.ReadResult(world(p.region()), List.of(), List.of()));
+        try (GameAgent agent = new GameAgent()) {
+            AgentClient.Session session = connectAgent(agent, null, router, router.operations());
+            GameAgent.Blocks blocks = agent.blocks(WAIT, PlayerCheck.FLAT);
+            assertThat(blocks.source().read(AROUND_WALL).stateAt(2, -60, 0)).isEqualTo("minecraft:stone");
+
+            session.connection().close();
+            BlockGrid after = blocks.source().read(AROUND_WALL);
+
+            // The rest of the script walks on flat ground instead of failing a correct game.
+            assertThat(Footing.of(after.stateAt(2, -60, 0))).isEqualTo(Footing.OPEN);
+            assertThat(blocks.note()).isEqualTo("blocks: agent then flat (agent left)");
         }
     }
 
