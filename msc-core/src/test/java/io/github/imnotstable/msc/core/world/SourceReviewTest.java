@@ -391,7 +391,20 @@ class SourceReviewTest {
     }
 
     @Test
-    void unloadedChunkHonoursTheOkMarkerAndIsMinestomOnly() throws IOException {
+    void onlyApplyOnABatchIsFlaggedNotAFunctionApply() throws IOException {
+        var found = scan(minestom("public static void main(String[] args) {\n var config = parser.apply(args);\n"
+                + " var batch = new AbsoluteBlockBatch();\n batch.apply(instance, null); }"));
+        assertThat(checks(found)).containsExactly("unloaded-chunk");
+        assertThat(found.get(0).where()).endsWith(":5");
+        assertThat(checks(scan(minestom("void buildArena() {\n new AbsoluteBlockBatch().apply(instance, null); }"))))
+                .containsExactly("unloaded-chunk");
+        assertThat(scan(minestom("public static void main(String[] args) {\n var config = parser.apply(args);\n"
+                + " handler.addListener(PlayerBlockBreakEvent.class, e -> {\n var batch = new AbsoluteBlockBatch();\n"
+                + " batch.apply(instance, null); }); }"))).isEmpty();
+    }
+
+    @Test
+    void unloadedChunkHonoursTheOkMarkerAndIsMinestomOnly()throws IOException {
         assertThat(scan("// msc-review-ok: unloaded-chunk, a player is always near spawn\n" + minestom(BATCH_MAIN + " }"))).isEmpty();
         assertThat(scan(paper(BATCH_MAIN + " }"))).isEmpty();
     }

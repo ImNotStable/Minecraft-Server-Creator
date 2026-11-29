@@ -59,6 +59,9 @@ public final class SourceReview {
     private static final Pattern CHUNK_LOADS = Pattern.compile("loadChunk\\(|loadOptionalChunk\\(|setChunkLoader\\(");
     /** Minestom calls that fail on an unloaded chunk; setBlock only when auto chunk load is off, apply only on a block batch. */
     private static final Pattern CHUNK_USE = Pattern.compile("\\.getBlock\\(\\s*[^)\\s]|\\.(?:unsafeApply|apply|setBlock)\\(");
+    /** A block or chunk batch declared by type or with var and new. */
+    private static final Pattern BATCH_DECL = Pattern.compile("\\b\\w*(?:Block|Chunk)Batch\\s+(\\w+)\\s*=|\\bvar\\s+(\\w+)\\s*=\\s*new\\s+\\w*(?:Block|Chunk)Batch\\(");
+    private static final Pattern NEW_BATCH = Pattern.compile("new\\s+\\w*(?:Block|Chunk)Batch\\([^;]*\\)$");
     private static final Pattern STATE = Pattern.compile("(?:Map|Set)<\\s*(?:UUID|Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern PLAYER_KEY = Pattern.compile("(?:Map|Set)<\\s*(?:Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern QUIT = Pattern.compile("PlayerQuitEvent|PlayerDisconnectEvent|PlayerLoggedOutEvent|\\.DISCONNECT\\b|\\bDisconnectEvent");
@@ -248,7 +251,7 @@ public final class SourceReview {
         // warning, setBlock loads the chunk itself unless auto chunk load is off, a generator unit runs inside chunk loading.
         while (family.equals("minestom") && !CHUNK_LOADS.matcher(text).find() && uc.find()) {
             String call = uc.group();
-            if (call.contains("apply") && !text.contains("BlockBatch") || call.contains("setBlock") && !text.contains("enableAutoChunkLoad(false")
+            if (call.contains("apply") && !batchReceiver(text, uc.start()) || call.contains("setBlock") && !text.contains("enableAutoChunkLoad(false")
                     || text.startsWith("modifier()", Math.max(0, uc.start() - 10))) {
                 continue;
             }
@@ -364,6 +367,23 @@ public final class SourceReview {
             }
         }
         return null;
+    }
+
+    /** Whether the call at {@code dot} is made on a block or chunk batch: a name declared as one, or a new batch. */
+    private static boolean batchReceiver(String text, int dot) {
+        int statement = Math.max(text.lastIndexOf(';', dot), Math.max(text.lastIndexOf('{', dot), text.lastIndexOf('}', dot)));
+        String receiver = text.substring(statement + 1, dot).strip();
+        if (NEW_BATCH.matcher(receiver).find()) {
+            return true;
+        }
+        receiver = receiver.replaceAll("(?s).*?(\\w+)$", "$1");
+        Matcher d = BATCH_DECL.matcher(text);
+        while (d.find()) {
+            if (receiver.equals(d.group(1) != null ? d.group(1) : d.group(2))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The innermost method around {@code pos} when its name says it runs at startup, else null; code in a lambda runs later. */

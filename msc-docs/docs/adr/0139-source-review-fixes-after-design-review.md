@@ -54,7 +54,7 @@ have, the guide promising a way to keep a finding that did not exist, and `famil
     not judged.
 12. **`unloaded-chunk`** (added later, Minestom only, Ryan's proposal 40): in a startup method (`main`, or a name with
     create, setup, init, build, arena, map, world, lobby or course), outside a lambda, a `getBlock(` with arguments, a
-    block batch `apply(` or `unsafeApply(`, or a `setBlock(` in a file that calls `enableAutoChunkLoad(false`, in a
+    block batch `apply(` or `unsafeApply(` (on a name declared as a `...BlockBatch` or `ChunkBatch`, or on `new ...BlockBatch(...)`), or a `setBlock(` in a file that calls `enableAutoChunkLoad(false`, in a
     file with no `loadChunk(`, `loadOptionalChunk(` or `setChunkLoader(`, is listed. Checked in Minestom
     2026.10.07-26.2: `Instance.getBlock` throws `NullPointerException: Unloaded chunk`, `ChunkBatch.apply` logs a
     warning and skips an unloaded chunk (so an `AbsoluteBlockBatch` callback never runs), and
