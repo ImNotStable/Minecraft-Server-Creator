@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.imnotstable.msc.core.server.LogCondenser;
 import io.github.imnotstable.msc.core.server.LogReader;
+import io.github.imnotstable.msc.core.tool.Budget;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -473,5 +474,59 @@ class LogCondenserTest {
         assertThat(c.text()).contains("WARNING Could not send player.chat: frame too large (x2)",
                 "SEVERE msc-core refused the connection: bad token",
                 "SEVERE Could not load arena\njava.lang.IllegalStateException: arena missing\n");
+    }
+
+    /** A 1,000-character value whose text at {@code at} reads {@code word}, filler elsewhere. */
+    private static String dump(int at, String word) {
+        String filler = "x=1, ".repeat(250);
+        return filler.substring(0, at) + word + filler.substring(at + word.length(), 1000);
+    }
+
+    @Test
+    void junitObjectAssertShowsTheFirstDifference() {
+        String line = "    org.opentest4j.AssertionFailedError: expected: <" + dump(900, "emb") + "> but was: <"
+                + dump(900, "min") + ">";
+        String out = LogCondenser.condenseBuild("ItemTest > keepsModel() FAILED\n" + line + "\n", 6000);
+        assertThat(out).startsWith("ItemTest > keepsModel() FAILED\n");
+        assertThat(out.lines().skip(1).findFirst().orElseThrow()).hasSizeLessThan(400)
+                .contains("expected: <...", "emb", "> but was: <...", "min", "(first difference at char 900)");
+    }
+
+    @Test
+    void assertjTwoLineFormShowsTheFirstDifference() {
+        String out = LogCondenser.condenseBuild("ItemTest > keepsModel() FAILED\n    expected: " + dump(900, "emb")
+                + "\n     but was: " + dump(900, "min") + "\n", 6000);
+        List<String> lines = out.lines().toList();
+        assertThat(lines).hasSize(3);
+        assertThat(lines.get(1)).startsWith("    expected: ...").contains("emb").hasSizeLessThan(200);
+        assertThat(lines.get(2)).startsWith("     but was: ...").contains("min", "(first difference at char 900)")
+                .hasSizeLessThan(200);
+    }
+
+    @Test
+    void severalFailedObjectAssertsKeepEveryTestName() {
+        String big = "x".repeat(1500);
+        StringBuilder output = new StringBuilder();
+        for (String test : List.of("first", "second", "third")) {
+            output.append("ItemTest > ").append(test).append("() FAILED\n    org.opentest4j.AssertionFailedError: ")
+                    .append("expected: <").append(big).append(test).append("> but was: <").append(big).append("y>\n")
+                    .append("        at com.example.ItemTest.").append(test).append("(ItemTest.java:12)\n");
+        }
+        output.append("3 tests completed, 3 failed\n");
+        String out = LogCondenser.condenseBuild(output.toString(), Budget.DEFAULT_CHARS);
+        assertThat(out).contains("ItemTest > first() FAILED", "ItemTest > second() FAILED",
+                "ItemTest > third() FAILED", "ItemTest.third(ItemTest.java:12)", "3 tests completed, 3 failed");
+        assertThat(out.length()).isLessThan(1500);
+    }
+
+    @Test
+    void longLinesAreCutInTheMiddleAndShortAssertsStay() {
+        String shortAssert = "    org.opentest4j.AssertionFailedError: expected: <3> but was: <4>";
+        String long1 = "java.lang.IllegalStateException: " + "y".repeat(400) + " end of message";
+        String out = LogCondenser.condenseBuild(shortAssert + "\n" + long1 + "\n", 6000);
+        List<String> lines = out.lines().toList();
+        assertThat(lines.get(0)).isEqualTo(shortAssert);
+        assertThat(lines.get(1)).startsWith("java.lang.IllegalStateException: ").endsWith(" end of message")
+                .contains(" [" + (long1.length() - 230) + " chars cut] ").hasSizeLessThan(300);
     }
 }

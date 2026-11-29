@@ -228,7 +228,7 @@ public final class LogCondenser {
 
     /** Build tool output without the noise: what failed and where. */
     public static String condenseBuild(String output, int maxChars) {
-        Map<String, int[]> seen = new LinkedHashMap<>();
+        List<String> kept = new ArrayList<>();
         boolean skipping = false;
         for (String raw : output.split("\\R")) {
             String line = REGISTERED_BY.matcher(LogReader.stripAnsi(raw).stripTrailing()).replaceFirst("");
@@ -258,6 +258,10 @@ public final class LogCondenser {
             if (f.matches() && FRAMEWORK.stream().anyMatch(f.group(1)::startsWith)) {
                 continue;
             }
+            kept.add(line);
+        }
+        Map<String, int[]> seen = new LinkedHashMap<>();
+        for (String line : shortenAsserts(kept)) {
             seen.computeIfAbsent(line, k -> new int[1])[0]++;
         }
         StringBuilder out = new StringBuilder();
@@ -271,5 +275,65 @@ public final class LogCondenser {
             }
         }
         return Budget.truncate(out.toString(), maxChars, "Fix the first errors and build again.");
+    }
+
+    private static final Pattern JUNIT_DIFF = Pattern.compile("^(.*?expected: <)(.*)> but was: <(.*)>$");
+    private static final Pattern ASSERTJ_EXPECTED = Pattern.compile("^(\\s*expected: )(.*)$");
+    private static final Pattern ASSERTJ_ACTUAL = Pattern.compile("^(\\s*but was: )(.*)$");
+    private static final int DIFF_MIN = 120;
+    private static final int DIFF_CONTEXT = 40;
+    private static final int LINE_MAX = 300;
+
+    /**
+     * A failed object assert prints both values whole: show them from their first difference instead, and cut any
+     * other overlong line in the middle, so one dump can't push the other failed tests out of the budget.
+     */
+    private static List<String> shortenAsserts(List<String> lines) {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            Matcher j = JUNIT_DIFF.matcher(line);
+            if (j.matches() && j.group(2).length() + j.group(3).length() > DIFF_MIN) {
+                int at = firstDifference(j.group(2), j.group(3));
+                out.add(cutLong(j.group(1) + around(j.group(2), at) + "> but was: <" + around(j.group(3), at)
+                        + "> (first difference at char " + at + ")"));
+                continue;
+            }
+            Matcher e = ASSERTJ_EXPECTED.matcher(line);
+            Matcher a = i + 1 < lines.size() ? ASSERTJ_ACTUAL.matcher(lines.get(i + 1)) : null;
+            if (e.matches() && a != null && a.matches() && e.group(2).length() + a.group(2).length() > DIFF_MIN) {
+                int at = firstDifference(e.group(2), a.group(2));
+                out.add(cutLong(e.group(1) + around(e.group(2), at)));
+                out.add(cutLong(a.group(1) + around(a.group(2), at) + " (first difference at char " + at + ")"));
+                i++;
+                continue;
+            }
+            out.add(cutLong(line));
+        }
+        return out;
+    }
+
+    private static int firstDifference(String a, String b) {
+        int n = Math.min(a.length(), b.length());
+        for (int i = 0; i < n; i++) {
+            if (a.charAt(i) != b.charAt(i)) {
+                return i;
+            }
+        }
+        return n;
+    }
+
+    private static String around(String value, int at) {
+        int from = Math.max(0, at - DIFF_CONTEXT);
+        int to = Math.min(value.length(), at + DIFF_CONTEXT);
+        return (from > 0 ? "..." : "") + value.substring(from, to) + (to < value.length() ? "..." : "");
+    }
+
+    private static String cutLong(String line) {
+        if (line.length() <= LINE_MAX) {
+            return line;
+        }
+        int cut = line.length() - 150 - 80;
+        return line.substring(0, 150) + " [" + cut + " chars cut] " + line.substring(line.length() - 80);
     }
 }
