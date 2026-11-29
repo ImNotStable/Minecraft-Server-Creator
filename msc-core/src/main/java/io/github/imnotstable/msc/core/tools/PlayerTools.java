@@ -244,12 +244,16 @@ public final class PlayerTools implements AutoCloseable {
         String viewLine = shot == null ? null : image == null
                 ? "view: no image behind a proxy (no agent reads the world); " + shot.summary()
                 : "view: " + image.width() + "x" + image.height() + ", " + shot.summary()
-                        + (shots > 1 ? " (the last of " + shots + " view steps)" : "")
+                        + (shots > 1 ? " (the last of " + shots + " view steps)" : "") + "; " + VIEW_CAPTION
                         + "\nsaved: " + WorldTools.saveRender(config.dataDir().resolve("renders"), image.png());
         String tail = viewLine == null ? left : left == null ? viewLine : viewLine + "\n" + left;
         String text = new Budget.Parts().cut(cut(out)).text(Budget.DEFAULT_CHARS, tail, FEWER);
         return image == null ? new Tool.Output(text, null, 0) : new Tool.Output(text, image.png(), image.estimatedTokens());
     }
+
+    /** What a view image leaves out: blocks are read when the call ends, no entity markers, HUD bars not drawn. */
+    static final String VIEW_CAPTION = "approximate client screen: blocks as at the end of this call, no entities, "
+            + "pixel font; no health/xp bars or crosshair";
 
     /** Blocks this far around the eye, and half as far up and down, are drawn in a view. */
     static final int VIEW_REACH = 48;

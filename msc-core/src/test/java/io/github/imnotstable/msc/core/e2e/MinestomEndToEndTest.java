@@ -245,7 +245,9 @@ class MinestomEndToEndTest {
         Result seen = ok(core, "player_test", Duration.ofMinutes(2), "actions",
                 new String[] {"wait 20", "look 45 15", "view"}, "name", "MscView", "leave", true);
         assertThat(seen.image()).as("an image").isTrue();
-        assertThat(seen.text()).contains("view: 512x288, sidebar 2 lines, 1 boss bar").contains("saved: ");
+        assertThat(seen.text()).contains("view: 512x288, sidebar 2 lines, 1 boss bar")
+                .contains("; approximate client screen: blocks as at the end of this call, no entities")
+                .contains("saved: ");
         String saved = seen.text().lines().filter(l -> l.startsWith("saved: ")).findFirst().orElseThrow()
                 .substring("saved: ".length()).strip();
         String report = System.getProperty("msc.e2e.report");
