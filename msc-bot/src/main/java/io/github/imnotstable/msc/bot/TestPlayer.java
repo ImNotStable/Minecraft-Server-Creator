@@ -505,8 +505,7 @@ public final class TestPlayer implements Bot {
      * time of a call with no steps.
      */
     String timeLine(long start, boolean stepped) {
-        StringBuilder line = new StringBuilder("
-time: " + Hud.seconds(clock.getAsLong() - start) + " in this call");
+        StringBuilder line = new StringBuilder("\ntime: " + Hud.seconds(clock.getAsLong() - start) + " in this call");
         boolean more = false;
         if (joinedAt != null && !joinReported) {
             joinReported = true;

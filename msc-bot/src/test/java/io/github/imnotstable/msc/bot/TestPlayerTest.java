@@ -477,12 +477,10 @@ class TestPlayerTest {
         now[0] += 50_000_000_000L;
         p.receive(new ClientboundPlayerCombatKillPacket(7, net.kyori.adventure.text.Component.text("fell")));
         now[0] += 2_000_000_000L;
-        assertThat(p.timeLine(1_000_000_000L, true)).isEqualTo("
-time: 52.4 s in this call; after join: title 0.4 s "
+        assertThat(p.timeLine(1_000_000_000L, true)).isEqualTo("\ntime: 52.4 s in this call; after join: title 0.4 s "
                 + "(\"Arena\"); deaths at 50.4 s");
         // The next call: the join is told once, the deaths were the last call's, a call with no steps says nothing.
         assertThat(p.run(List.of(), "w")).doesNotContain("time:");
-        assertThat(p.timeLine(now[0], true)).isEqualTo("
-time: 0.0 s in this call");
+        assertThat(p.timeLine(now[0], true)).isEqualTo("\ntime: 0.0 s in this call");
     }
 }
