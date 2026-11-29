@@ -4,6 +4,7 @@ import io.github.imnotstable.msc.bench.check.Check;
 import io.github.imnotstable.msc.bench.check.CheckContext;
 import io.github.imnotstable.msc.bench.check.CheckResult;
 import io.github.imnotstable.msc.bench.report.ReportWriter;
+import io.github.imnotstable.msc.bench.report.RunDiff;
 import io.github.imnotstable.msc.bench.run.BenchConfig;
 import io.github.imnotstable.msc.bench.run.PidNamespace;
 import io.github.imnotstable.msc.bench.run.BenchRunner;
@@ -49,6 +50,8 @@ import java.util.Objects;
  *                                        run one task's checks on a folder (starts its server for RCON checks)
  * report &lt;runDir&gt;                         rewrite report.md from results.jsonl; the report.md path that run
  *                                        prints after Report: names its run folder too
+ * diff &lt;beforeRunDir&gt; &lt;afterRunDir&gt;      compare two runs' results.jsonl (ADR 0143); exits {@link #FAILED} on a
+ *                                        regression
  * --tasks-dir defaults to tasks, --config to bench.json, --out to ~/.msc/bench-runs (or &lt;temp&gt;/msc-bench-runs
  * when the home folder is inside a repository; it must be outside any repository or CLAUDE.md folder). Each command
  * takes only its own flags, each at most once ({@link CommandLine}).
@@ -212,13 +215,20 @@ public final class Main {
                 }
                 yield report(runFolder(expandHome(rest.getFirst(), home)), out, Disk.REAL);
             }
+            case "diff" -> {
+                if (rest.size() != 2) {
+                    throw new IllegalArgumentException("usage: diff <beforeRunDir> <afterRunDir>");
+                }
+                yield diff(runFolder(expandHome(rest.getFirst(), home)), runFolder(expandHome(rest.getLast(), home)),
+                        out);
+            }
             default -> throw new IllegalStateException("no case for command " + line.command());
         };
     }
 
     static String usage() {
         return "usage: msc-bench list " + CommandLine.options("list") + " | run " + CommandLine.options("run")
-                + " | check <task> <workspace> " + CommandLine.options("check") + " | report <runDir> | village <review|pairs|score> <field.json>; --out DIR, default "
+                + " | check <task> <workspace> " + CommandLine.options("check") + " | report <runDir> | diff <beforeRunDir> <afterRunDir> | village <review|pairs|score> <field.json>; --out DIR, default "
                 + RunIsolation.DEFAULT_RUNS_SHOWN + "; a flag is given at most once";
     }
 
@@ -507,6 +517,23 @@ public final class Main {
      * bad argument: the arguments and {@code results.jsonl} were fine.
      */
     static int report(Path runDir, PrintStream out, Disk disk) throws IOException {
+        List<RunRecord> records = results(runDir, out);
+        out.println("Report: " + Quoted.pastable(writeReport(runDir, records, disk).toString()));
+        return OK;
+    }
+
+    /**
+     * Prints the comparison of two run folders' {@code results.jsonl} ({@link RunDiff}): {@link #FAILED} when the
+     * after run regressed, so a script can stop on it, else {@link #OK}.
+     */
+    static int diff(Path before, Path after, PrintStream out) throws IOException {
+        RunDiff diff = RunDiff.compare(results(before, out), results(after, out));
+        out.print(diff.markdown());
+        return diff.regressions() == 0 ? OK : FAILED;
+    }
+
+    /** The attempts in {@code runDir}'s {@code results.jsonl}, refused when there is no such folder or file. */
+    private static List<RunRecord> results(Path runDir, PrintStream out) throws IOException {
         if (!Files.isDirectory(runDir)) {
             throw new IOException("run folder " + runDir.toAbsolutePath() + (Files.exists(runDir) ? " is not a folder"
                     : " does not exist") + ": give the run folder, or the path that `run` prints after Report:");
@@ -517,8 +544,6 @@ public final class Main {
                     + "folder, such as " + RunIsolation.DEFAULT_RUNS_SHOWN + "/<timestamp>, or the path that `run` "
                     + "prints after Report:");
         }
-        List<RunRecord> records = ResultsFile.read(results, out::println);
-        out.println("Report: " + Quoted.pastable(writeReport(runDir, records, disk).toString()));
-        return OK;
+        return ResultsFile.read(results, out::println);
     }
 }
