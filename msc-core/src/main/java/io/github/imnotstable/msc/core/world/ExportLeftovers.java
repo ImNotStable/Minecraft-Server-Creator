@@ -118,14 +118,21 @@ public final class ExportLeftovers {
     public static List<String> forceloaded(Path run, List<String> worlds) throws IOException {
         List<String> out = new ArrayList<>();
         for (String world : worlds) {
-            for (Map.Entry<String, Path> f : perDimension(run.resolve(world), "chunk_tickets.dat").entrySet()) {
-                long forced = child(read(f.getValue()), "data").get("tickets") instanceof List<?> tickets
-                        ? tickets.stream().filter(t -> t instanceof Map<?, ?> m
-                                && "minecraft:forced".equals(m.get("type"))).count() : 0;
-                if (forced > 0) {
-                    out.add(forced + " forceloaded chunk(s) in " + where(world, f.getKey()) + ": server_command \""
-                            + in(f.getKey()) + "forceload remove all\"");
-                }
+            forcedChunks(run, world).forEach((dim, forced) -> out.add(forced + " forceloaded chunk(s) in "
+                    + where(world, dim) + ": server_command \"" + in(dim) + "forceload remove all\""));
+        }
+        return out;
+    }
+
+    /** Forceloaded chunks per dimension id of one world folder, as last saved; dimensions with none are left out. */
+    static Map<String, Long> forcedChunks(Path run, String world) throws IOException {
+        Map<String, Long> out = new LinkedHashMap<>();
+        for (Map.Entry<String, Path> f : perDimension(run.resolve(world), "chunk_tickets.dat").entrySet()) {
+            long forced = child(read(f.getValue()), "data").get("tickets") instanceof List<?> tickets
+                    ? tickets.stream().filter(t -> t instanceof Map<?, ?> m
+                            && "minecraft:forced".equals(m.get("type"))).count() : 0;
+            if (forced > 0) {
+                out.put(f.getKey(), forced);
             }
         }
         return out;
@@ -153,11 +160,11 @@ public final class ExportLeftovers {
         return out;
     }
 
-    private static String where(String world, String dimension) {
+    static String where(String world, String dimension) {
         return dimension.equals(OVERWORLD) ? world : world + " (" + dimension + ")";
     }
 
-    private static String in(String dimension) {
+    static String in(String dimension) {
         return dimension.equals(OVERWORLD) ? "" : "execute in " + dimension + " run ";
     }
 
