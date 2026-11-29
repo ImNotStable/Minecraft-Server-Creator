@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * lecterns, filled containers, entities (mobs, villagers, armor stands, item frames, displays), painted biomes, the
  * game's own features, and light where it is dark.
  */
-final class Things {
+public final class Things {
     private static final Pattern ID = Pattern.compile("([a-z0-9_.-]+:)?[a-z0-9_./-]+");
     static final List<String> DYES = List.of("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
             "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black");
