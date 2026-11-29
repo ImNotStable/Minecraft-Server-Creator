@@ -59,9 +59,9 @@ public final class SourceReview {
             + "|\\bPlayerInteract(?:At)?(?:Entity)?Event\\b(?!\\s*\\.(?!class\\b))|\\bPlayer(?:BlockInteract|UseItem|EntityInteract|UseItemOnBlock)Event\\b"
             + "|\\b(?:RightClick(?:Block|Item)|EntityInteract(?:Specific)?)(?=\\.BUS\\b)|\\bUse(?:Block|Item|Entity)Callback\\b");
     private static final Pattern READS_HAND = Pattern.compile("getHand\\(|EquipmentSlot\\.(?:OFF_)?HAND\\b|PlayerHand\\.(?:MAIN|OFF)\\b"
-            + "|InteractionHand\\.(?:MAIN|OFF)_HAND\\b|setCancell?ed\\(\\s*true|InteractionResult\\.(?:SUCCESS\\w*|CONSUME|FAIL)\\b");
+            + "|InteractionHand\\.(?:MAIN|OFF)_HAND\\b|Action\\.(?:PHYSICAL\\b|LEFT_CLICK_)|setCancell?ed\\(\\s*true|InteractionResult\\.(?:SUCCESS\\w*|CONSUME|FAIL)\\b");
     private static final Pattern FABRIC_HAND = Pattern.compile("Callback\\.EVENT\\.register\\(\\s*\\(\\s*[^,()]+,[^,()]+,\\s*(?:\\w+\\s+)?(\\w+)");
-    private static final Pattern STATE =Pattern.compile("(?:Map|Set)<\\s*(?:UUID|Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
+    private static final Pattern STATE = Pattern.compile("(?:Map|Set)<\\s*(?:UUID|Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern PLAYER_KEY = Pattern.compile("(?:Map|Set)<\\s*(?:Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern QUIT = Pattern.compile("PlayerQuitEvent|PlayerDisconnectEvent|PlayerLoggedOutEvent|\\.DISCONNECT\\b|\\bDisconnectEvent");
     private static final Pattern STATE_NAME = Pattern.compile("(?i)score|point|coin|balance|money|level|xp|death|progress|rank|quest|stash|home|warp|claim|profile|inventor|saved|data|record");

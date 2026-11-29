@@ -62,7 +62,11 @@ have, the guide promising a way to keep a finding that did not exist, and `famil
     (each passes `InteractionHand hand` third). The handler is the block whose header names the event, the scoping the
     join checks use. A real client sends a use for each hand until one is consumed, so an unguarded reward runs twice
     per click (a playtest gave one item three times); the test bot sends one use, so only a review sees it. Handlers
-    bound by method reference to a Fabric callback are not judged.
+    bound by method reference to a Fabric callback are not judged. A Paper body that reads `Action.PHYSICAL` or
+    `Action.LEFT_CLICK_*` counts as handling the hand: pressure plates, tripwire and farmland (`getHand()` is null) and
+    left clicks fire once. A handler that cancels is assumed to deny, not reward: a server-side cancel does not stop the
+    client sending the off-hand use, so a cancel that rewards still runs twice; the cancel exemptions are a deliberate
+    trade against noise on protection handlers.
 
 ## Consequences
 

@@ -400,6 +400,9 @@ class SourceReviewTest {
         assertThat(found.get(0).fix()).contains("EquipmentSlot.HAND");
         assertThat(scan(paper(PAPER_INTERACT + " if (e.getHand() != EquipmentSlot.HAND) return;\n" + give))).isEmpty();
         assertThat(scan(paper(PAPER_INTERACT + " e.setCancelled(true);\n" + give))).isEmpty();
+        // pressure plates and left clicks fire once: the getHand() of a PHYSICAL event is null
+        assertThat(scan(paper(PAPER_INTERACT + " if (e.getAction() != Action.PHYSICAL) return;\n checkpoint++; }"))).isEmpty();
+        assertThat(scan(paper(PAPER_INTERACT + " if (e.getAction() == Action.LEFT_CLICK_BLOCK) count++; }"))).isEmpty();
     }
 
     @Test
