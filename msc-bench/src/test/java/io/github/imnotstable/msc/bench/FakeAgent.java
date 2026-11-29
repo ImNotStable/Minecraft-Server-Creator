@@ -19,6 +19,8 @@ public final class FakeAgent {
 
     /** First argument of the sleeping child {@code FAKE_HANG} starts. */
     public static final String SLEEP = "--sleep";
+    /** The file in the workspace that takes the sleeping child's output, so a child that dies at start says why. */
+    public static final String CHILD_LOG = "child.log";
 
     public static void main(String[] args) throws IOException, InterruptedException {
         if (args.length > 0 && args[0].equals(SLEEP)) {
@@ -52,7 +54,7 @@ public final class FakeAgent {
             // The marker comes first: the OS cuts long command lines.
             new ProcessBuilder(ProcessHandle.current().info().command().orElse("java"),
                     "-Dmsc.fakeAgent=" + System.getProperty("msc.fakeAgent", ""), "-cp", System.getProperty("java.class.path"), FakeAgent.class.getName(), SLEEP)
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectErrorStream(true).start();
+                    .redirectOutput(Path.of(CHILD_LOG).toFile()).redirectErrorStream(true).start();
             Thread.sleep(Long.MAX_VALUE);
         }
         String toolLog = System.getenv("MSC_TOOL_LOG");
