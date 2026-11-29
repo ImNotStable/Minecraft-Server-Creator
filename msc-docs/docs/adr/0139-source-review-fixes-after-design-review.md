@@ -1,0 +1,37 @@
+# ADR 0139: source review stops flagging lifecycle code, honours an ok marker and knows proxies
+
+Status: accepted, 2026-11-29. Decided by Claude, from Ryan's design review of #113 (card MSC-7). Partly amends
+[ADR 0133](0133-dev-cycle-reviews-the-source-it-builds.md); still list only and from scratch (ADR 0106): the checks
+measure the AI's code, they generate nothing.
+
+## Context
+
+Ryan's review of ADR 0133 found false findings on normal code and gaps: a save in a stop or init handler flagged as
+`blocking` (the review contradicted its own `state` fix), `CommandExecutor` read as a command, per-round maps read as
+lost state, Fabric event lambdas never judged, proxies (Velocity, Waterfall) judged by tick-thread checks they do not
+have, the guide promising a way to keep a finding that did not exist, and `family()` rescanned per file.
+
+## Decision
+
+1. **Lifecycle events are not tick code.** A one-event method whose event name holds Stopping, Stopped, Starting,
+   Started, Shutdown, Initialize or Setup is left out of `TICK`; `ServerLifecycleEvents` and
+   `CommandRegistrationCallback` registrations too. Other Fabric `...Events|Callback.X.register(` lambdas now count.
+2. **`// msc-review-ok: <check>`** anywhere in a file (read before comments are blanked) drops that check's findings
+   for that file. The game guide says so.
+3. **Commands:** `\bCommand\b`, so `CommandExecutor` and `CommandRegistrationCallback` do not match; Velocity
+   `Invocation` handlers do.
+4. **Proxies:** `family()` knows `velocity` and `waterfall`; join events (`PostLoginEvent`, `LoginEvent`,
+   `ServerConnectedEvent`) and `getEventManager().register(` are matched; no `blocking` check runs on a proxy (no tick
+   thread; Velocity's scheduler is a thread pool); fixes name `ProxyShutdownEvent` or `onDisable`. The Velocity and
+   Waterfall `CLAUDE.md` lines no longer promise tick-thread checks.
+5. **State names:** `kill`, `win`, `stat`, `team` are dropped (per-round maps); the finding says the loss matters if the
+   data must survive a restart. The motivating Minestom case (world and progress in plain fields) is out of scope for
+   a name check; the guide covers it.
+6. `family()` is computed once per scan. Tests cover NeoForge, Forge, Velocity, Waterfall, the stop-handler save,
+   text blocks and char literals.
+
+## Consequences
+
+- Fewer false findings in the six slots shown at the top of every `dev_cycle`; an intended one can be silenced.
+- Proxy plugins get only the checks that apply (leaks, state, permission). Blocking on a Waterfall netty thread is not
+  reported; add a proxy-specific check later if it shows up in practice.
