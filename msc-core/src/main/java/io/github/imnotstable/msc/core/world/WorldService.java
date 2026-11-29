@@ -81,11 +81,17 @@ public final class WorldService {
         this.objectives = objectives;
     }
 
-    /** Open build reviews, then objectives not played through: what msc_status and dev_cycle list. */
+    private final SourceReview sources = new SourceReview();
+
+    /** The findings of the last source review of the project's code (ADR 0133). */
+    public SourceReview sources() {
+        return sources;
+    }
+
+    /** Open build reviews, objectives not played through, then source findings: what msc_status and dev_cycle list. */
     public String openWork() {
-        String builds = reviews.line();
-        String goals = objectives.line();
-        return builds.isEmpty() ? goals : goals.isEmpty() ? builds : builds + "\n" + goals;
+        return java.util.stream.Stream.of(reviews.line(), objectives.line(), sources.line()).filter(l -> !l.isEmpty())
+                .collect(java.util.stream.Collectors.joining("\n"));
     }
 
     /** Sets the ledger and opens the failing reviews it saved, so a restarted core keeps the gate (ADR 0130). */
