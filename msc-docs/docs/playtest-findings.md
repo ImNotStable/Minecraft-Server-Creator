@@ -9,6 +9,14 @@ Lumen Siege in numbers: 148 MSC calls, 6 errors, 111 s of tool time (101 s in 7 
 tokens including images, 26 minutes wall clock. About 15 of those minutes were the EULA wait and 5 the stale
 install and workspace. `server_command` was called 81 times, mostly to poll game state.
 
+## Still open
+
+Triaged against main on 2026-11-29; every other item below is Fixed or Dropped.
+
+- Texture round 6: a `texture` result names the `item_model` only, not the block model it wrote.
+- In flight, not re-checked here: texture round 8 (magma render, proposal 46), texture round 10 (`ItemStack` dumps,
+  proposal 47), Hollowroot 10 (`player_test` details, #155), Hollowroot 11 (Minestom test template, #154).
+
 ## Where the time went
 
 | Task | How it went | Tool support today |
@@ -44,26 +52,26 @@ install and workspace. `server_command` was called 81 times, mostly to poll game
 ## Priority 2: remove the build scripts
 
 6. **Hollow box and walls.** Owner: usable-state thread (in progress). Every room was four fills.
-7. **A batch build call.** Open. One call that takes a list of fills, sets and structures, applies them as one
+7. **A batch build call.** Fixed (#26, `build_batch`, ADR 0015). One call that takes a list of fills, sets and structures, applies them as one
    edit and returns one undo id. Both scripts existed mainly to send 50 to 400 small calls; a batch removes
    the script, the bridge traffic and the per-call tool overhead.
-8. **More shapes.** Open, after hollow boxes and the batch call. Cylinder or ring (hollow, radius, height), disc, sphere or dome, and
+8. **More shapes.** Fixed (#26: cylinder, ring, disc, sphere, dome, line with a width, block mixes). Cylinder or ring (hollow, radius, height), disc, sphere or dome, and
    a line from A to B with a width. Every shape and fill should accept a weighted block pattern such as
    `grass_block:78,moss_block:10`, which is what makes terrain look natural.
-9. **Stamp, repeat and rotate.** Open. Place one structure at several points, rotated (for example four rifts
+9. **Stamp, repeat and rotate.** Fixed (#26: stamps with `rotate`; `repeat` on every step since R4). Place one structure at several points, rotated (for example four rifts
    facing the centre) or repeated with an offset (a jump course, pillars, lamp rows).
-10. **Terrain by radius bands.** Open, lowest of the build items: floor, then beach, then water.
-11. **Check block names before building.** Open, small. 3 of Lumen Siege's 11 generated structures failed on a
+10. **Terrain by radius bands.** Fixed (#26, `terrain` step): floor, then beach, then water.
+11. **Check block names before building.** Fixed (#26: legend name checks and `dryRun`). 3 of Lumen Siege's 11 generated structures failed on a
    renamed block. A dry-run flag, or validation of the whole legend before the first block is placed, turns
    three failed calls into one message.
-12. **Render gaps.** Partly fixed (#20 adds colours for plates, levers and lightning rods). Entities and text
+12. **Render gaps.** Fixed (#20 colours; #39 draws entities as numbered markers and hologram and sign text). Entities and text
    displays are not drawn, so an NPC or hologram cannot be checked in `world_render`. Draw them as markers.
 
 ## Priority 3: starting and pointing MSC
 
 13. **Stale installs.** Owner: usable-state thread (in progress). The build stamp (#18) made it visible; a
    warning when the install is older than the newest release would make it unmissable.
-14. **Switch workspace without restarting.** Open. The workspace is the folder Claude Code started in. Both
+14. **Switch workspace without restarting.** Fixed (#24, `msc_workspace`). The workspace is the folder Claude Code started in. Both
    threads worked around it with a private stdio-to-HTTP bridge. A `msc_workspace` tool (or a `workspace`
    argument on `project_scaffold` that the core then adopts) removes the workaround.
 15. **A stale tool list hides new options.** Follows from the stale-install item. The second thread missed `project_scaffold`'s
@@ -75,14 +83,14 @@ install and workspace. `server_command` was called 81 times, mostly to poll game
     respawn point, no natural spawns, fixed time and weather, admin commands to jump to any stage, progress
     saved to config. A `paper-game` template with those and a stage/zone skeleton saves about 150 lines and
     gives every game the test hooks the bot will need. At the least, document the admin debug-command pattern.
-17. **Resource pack after a restart.** Fixed in #20 for restarts inside a session. Still open: on
+17. **Resource pack after a restart.** Fixed (#20 inside a session; #24 writes the pack to `server.properties`, `PackProperties.java`). Was: on
     `server_detach`, also write the pack URL and hash to `server.properties`, so a restart outside MSC keeps it.
     That needs a fixed or configurable `pack_build` port instead of a random one.
-18. **Item models.** Open, small. `texture_create model=handheld`, so swords and tools are held correctly
+18. **Item models.** Fixed (#24: `texture ... model=handheld`). `texture_create model=handheld`, so swords and tools are held correctly
     without a separate `model_create` call.
-19. **`server_command` output.** Open, small. Commands that reply with a broadcast return nothing, and
+19. **`server_command` output.** Fixed (#24: broadcasts during the command are returned, `ServerConsole.java:219`). Commands that reply with a broadcast return nothing, and
     non-ASCII replies broke a Windows console client. Capture broadcasts made during the command.
-20. **EULA step.** Open, docs only. Both threads lost minutes waiting for the owner's answer to arrive in a
+20. **EULA step.** Fixed (#24: `server_setup` gives the exact question and says Minestom needs no EULA, `EulaPrompts.java:21`). Both threads lost minutes waiting for the owner's answer to arrive in a
     form their permission checks accepted. `server_setup` should print the exact sentence to ask the owner, and
     the docs should say Minestom has no EULA step, for cases where the owner is away.
 
@@ -132,12 +140,12 @@ EULA wait on Minestom. The game's own test environment replaced polling: no `ser
    `msc_workspace` cannot help until Claude Code restarts. Fixed by the `msc` plugin (ADR 0021): it starts the
    newest install, so `/mcp` reconnect picks up a fresh install and no bridge is needed.
 5. **`msc_status` says "server: stopped"** for a server detached by an earlier core, while `server_stop` finds and
-   stops it. Open, small.
+   stops it. Fixed (#53: it says "running, left by an earlier session", `MetaTools.java:225`).
 6. **`api_class` hides inherited interface constants**: `MinecraftServer.PROTOCOL_VERSION`, `Attribute.SCALE` and
    `DimensionType.OVERWORLD` all come from interfaces and were missing. Fixed (R4): `api_class` lists inherited constants.
 7. **No spiral or helix shape** in `build_batch`, and no `repeat` for single `set` steps. Fixed (R4): `helix` step, and `repeat=N step=DX,DY,DZ` on every step.
 8. **Shadow warnings in `dev_cycle` failures** (ten lines of DuplicatesStrategy notes). Fixed in the template.
-9. **The tool log stays in the start folder** after `msc_workspace`. Open, small.
+9. **The tool log stays in the start folder** after `msc_workspace`. Fixed (#181: the log moves with the workspace, `Core.java:537`).
 
 ## Fourth playtest (texture round): Emberwright on Minestom (2026-11-12)
 
@@ -162,16 +170,17 @@ downloaded with a matching SHA-1. 32 calls, 4,645 result tokens in total; the te
 5. **Re-animating failed** with "scroll needs a square texture" because the file was already a strip. Fixed: it
    starts from frame 1.
 6. **`texture_generate` for a block already writes a `cube_all` model**, which the result did not make clear, so
-   `model_create` was called for nothing. Open, small: the result names the `item_model` only.
+   `model_create` was called for nothing. Open, confirmed 2026-11-29: the result still names the `item_model` only
+   (`TextureTools.java:409`), never the block model it wrote.
 7. **Template: items with components break plain unit tests.** `GameConfig.game()` building an `ItemStack` with
    `DataComponents.ITEM_MODEL` throws "Should have been bound" outside Minestom's test environment, so
-   `GameConfigTest` had to become an `@EnvTest`. Open, for `msc-templates`: give `Kit` a `custom(material, model,
+   `GameConfigTest` had to become an `@EnvTest`. Dropped (the game templates are gone: bare templates, ADR 0073, b2c557a3). Was: give `Kit` a `custom(material, model,
    name)` helper and make `GameConfigTest` an `@EnvTest` from the start.
 8. **`world_render` drew vanilla colours for retextured magma.** The pack overrides `minecraft:block/magma`, the
    client's name for the magma block texture; the renderer probably looks up `block/magma_block`. Open, for the
    renderer.
 9. **`dev_cycle` said "no agent connected"** once on a fast restart although the agent connected a moment later
-   (the next `pack` call reached it). Open, for R5.
+   (the next `pack` call reached it). Fixed (#53: the start waits a little for an expected agent, `ServerManager.java:387`).
 10. **The `dev_cycle` failure output printed whole `ItemStack` dumps** (3,239 characters for two failed asserts).
     Open, for R9.
 
@@ -224,8 +233,8 @@ three times, and progress was lost on every reconnect.
    block centres walked off a branch twice. Fixed: `player_test` `walk x,y,z` plans the same route and follows it
    step by step, jumping each gap and step up, and says where it falls off or gets stuck.
 8. **`api_class` misses constants from package-private interfaces.** `Attribute.MAX_HEALTH` lives in the
-   package-private `Attributes`, so neither `api_class Attribute` nor `api_class Attributes` shows it. Open.
-9. **`build_batch line ... w=2` is one block wide on a diagonal.** Open; fills were used instead.
+   package-private `Attributes`, so neither `api_class Attribute` nor `api_class Attributes` shows it. Fixed (c75c07f3, ADR 0065: members of a package-private supertype show on its public subtype; not re-run live).
+9. **`build_batch line ... w=2` is one block wide on a diagonal.** Fixed (f9c87169, #304: the line sweeps a round brush, 2x2x2 at w=2); fills were used instead.
 10. **`player_test` details.** Open, small: `inventory` right after joining shows an empty hotbar (the kit arrives a
     tick later); `goto` keeps walking after the server teleports the player and reports a server teleport as a fall;
     `tp` is sent as a vanilla command, which Minestom does not have; death messages show translation keys
