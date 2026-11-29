@@ -330,7 +330,7 @@ final class Script {
         private static final Pattern HEALTH = Pattern.compile("(?i)health\\s*<=\\s*(\\d+(?:\\.\\d+)?)");
         private static final List<String> TEXTS = List.of("chat", "title", "actionbar", "sidebar", "bossbar");
         static final String FORMS = "until chat|title|actionbar|sidebar|bossbar <text>, until health<=N, "
-                + "until near x,y,z [r], until dead; then max <ticks> optionally";
+                + "until near x,y,z [r], until dead; a last max <ticks> is the limit, not text";
 
         private final String kind;
         private final String text;

@@ -1018,7 +1018,10 @@ public final class TestPlayer implements Bot {
             case ClientboundPlayerChatPacket p -> {
                 String line = "<" + Text.plain(p.getName()) + "> "
                         + (p.getUnsignedContent() != null ? Text.plain(p.getUnsignedContent()) : p.getContent());
-                hear(line);
+                // Its own words are no answer from the game: until chat ready after say ready must wait.
+                if (!Text.plain(p.getName()).equals(name)) {
+                    hear(line);
+                }
                 event("[chat] " + line);
             }
             case ClientboundSetTitleTextPacket p -> {

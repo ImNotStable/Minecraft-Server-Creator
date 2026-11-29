@@ -25,7 +25,7 @@ final class Things {
     }
 
     /** The dimension id a world name stands for, for {@code execute in}. */
-    static String dimension(String world) {
+    public static String dimension(String world) {
         if (world.contains(":")) {
             return world;
         }

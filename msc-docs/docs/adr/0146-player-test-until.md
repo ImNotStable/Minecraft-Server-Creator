@@ -19,8 +19,9 @@ as a broken game, and the agent then "fixes" working code; one too long wastes t
    title and line 1, and the last chat line. A missed timer reads as the game's real state, not a flaky test.
 3. Chat and titles are a log (`TestPlayer.heard`, the newest 100): `until` matches what arrived since the step before
    it began, so the reply to `/start` on the line before is not missed while that step settles, and an old title or
-   chat line from earlier steps or calls does not end it. Action bar, sidebar and boss bars are matched as on screen.
-4. `max` defaults to 1200 ticks (60 s), the cap every step has. A larger `max` is refused naming the cap ("chain several
+   chat line from earlier steps or calls does not end it. The bot's own player chat is not logged: `say ready` then
+   `until chat ready` waits for the game. Action bar, sidebar and boss bars are matched as on screen.
+4. `max` defaults to 1200 ticks (60 s), the cap every step has. A line's last `max <ticks>` is always the limit, so a text that itself ends so must be shortened. A larger `max` is refused naming the cap ("chain several
    until lines"), not cut. `wait` keeps its cut and now says so: `waited 60.0s, cut from 5000 ticks: ...`.
 5. `until` runs while the player cannot move (dead, waiting for a respawn): the tick checks it before returning.
 6. `until` is an action, so `PlayerTools.isAction` refuses it as a bot name like the other actions (ADR 0142).

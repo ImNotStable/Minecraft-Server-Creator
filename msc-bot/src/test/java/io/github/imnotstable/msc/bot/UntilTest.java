@@ -11,6 +11,9 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.Clien
 import org.cloudburstmc.math.vector.Vector3i;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.metadata.GlobalPos;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundSetDefaultSpawnPositionPacket;
+import org.geysermc.mcprotocollib.protocol.data.game.Holder;
+import org.geysermc.mcprotocollib.protocol.data.game.chat.ChatFilterType;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundPlayerChatPacket;
 import org.junit.jupiter.api.Test;
 
 /** until ends on the first tick its condition holds, else reports what the screen showed instead. */
@@ -76,5 +79,19 @@ class UntilTest {
         p.receive(new ClientboundSetDefaultSpawnPositionPacket(new GlobalPos(net.kyori.adventure.key.Key.key("minecraft:overworld"),
                 Vector3i.from(3, -60, -4)), 0, 0));
         assertThat(p.worldSpawn()).isEqualTo("3,-60,-4 minecraft:overworld");
+    }
+
+    private static ClientboundPlayerChatPacket said(String who, String text) {
+        return new ClientboundPlayerChatPacket(0, java.util.UUID.randomUUID(), 0, null, text, 0, 0, java.util.List.of(),
+                null, ChatFilterType.PASS_THROUGH, Holder.ofId(0), Component.text(who), null);
+    }
+
+    @Test
+    void theBotsOwnChatIsNoAnswer() {
+        TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        p.receive(said("MscTester", "ready"));
+        assertThat(drive(p, Script.parse("until chat ready max 3"), 10)).startsWith("not seen in 3 ticks");
+        p.receive(said("Host", "ready"));
+        assertThat(drive(p, Script.parse("until chat ready max 3"), 10)).startsWith("seen at tick");
     }
 }

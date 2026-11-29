@@ -4,6 +4,7 @@ import io.github.imnotstable.msc.bot.Bot;
 import io.github.imnotstable.msc.bot.Bots;
 import io.github.imnotstable.msc.core.CoreConfig;
 import io.github.imnotstable.msc.core.agent.AgentHub;
+import io.github.imnotstable.msc.core.building.Things;
 import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.Schema;
 import io.github.imnotstable.msc.core.tool.ToolException;
@@ -24,7 +25,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -193,7 +193,7 @@ public final class PlayerTools implements AutoCloseable {
             playing.put(b.getKey(), bot);
         }
         if (fresh) {
-            out.append(fresh(playing.values())).append('\n');
+            out.append(fresh(playing, gamemode)).append('\n');
         }
         // Block, item and score objectives already met count only if this run changes them (ADR 0132).
         List<GameObjectives.Probe> probes = proxy ? List.of()
@@ -227,23 +227,27 @@ public final class PlayerTools implements AutoCloseable {
 
     /**
      * fresh=true: puts each bot's player state back before the actions (ADR 0147), at the objectives' spawn line, else
-     * at the world spawn the bot was sent. Blocks the game changed stay the game's to reset.
+     * at the world spawn the bot was sent, then rejoins it so the game's join handler (a kit, effects) runs again on
+     * the clean player. Blocks the game changed stay the game's to reset.
      */
-    private String fresh(Collection<Bot> bots) throws Exception {
+    private String fresh(Map<String, Bot> playing, String gamemode) throws Exception {
         String saved = worlds.objectives().spawn();
         List<String> where = new ArrayList<>();
-        for (Bot bot : bots) {
+        for (Map.Entry<String, Bot> b : playing.entrySet()) {
+            Bot bot = b.getValue();
             String spawn = saved != null ? saved : bot.worldSpawn();
             for (String command : freshCommands(bot.name(), spawn)) {
                 console(command);
             }
+            drop(bot);
+            b.setValue(joining.join(bot.name(), gamemode));
             String at = spawn == null ? "not moved: no spawn known" : "at " + (saved != null ? "spawn " : "world spawn ")
                     + spawn;
             if (!where.contains(at)) {
                 where.add(at);
             }
         }
-        return "fresh: reset " + String.join(", ", bots.stream().map(Bot::name).toList())
+        return "fresh: reset and rejoined " + String.join(", ", playing.values().stream().map(Bot::name).toList())
                 + " (scores, items, effects, xp, health, food, " + String.join("; ", where) + ")";
     }
 
@@ -257,11 +261,18 @@ public final class PlayerTools implements AutoCloseable {
         if (spawn != null) {
             String[] at = spawn.split(" ", 2);
             String tp = "tp " + name + " " + at[0].replace(',', ' ');
-            // A dimension id (minecraft:the_nether) picks the world; a bare name leaves the bot's own.
-            commands.add(at.length == 2 && at[1].contains(":") ? "execute in " + at[1] + " run " + tp : tp);
+            // A world (world_nether or minecraft:the_nether) picks the dimension; none leaves the bot's own.
+            commands.add(at.length == 2 ? "execute in " + Things.dimension(at[1]) + " run " + tp : tp);
         }
         return commands;
     }
+
+    /** Joins a bot again for fresh=true; tests swap in one that needs no server. */
+    interface Joining {
+        Bot join(String name, String gamemode) throws Exception;
+    }
+
+    Joining joining = (name, gamemode) -> join(name, false, gamemode, new StringBuilder());
 
     /** Consecutive action lines for one bot. */
     record Turn(String bot, List<String> lines) {
