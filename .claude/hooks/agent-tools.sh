@@ -91,6 +91,7 @@ hook = lambda *args: {"type": "command", "timeout": 10,
                       "command": "bash \"%s/.claude/hooks/user-hook.sh\" %s" % (repo, " ".join(args))}
 ours = {
     "SessionStart": [{"hooks": [dict(hook("session-start.sh"), timeout=1800)]}],
+    "Stop": [{"hooks": [hook("tests-check.sh")]}],
     "PreToolUse": [
         {"matcher": "Bash|PowerShell|Grep", "hooks": [hook("graphify-guard.sh", "search")]},
         {"matcher": "Read|Glob", "hooks": [hook("graphify-guard.sh", "read")]},
@@ -106,4 +107,5 @@ with open(tmp, "w") as f:
     json.dump(settings, f, indent=2)
 os.replace(tmp, path)
 EOF
+
 exit 0
