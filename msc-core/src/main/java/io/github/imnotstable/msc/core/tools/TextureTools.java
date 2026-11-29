@@ -10,6 +10,7 @@ import io.github.imnotstable.msc.core.tool.Schema;
 import io.github.imnotstable.msc.core.tool.Tool;
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.core.tool.ToolRegistry;
+import io.github.imnotstable.msc.core.world.OpenReviews;
 import io.github.imnotstable.msc.process.ServerPropertiesFile;
 import io.github.imnotstable.msc.textures.Animation;
 import io.github.imnotstable.msc.textures.Colors;
@@ -24,6 +25,7 @@ import io.github.imnotstable.msc.textures.ResourceId;
 import io.github.imnotstable.msc.textures.Stats;
 import io.github.imnotstable.msc.textures.Texture;
 import io.github.imnotstable.msc.textures.TextureException;
+import io.github.imnotstable.msc.textures.TextureReview;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,7 +52,7 @@ public final class TextureTools {
     }
 
     public static void register(ToolRegistry registry, AgentHub hub, ResourcePack pack, PackPublisher publisher,
-                                CoreConfig config) {
+                                CoreConfig config, OpenReviews reviews) {
         PackSource source = pack.source();
         registry.add("texture",
                 "Add a texture to the workspace's resource pack, no server needed: draw it as text "
@@ -66,7 +68,7 @@ public final class TextureTools {
                         .opt("frametime", "integer", "Ticks per frame. Default 2")
                         .opt("model", "string", "Also write a model and item definition: item (flat), handheld (tools), "
                                 + "block (cube) or none. Default none for minecraft:, else item"),
-                textures(args -> texture(args, pack, source, config)));
+                textures(args -> texture(args, pack, source, config, reviews)));
         registry.add("texture_view",
                 "Show a pack texture as a palette and pixel rows, the format texture draws. Animations show frame 1.",
                 Schema.of().req("name", "string", "Texture name such as item/ruby")
@@ -129,9 +131,9 @@ public final class TextureTools {
                         if (!Files.isDirectory(pack.root())) {
                             throw new ToolException("the pack is empty. Add a texture first.");
                         }
-                        return check(pack, args.integer("limit", 30));
+                        return check(pack, args.integer("limit", 30), reviews);
                     }
-                    return pack(args, hub, pack, publisher, config,
+                    return pack(args, hub, pack, publisher, config, reviews,
                             config.serverDir().resolve(ServerPropertiesFile.NAME));
                 });
     }
@@ -241,7 +243,7 @@ public final class TextureTools {
      * it is the least important, and a failed apply then writes nothing into the workspace).
      */
     private static String pack(Args args, AgentHub hub, ResourcePack pack, PackPublisher publisher, CoreConfig config,
-                               Path properties) throws IOException, InterruptedException {
+                               OpenReviews reviews, Path properties) throws IOException, InterruptedException {
         int limit = args.integer("limit", 5);
         String description = args.lines("description", LifecycleTools.DEFAULT_PACK_DESCRIPTION, 2);
         boolean required = args.bool("required", false);
@@ -306,7 +308,7 @@ public final class TextureTools {
             out.append("\nsaved: ").append(copy);
         }
         try {
-            return out.append('\n').append(check(pack, limit)).toString();
+            return out.append('\n').append(check(pack, limit, reviews)).toString();
         } catch (IOException e) {
             return out.append("\nproblems not listed (").append(Steps.reason(e)).append("); pack check=true lists them")
                     .toString();
@@ -338,8 +340,8 @@ public final class TextureTools {
     static final String WRITE_PNG = "write the png";
     static final String WRITE_MODEL = "write the model and item definition";
 
-    private static String texture(Args args, ResourcePack pack, PackSource source, CoreConfig config)
-            throws IOException, InterruptedException {
+    private static String texture(Args args, ResourcePack pack, PackSource source, CoreConfig config,
+                                  OpenReviews reviews) throws IOException, InterruptedException {
         List<String> ways = new ArrayList<>();
         for (String way : List.of("rows", "copy")) {
             if (args.has(way)) {
@@ -410,6 +412,7 @@ public final class TextureTools {
             for (String warning : warnings) {
                 out.append("\nwarning: ").append(warning);
             }
+            out.append(reviewed(id, written, reviews));
         }
         if (animation != null) {
             steps.run(ANIMATE, () -> source.writeAnimation(id, animation));
@@ -569,12 +572,36 @@ public final class TextureTools {
     }
 
     /** Lint the pack sources. pack.mcmeta is written by a build, so its absence before a build is not reported. */
-    private static String check(ResourcePack pack, int limit) throws IOException {
+    private static String check(ResourcePack pack, int limit, OpenReviews reviews) throws IOException {
         PackLint.Report r = PackLint.checkDirectory(pack.root());
         if (!Files.exists(pack.root().resolve("pack.mcmeta"))) {
             r = new PackLint.Report(r.findings().stream().filter(f -> !f.path().equals("pack.mcmeta")).toList(), r.files());
         }
-        return r.text(limit);
+        Map<String, List<TextureReview.Finding>> found = TextureReview.pack(PackLint.read(pack.root()));
+        Map<String, List<String>> open = new LinkedHashMap<>();
+        found.forEach((path, list) -> open.put(path, list.stream().map(TextureReview.Finding::shortText).toList()));
+        reviews.replaceTextures(open);
+        return r.text(limit) + reviewText(found, limit);
+    }
+
+    /** Review findings of a texture just written, and its place in the open-review list (ADR 0131). */
+    private static String reviewed(ResourceId id, Texture t, OpenReviews reviews) {
+        List<TextureReview.Finding> found = TextureReview.texture(t, id.path().startsWith("block/"));
+        reviews.recordTexture("assets/" + id.namespace() + "/textures/" + id.path() + ".png",
+                found.stream().map(TextureReview.Finding::shortText).toList());
+        return found.stream().map(f -> "\n" + "review: " + f).reduce("", String::concat);
+    }
+
+    /** The texture and pack review under the pack check: list only, each finding with its fix (ADR 0131). */
+    private static String reviewText(Map<String, List<TextureReview.Finding>> found, int limit) {
+        if (found.isEmpty()) {
+            return "\ntexture review: passes";
+        }
+        StringBuilder out = new StringBuilder("\ntexture review (" + found.values().stream().mapToInt(List::size).sum()
+                + " findings, list only):");
+        found.entrySet().stream().flatMap(e -> e.getValue().stream().map(f -> "\n" + e.getKey() + ": " + f))
+                .limit(limit).forEach(out::append);
+        return out.toString();
     }
 
     /**
