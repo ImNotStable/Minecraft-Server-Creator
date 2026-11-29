@@ -15,7 +15,7 @@ Triaged against main on 2026-11-29; every other item below is Fixed or Dropped.
 
 - Texture round 6: a `texture` result names the `item_model` only, not the block model it wrote.
 - In flight, not re-checked here: texture round 8 (magma render, proposal 46), texture round 10 (`ItemStack` dumps,
-  proposal 47), Hollowroot 11 (Minestom test template, #154).
+  proposal 47).
 - Hollowroot 10 (rest): `goto` keeps walking after a server teleport and reports it as a fall; `tp` is sent as a
   vanilla command, which Minestom does not have.
 
