@@ -188,17 +188,19 @@ public final class Core implements AutoCloseable {
             // is such a workspace the current one).
             MetaTools.register(tools, config, hub, server, log, api,
                     () -> closed.get() || kept.containsKey(realOrSelf(config.workspace())), world::openWork, world.ledger(), world.objectives());
-            WorldBackups backups = LifecycleTools.register(tools, config, hub, server, pack, publisher,
+            LifecycleTools.Registered lifecycle = LifecycleTools.register(tools, config, hub, server, pack, publisher,
                     new ProjectBuilder(config),
                     new PaperDownloader(config.downloadsUrl(), config.cacheDir(),
                             config.downloadStore()),
                     new FabricDownloader(config.fabricMetaUrl(), config.fabricMavenUrl(),
                             config.cacheDir()), background, world);
+            WorldBackups backups = lifecycle.backups();
             api.register(tools);
             WorldTools.register(tools, config, world, backups);
             BuildTools.register(tools, config, world, new Builder(hub, world, blocks -> backups.beforeEdit()));
             TextureTools.register(tools, hub, pack, publisher, config, world.reviews());
-            PlayerTools players = PlayerTools.register(tools, config, hub, world, backups);
+            PlayerTools players = lifecycle.players();
+            players.register(tools);
             // On a proxy every world, build and player tool answers one line before it sends, saves or stops anything,
             // whether or not it reaches the agent (ADR 0045, #591).
             tools.gate(WORLD_TOOLS.stream().filter(t -> !t.equals(PLAYER_TEST)).toList(),
