@@ -86,8 +86,9 @@ have, the guide promising a way to keep a finding that did not exist, and `famil
     on an async stage. A hop back first (`runTask...`, `callSyncMethod`, `scheduleSync...`, Folia's global, region and
     entity schedulers, `server.execute` or `submit`, a `then...Async(..., server::execute)`) clears it. Paper throws
     `Asynchronous ...!` for entity adds and chunk loads and races the rest; Fabric, Forge and NeoForge have no guard.
-    Minestom is left out: its instances and entities take changes from other threads. Limit: a future kept in a variable
-    and continued in a later statement, and a `BukkitRunnable` started async after its body, are not followed.
+    Minestom is left out: its instances and entities take changes from other threads (its acquirable model). Limits: a
+    future kept in a variable and continued in a later statement, a `BukkitRunnable` whose `runTaskAsynchronously` comes
+    after its body, and a named method called from async code are not followed.
 
 ## Consequences
 
