@@ -315,7 +315,7 @@ class DetailStepsTest {
                 fill 0,1,0 11,6,11 stone_bricks hollow
                 """);
         Region r = Region.of("world", -2, 0, -2, 13, 9, 13);
-        String text = BuildReview.review(grid(plain, r));
+        String text = BuildReview.review(grid(plain, r)).render();
         assertThat(text).contains("plain wall tops").contains("fix first").contains("empty rooms").contains("no plants");
     }
 

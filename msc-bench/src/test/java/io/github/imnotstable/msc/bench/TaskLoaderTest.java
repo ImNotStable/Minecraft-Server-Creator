@@ -28,8 +28,8 @@ class TaskLoaderTest {
     void bundledTasksLoadAndCoverEveryArea() throws IOException {
         List<TaskDef> tasks = TaskLoader.loadAll(BUNDLED);
 
-        assertThat(tasks).hasSize(9);
-        assertThat(tasks).extracting(TaskDef::category).contains("code", "build", "world", "texture");
+        assertThat(tasks).hasSize(10);
+        assertThat(tasks).extracting(TaskDef::category).contains("code", "build", "world", "texture", "game");
         for (TaskDef task : tasks) {
             assertThat(task.prompt()).as(task.id()).isNotBlank();
             assertThat(task.checks()).as(task.id()).isNotEmpty();

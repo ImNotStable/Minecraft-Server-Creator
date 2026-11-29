@@ -34,6 +34,11 @@ import java.util.stream.Stream;
  * <p>The test player gets a flat world for its own physics (ground at y -61, as the minestom templates generate):
  * the script should walk on open ground. It speaks the server's Minecraft version when that is the current or the
  * previous one ({@code -Dmsc.bot.protocols}, set by the bench's Gradle run).
+ *
+ * <p>{@code scriptFile} reads the script from a workspace file the agent wrote instead (the game task's own
+ * playthrough, ADR 0144): blank lines and {@code #} comments are skipped, and a line that skips play ({@code tp}, a
+ * command, a chat line that is a command, a click on chat text, which can run one) fails the check, so the replay
+ * proves the game can be played.
  */
 record PlayerCheck(
         String name,
@@ -42,6 +47,7 @@ record PlayerCheck(
         String port,
         String player,
         List<String> script,
+        String scriptFile,
         List<String> console,
         Pattern ready,
         List<Pattern> expect,
@@ -49,6 +55,9 @@ record PlayerCheck(
 
     /** What a server prints once it is ready, when the check names no {@code ready} regex. */
     private static final Pattern DEFAULT_READY = Pattern.compile("Done \\(");
+
+    /** Script lines a played-through file may not hold: they move the player or change the game without playing. */
+    private static final Pattern SKIPS_PLAY = Pattern.compile("(?i)^(?:tp\\b|/|say\\s*/|click\\s+(?!\\d+$))");
 
     /** Folder in the workspace the check's server runs in. */
     static final String SERVER_DIR = ".bench-player-check";
@@ -58,6 +67,9 @@ record PlayerCheck(
         script = List.copyOf(script);
         console = List.copyOf(console);
         expect = List.copyOf(expect);
+        if (scriptFile != null && !script.isEmpty()) {
+            throw new IllegalArgumentException("player check takes \"script\" or \"scriptFile\", not both");
+        }
         if (expect.isEmpty()) {
             throw new IllegalArgumentException("player check needs at least one \"expect\" pattern");
         }
@@ -74,6 +86,7 @@ record PlayerCheck(
                 port(json),
                 Checks.string(json, "player", "Steve"),
                 json.exactStrings("script"),
+                json.path("scriptFile", null),
                 json.exactStrings("console"),
                 ready == null ? DEFAULT_READY : ready,
                 expect,
@@ -108,6 +121,14 @@ record PlayerCheck(
         Path builtJar = workspace.resolve(jar);
         if (!Files.isRegularFile(builtJar)) {
             return CheckResult.fail(name, "no server jar at " + jar + " (did the build pass?)");
+        }
+        List<String> lines = script;
+        if (scriptFile != null) {
+            try {
+                lines = playedScript(workspace.resolve(scriptFile));
+            } catch (IOException | IllegalArgumentException e) {
+                return CheckResult.fail(name, e.getMessage() == null ? e.toString() : e.getMessage());
+            }
         }
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
         Process server = null;
@@ -161,6 +182,25 @@ record PlayerCheck(
                 ChildProcesses.killTree(server);
             }
         }
+    }
+
+    /** The script lines of {@code file}, refusing an empty one and any line that skips play ({@link #SKIPS_PLAY}). */
+    static List<String> playedScript(Path file) throws IOException {
+        if (!Files.isRegularFile(file)) {
+            throw new IllegalArgumentException("no script file at " + file.getFileName());
+        }
+        List<String> lines = Text.decode(Files.readAllBytes(file)).lines().map(String::strip)
+                .filter(l -> !l.isEmpty() && !l.startsWith("#")).toList();
+        for (String line : lines) {
+            if (SKIPS_PLAY.matcher(line).find()) {
+                throw new IllegalArgumentException("script line skips play (no tp, commands or chat clicks): "
+                        + Quoted.text(Text.singleLine(line, 80)));
+            }
+        }
+        if (lines.isEmpty()) {
+            throw new IllegalArgumentException("script file " + file.getFileName() + " has no actions");
+        }
+        return lines;
     }
 
     /** Solid up to y -61, air above: the flat world of the minestom templates. */

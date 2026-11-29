@@ -72,6 +72,7 @@ record CommandLine(String command, List<String> positional, Map<String, String> 
         out.put("run", List.copyOf(FLAGS.keySet()));
         out.put("check", List.of("--tasks-dir", "--config"));
         out.put("report", List.of());
+        out.put("diff", List.of());
         out.put("village", List.of());
         return Collections.unmodifiableMap(out);
     }

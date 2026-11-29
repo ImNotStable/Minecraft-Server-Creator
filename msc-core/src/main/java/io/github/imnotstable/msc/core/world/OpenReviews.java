@@ -7,8 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Reviews that failed and were not passed since, for this session (ADR 0084): msc_status and dev_cycle name them, so
@@ -16,7 +14,6 @@ import java.util.regex.Pattern;
  * a failed one (ADR 0095), and an edit after a pass reopens it (ADR 0096).
  */
 public final class OpenReviews {
-    private static final Pattern FIX = Pattern.compile("(?:fix first: |; )\\d+\\) ([^:;]+):");
     private static final int SHOWN = 6;
 
     private final Map<Region, List<String>> open = new LinkedHashMap<>();
@@ -29,11 +26,6 @@ public final class OpenReviews {
 
     /** Failing reviews of one region in a row, with the same findings and no better numbers, that make a stall. */
     public static final int STALL = 3;
-    /**
-     * The number a finding opens with ("bare base: 72%", "floating: 80 blocks"): lower is better. Counting only
-     * percentages called a village's fields stalled while its floating blocks went 80, 20, 3 (ADR 0119).
-     */
-    private static final Pattern PERCENT = Pattern.compile("(?:fix first: |; )\\d+\\) [^:;]+: (\\d+)");
     /** Failing texture and pack reviews (ADR 0131). */
     private final Map<String, List<String>> textures = new LinkedHashMap<>();
     private final Map<Region, int[]> streaks = new java.util.HashMap<>();
@@ -44,19 +36,15 @@ public final class OpenReviews {
      * times in a row with the same findings and no finding's percentage lower. Run 34 got "bare base" 45 times and
      * rebuilt the same walls each time; nothing said it was going in circles (ADR 0117).
      */
-    public synchronized String recordAndCheck(Region region, String review) {
+    public synchronized String recordAndCheck(Region region, Review review) {
         record(region, review);
-        List<String> fixes = fixes(review);
+        List<String> fixes = review.labels();
         if (fixes.isEmpty()) {
             streaks.remove(region);
             lastFixes.remove(region);
             return "";
         }
-        int score = 0;
-        Matcher m = PERCENT.matcher(review.substring(Math.max(0, review.indexOf("\nfix first: ") + 1)));
-        while (m.find()) {
-            score += Integer.parseInt(m.group(1));
-        }
+        int score = review.score();
         int[] s = streaks.get(region);
         boolean same = s != null && fixes.equals(lastFixes.get(region)) && score >= s[1];
         s = same ? new int[] {s[0] + 1, score} : new int[] {1, score};
@@ -72,7 +60,7 @@ public final class OpenReviews {
     }
 
     /** What the last review of a region saw (ADR 0119): a fingerprint of its blocks, and the review it gave. */
-    private record Seen(long print, boolean devFloor, String review) {
+    private record Seen(long print, boolean devFloor, Review review) {
     }
 
     /** A passed region with the fingerprint and floor it passed with (ADR 0119). */
@@ -107,7 +95,7 @@ public final class OpenReviews {
      * A review as the tools give it (ADR 0119): {@code review} is the full review, kept for the ledger; {@code text}
      * is what the agent reads; {@code stall} is the {@code STALLED: } line for stalls.jsonl, or empty.
      */
-    public record Checked(String review, String text, String stall) {
+    public record Checked(Review review, String text, String stall) {
     }
 
     /**
@@ -118,20 +106,20 @@ public final class OpenReviews {
      * findings and no better number says so at once, before the third makes a stall (ADR 0117).
      */
     public synchronized Checked review(Region region, BlockGrid grid, boolean devFloor,
-            java.util.function.Supplier<String> reviewer) {
+            java.util.function.Supplier<Review> reviewer) {
         long print = print(grid, devFloor);
         Seen last = seen.get(region);
         if (last != null && last.print() == print) {
             record(region, last.review());
             return new Checked(last.review(), unchanged(last.review()), "");
         }
-        String review = reviewer.get();
+        Review review = reviewer.get();
         seen.put(region, new Seen(print, devFloor, review));
         String stall = recordAndCheck(region, review);
         // Blocks changed, but not what the review judges (landscaping around a house): the same answer again, short.
         // Final sweeps of the village runs re-read whole identical passing reviews this way (ADR 0122). A failing one keeps
         // its full text and the SAME FINDINGS line.
-        if (last != null && review.equals(last.review()) && fixes(review).isEmpty()) {
+        if (last != null && review.equals(last.review()) && review.passed()) {
             return new Checked(review, unchanged(review, "SAME RESULT: blocks here changed since your last review of "
                     + "this region, but nothing it judges, so the answer is the same. "), "");
         }
@@ -141,23 +129,21 @@ public final class OpenReviews {
                 + String.join(", ", lastFixes.get(region)) + ") and no number better. Do what the fix names, at the "
                 + "place it gives, before reviewing again.\n"
                 : "";
-        return new Checked(review, same + review, stall);
+        return new Checked(review, same + review.render(), stall);
     }
 
     /** The short answer for a region whose blocks are the same as at its last review (ADR 0119). */
-    static String unchanged(String review) {
+    static String unchanged(Review review) {
         return unchanged(review, "UNCHANGED: no block in this region changed since your last review of it, so the "
                 + "answer is the same. ");
     }
 
-    static String unchanged(String review, String head) {
-        List<String> fixes = fixes(review);
-        if (fixes.isEmpty()) {
+    static String unchanged(Review review, String head) {
+        if (review.passed()) {
             return head + "It passed and still passes (no number below the bar): nothing more to check here, move on.";
         }
-        String verdict = review.lines().filter(l -> l.startsWith("verdict: ")).findFirst().orElse("verdict: NOT DONE");
-        String fix = review.substring(review.indexOf("\nfix first: ") + 1).lines().findFirst().orElse("");
-        return head + "Reviewing again before an edit there gives this answer again.\n" + verdict + "\n" + fix;
+        return head + "Reviewing again before an edit there gives this answer again.\n" + review.verdict() + "\n"
+                + review.fixLine();
     }
 
     /** A fingerprint of a grid's blocks, in order, and of the floor it was judged on: equal grids, equal prints. */
@@ -177,8 +163,8 @@ public final class OpenReviews {
         return h ^ grid.blocks().length;
     }
 
-    /** Records a review's text for its region: failed when it has fixes, else passed. */
-    public synchronized void record(Region region, String review) {
+    /** Records a review for its region: failed when it has fixes, else passed. */
+    public synchronized void record(Region region, Review review) {
         // Only a review of the same region settles it: run 8 widened failing regions a block at a time until a
         // wider one passed (ADR 0095).
         open.remove(region);
@@ -186,9 +172,8 @@ public final class OpenReviews {
         unreviewed.keySet().removeIf(b -> b.world().equals(region.world())
                 && region.contains((b.min().x() + b.max().x()) / 2, (b.min().y() + b.max().y()) / 2,
                 (b.min().z() + b.max().z()) / 2));
-        List<String> fixes = fixes(review);
-        if (!fixes.isEmpty()) {
-            open.put(region, fixes);
+        if (!review.passed()) {
+            open.put(region, review.labels());
         } else {
             passed.add(region);
         }
@@ -308,20 +293,6 @@ public final class OpenReviews {
     private List<Region> neverReviewed() {
         return unreviewed.entrySet().stream().filter(e -> e.getValue() >= UNREVIEWED_BLOCKS).map(Map.Entry::getKey)
                 .toList();
-    }
-
-    /** The short names of a review's fixes ("bare base", "empty rooms"), in its order; empty when it passed. */
-    static List<String> fixes(String review) {
-        int at = review.indexOf("\nfix first: ");
-        List<String> out = new ArrayList<>();
-        if (at < 0) {
-            return out;
-        }
-        Matcher m = FIX.matcher(review.substring(at + 1));
-        while (m.find()) {
-            out.add(m.group(1).trim());
-        }
-        return out;
     }
 
     /**

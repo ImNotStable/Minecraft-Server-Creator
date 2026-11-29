@@ -21,7 +21,7 @@ import java.util.stream.Stream;
  * are the {@code minecraft:forced} entries of {@code data.tickets} in each dimension's {@code chunk_tickets.dat}.
  */
 public final class ExportLeftovers {
-    private static final String OVERWORLD = "minecraft:overworld";
+    static final String OVERWORLD = "minecraft:overworld";
     /** Every rule of {@code net.minecraft.world.level.gamerules.GameRules} in 26.3 with its default. */
     static final Map<String, String> RULE_DEFAULTS = parse("""
             advance_time true
