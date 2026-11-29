@@ -341,8 +341,7 @@ class SourceReviewTest {
                 + GAME_COMMAND + " addSyntax((s, c) -> restart(), ArgumentType.Literal(\"restart\")); } }")).isEmpty();
     }
 
-    private static final String STDIN_MAIN = "public static void main(String[] args) {
-"
+    private static final String STDIN_MAIN = "public static void main(String[] args) {\n"
             + " new Thread(() -> { var in = new BufferedReader(new InputStreamReader(System.in)); }).start(); }";
 
     @Test
@@ -355,11 +354,9 @@ class SourceReviewTest {
 
     @Test
     void stdinReaderHonoursTheOkMarkerAndIsMinestomOnly() throws IOException {
-        assertThat(scan("// msc-review-ok: stdin-reader, the agent is not installed here
-" + minestom(STDIN_MAIN))).isEmpty();
+        assertThat(scan("// msc-review-ok: stdin-reader, the agent is not installed here\n" + minestom(STDIN_MAIN))).isEmpty();
         assertThat(scan(paper(STDIN_MAIN))).isEmpty();
-        assertThat(scan(minestom("public static void main(String[] args) {
- MinecraftServer.init().start(\"0.0.0.0\", 25565); }"))).isEmpty();
+        assertThat(scan(minestom("public static void main(String[] args) {\n MinecraftServer.init().start(\"0.0.0.0\", 25565); }"))).isEmpty();
     }
 
     @Test
