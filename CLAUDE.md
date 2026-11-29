@@ -1,30 +1,53 @@
-# Minecraft Server Creator
+# Minecraft Server Creator (MSC)
 
-A toolset that helps an AI develop custom Minecraft servers. One Gradle monorepo; each `msc-*` folder is a module, except `msc-agent-vanilla`, a source folder the Fabric, NeoForge and Forge agents compile in (ADR 0027). The plan is in `msc-docs/docs/plan.md`, decisions in its Decisions table and in `msc-docs/docs/adr/`.
+A toolset that helps an AI build custom Minecraft servers: an MCP server (msc-core) plus an agent inside each dev
+server. One Gradle monorepo. The plan is `msc-docs/docs/plan.md`, decisions are in its Decisions table and in
+`msc-docs/docs/adr/`, the core-to-agent contract is `msc-protocol` (`Ops`, `Events`, messages; `msc-docs/docs/protocol.md`).
 
-## Build
+## Modules
 
-- Java 25 (Gradle downloads it if missing), Gradle 9.9 wrapper, Kotlin DSL.
-- `./gradlew build` builds and tests everything. `./gradlew :msc-protocol:test` for one module.
-- Versions live only in `gradle/libs.versions.toml`. Shared build setup lives in `build-logic/` (`msc.java-conventions`, `msc.application-conventions`, `msc.previous-protocol`, `msc.stdlib-conventions` for the standard library shipped in scaffolded projects, ADR 0066).
-- A test that reads files outside its own module gets them only through `msc.repo-inputs` (`repoInputs.set(...)` in the build, `RepoFiles` in the test), so they are test inputs too. A set of repository-wide files goes on its own Test task (`repoInputs.on(task).set(...)`, like msc-core's `repoChecks`), so an edit elsewhere doesn't rerun a whole suite.
-- `-Xlint:all -Werror` is on: fix warnings, don't suppress them broadly.
-- Cloud sessions: `.claude/hooks/session-start.sh` installs JDK 25 at `/opt/jdk25`, adds the Maven Central mirror and warms Gradle (ADR 0038); build with `JAVA_HOME=/opt/jdk25`.
+- `msc-core`: the MCP server (tools, guides, review checks, `installMsc`). `msc-process`: server process control,
+  RCON, `server.properties`. `msc-renderer`, `msc-textures`, `msc-bot`: rendering, textures and packs, headless test
+  player. `msc-bench`: benchmark runner. `msc-plugin`: the Claude Code plugin. `msc-docs`: plan, ADRs, tool catalogue.
+- Agents: `msc-agent-common` (platform-neutral half), `msc-agent-paper`, `-fabric`, `-neoforge`, `-forge`, `-minestom`.
+  `msc-agent-vanilla` is not a module: a source folder the Fabric, NeoForge and Forge agents compile in (ADR 0027).
+- Scaffolding: `msc-templates` (starter project per platform; each has its own `CLAUDE.md` for the AI using MSC) and
+  the standard library shipped in scaffolded projects: `msc-stdlib` plus `msc-stdlib-<platform>` adapters;
+  `msc-stdlib-vanilla` is a source folder compiled into the Fabric, NeoForge and Forge adapters (ADR 0066).
 
-## Code
+## Build and test
 
-- Package root: `io.github.imnotstable.msc.<module>`, for example `io.github.imnotstable.msc.core`, `io.github.imnotstable.msc.agent.paper`.
-- Every change comes with tests (JUnit 6 + AssertJ). Keep test output short.
-- Prefer records and small classes. No new libraries without a catalog entry.
+- Java 25 (Gradle downloads it if missing), Gradle 9.9 wrapper, Kotlin DSL. Cloud sessions: build with
+  `JAVA_HOME=/opt/jdk25`, installed by `.claude/hooks/session-start.sh` (ADR 0038).
+- `./gradlew :msc-core:test` for one module (use this while working); `./gradlew build` builds and tests everything.
+  msc-core's repository-wide checks (`FromScratchTest`, `DecisionsIndexTest`, `LicenseNoticesTest`,
+  `DocumentedCommandsTest`, ...) run in `./gradlew :msc-core:repoChecks`, part of `check`.
+- Versions live only in `gradle/libs.versions.toml`. Shared build setup is in `build-logic/` (`msc.java-conventions`,
+  `msc.application-conventions`, `msc.previous-protocol`, `msc.repo-inputs`, `msc.stdlib-conventions`,
+  `msc.stdlib-vanilla`).
+- A test that reads files outside its own module gets them only through `msc.repo-inputs` (`repoInputs.set(...)` in
+  the build, `RepoFiles` in the test). A repository-wide set goes on its own Test task (`repoInputs.on(task)`, like
+  `repoChecks`), so an edit elsewhere doesn't rerun a whole suite.
+- `-Xlint:all -Werror`: fix warnings, don't suppress them broadly.
 
-## From scratch (ADR 0106)
+## Rules
 
-- MSC gives the agent general primitives, guidance and quality review checks, never prefabs, presets, one-line
-  builders, canned templates or stock assets (builds, interiors, landforms, textures, models, themes, sounds, styled or
-  canned text, sample code). The agent creates all of that itself. Remove any you find.
-- Want better output? Strengthen a guide (`msc-core/.../guides/`) or a review check, not a generator.
-  `FromScratchTest` (msc-core `repoChecks`) fails on new preset steps, options and stdlib constants; an allowlist
-  entry needs a reason in an ADR.
+- **From scratch (ADR 0106, non-negotiable).** MSC gives the AI general primitives, guidance and quality review checks,
+  never prefabs, presets, one-line builders, canned templates or stock assets (builds, interiors, landforms, textures,
+  models, themes, sounds, canned text, sample code). Remove any you find. For better output, strengthen a guide
+  (`msc-core/src/main/resources/io/github/imnotstable/msc/core/guides/`) or a review check, not a generator.
+  `FromScratchTest` fails on new preset steps, options and stdlib constants; an allowlist entry needs a reason in an ADR.
+- **EULA.** Never accept the Minecraft EULA by default or commit an acceptance. It is an explicit opt-in
+  (`installMsc -Pmsc.acceptEula=true` or `acceptEula=true` when the user says yes; see `TERMS.md`). Never ship Mojang
+  code or assets.
+- **Code.** Package root `io.github.imnotstable.msc.<module>` (e.g. `...msc.agent.paper`). Prefer records and small
+  classes. Every change comes with tests (JUnit 6 + AssertJ); keep test output short.
+- **Libraries.** None without a catalog entry and a row in `THIRD-PARTY-NOTICES.md` (license, where it ends up;
+  `LicenseNoticesTest`). The license must be compatible with Apache-2.0.
+- **Decisions.** A notable decision gets `msc-docs/docs/adr/NNNN-title.md` (Status line, Context, Decision,
+  Consequences) and a row in plan.md's Decisions table (`DecisionsIndexTest`). Take the next number not used on `main`
+  or on any open branch (`git ls-tree --name-only origin/<branch> msc-docs/docs/adr/`).
+- **Autonomy.** Jeremiah hands over build and design decisions: decide, record notable ones in an ADR, don't ask.
 
 ## Token rules (required, ADR 0055, ADR 0116, ADR 0120)
 
@@ -45,27 +68,31 @@ order. If graphify, Serena or ponytail is missing, say so in your reply instead 
 | Small edit | Edit | Serena `replace_symbol_body` (re-sends the whole body) |
 
 - **Serena** costs about 2.5k tokens to start and 1 to 3 minutes for its Java import: use it when a task needs two or
-  more symbol lookups in Java, not for a one-off. Never run its onboarding or write Serena memories (project memory
-  and this file hold what a session needs). Pass `max_answer_chars` on reference searches.
+  more symbol lookups in Java, not for a one-off. Never run its onboarding or write Serena memories. Pass
+  `max_answer_chars` on reference searches.
 - **ponytail**: the smallest complete change; `/ponytail-review` before a PR. It never cuts tests, error handling or
   what the task asked for.
 - **Plain, short output.** Gradle: a hook adds `-q` (failures and warnings still print); `MSC_GRADLE_VERBOSE=1` only
-  when you need task output. Run one module's tests until the end. Everything else: `git log --oneline`,
-  `git diff --stat` before a full diff, `curl -sS`, and `| tail -n 40` or a grep on any command whose output can be
-  long. Never print a whole log, build report or JSON file; grep it.
+  when you need task output. Elsewhere: `git log --oneline`, `git diff --stat` before a full diff, `curl -sS`, and
+  `| tail -n 40` or a grep on anything long. Never print a whole log, build report or JSON file; grep it.
 - **Subagents** get these rules in their prompt and return a conclusion, not file dumps.
-- Where the tools are: locally, `graphify-out/` in the main checkout (from a worktree pass `--graph` with that
-  checkout's `graphify-out/graph.json`; refresh with `graphify update .` there). Machine-specific paths and notes go
-  in an untracked `CLAUDE.local.md` (ADR 0125). Cloud: the environment's setup script runs `.claude/hooks/session-start.sh`; its `agent-tools.sh`
-  installs graphify and ponytail, builds the graph and configures Serena. Details and the standing task to keep
-  looking: `msc-docs/docs/agent-efficiency.md`.
+- **Where the tools are.** Locally, `graphify-out/` in the main checkout (from a worktree pass `--graph` with that
+  checkout's `graphify-out/graph.json`; refresh with `graphify update .`). Machine-specific notes go in an untracked
+  `CLAUDE.local.md` (ADR 0125). Cloud: the environment's setup script runs `session-start.sh`, whose `agent-tools.sh`
+  installs graphify and ponytail, builds the graph and configures Serena. More: `msc-docs/docs/agent-efficiency.md`.
 
-## Ownership while threads work in parallel
+## Git and where work happens (ADR 0063, ADR 0127)
 
-- Shared files: `settings.gradle.kts`, `gradle.properties`, `gradle/`, `build-logic/`, `msc-protocol/`, this file. Only the foundation thread changes them; other threads ask for changes.
-- Each module thread stays inside its own `msc-*` folder.
-- The core-to-agent contract is `msc-protocol` (`Ops`, `Events`, messages); overview in `msc-docs/docs/protocol.md`.
-
-## Git
-
-- Commit to `main` in small commits with clear messages. No force pushes, no history rewrites.
+- Gitea (on Jeremiah's LAN) is the working home: branches, pull requests, most CI, Renovate. GitHub carries only
+  `main`, releases and the wiki, mirrored from Gitea; pull requests on GitHub are off. A merge needs Linux CI green;
+  Windows red does not block (ADR 0056).
+- Work on a branch in small commits with clear messages, never directly on `main`. Cloud sessions can't reach Gitea:
+  push the branch to GitHub and say so, so it can be mirrored to Gitea for the PR.
+- Credit Jeremiah on every commit, without changing git config (ADR 0129). On Flux and omen, author commits with
+  `--author="ImNotStable <51060503+ImNotStable@users.noreply.github.com>"`. Cloud threads leave out `--author`, so
+  author and committer stay Claude, and add the trailer
+  `Co-Authored-By: ImNotStable <51060503+ImNotStable@users.noreply.github.com>`.
+- No force pushes, no history rewrites.
+- Shared files (`settings.gradle.kts`, `gradle.properties`, `gradle/`, `build-logic/`, `msc-protocol/`, this file)
+  affect every module: change them only when the task needs it, in their own commit, and check open branches for a
+  conflicting change first. Other work stays inside its own `msc-*` folder.
