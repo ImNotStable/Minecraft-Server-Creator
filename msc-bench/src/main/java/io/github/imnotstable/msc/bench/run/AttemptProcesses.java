@@ -7,9 +7,11 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -203,9 +205,11 @@ public final class AttemptProcesses {
         return info.commandLine().map(line -> line.contains(mainClass)).orElse(false);
     }
 
-    private static boolean isAncestor(ProcessHandle candidate, ProcessHandle of) {
+    static boolean isAncestor(ProcessHandle candidate, ProcessHandle of) {
+        // Windows reuses pids and keeps a dead parent's pid, so a parent chain can loop: stop at a pid seen before.
+        Set<Long> seen = new HashSet<>();
         Optional<ProcessHandle> parent = of.parent();
-        while (parent.isPresent()) {
+        while (parent.isPresent() && seen.add(parent.get().pid())) {
             if (parent.get().pid() == candidate.pid()) {
                 return true;
             }
