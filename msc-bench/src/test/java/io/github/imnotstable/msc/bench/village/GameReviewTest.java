@@ -68,8 +68,8 @@ class GameReviewTest {
         assertThat(calls).containsExactly("msc_status", "server_start", "player_test", "world_render", "world_render");
         assertThat(renders.getFirst()).isEqualTo(Map.of("region", "-38,-84,-52 57,-21,43", "view", "iso", "size", 1024,
                 "entities", true));
-        assertThat(renders.getLast()).containsEntry("region", "-38,-84,-52 57,-21,43")
-                .containsEntry("view", "eye 10.50,-58.38,-3.20 yaw 90 pitch 15");
+        assertThat(renders.getLast()).isEqualTo(Map.of("region", "-38,-84,-52 57,-21,43", "view",
+                "eye 10.50,-58.38,-3.20 yaw 90 pitch 15", "size", 1024, "entities", true));
         assertThat(evidence.findings()).isEqualTo(2);
         assertThat(evidence.code()).isEqualTo(6);
         assertThat(evidence.playTotal()).isEqualTo(25); // build 5, idle 10, restart 10; HUD and win failed
