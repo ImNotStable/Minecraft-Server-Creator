@@ -387,6 +387,51 @@ class SourceReviewTest {
                 + " MinecraftServer.getGlobalEventHandler().addListener(PlayerDeathEvent.class, e -> {}); }"))).isEmpty();
     }
 
+    private static final String PAPER_INTERACT = "@EventHandler public void onUse(PlayerInteractEvent e) {\n";
+    private static final String MINESTOM_INTERACT = "void init() { handler.addListener(PlayerBlockInteractEvent.class, e -> {\n";
+
+    @Test
+    void paperInteractHandlerWithoutAHandCheckIsFlagged() throws IOException {
+        String give = " e.getPlayer().getInventory().addItem(new ItemStack(Material.DIAMOND)); }";
+        var found = scan(paper(PAPER_INTERACT + give));
+        assertThat(checks(found)).containsExactly("interact-hand");
+        assertThat(found.get(0).where()).isEqualTo("demo/Main.java:2");
+        assertThat(found.get(0).problem()).contains("PlayerInteractEvent");
+        assertThat(found.get(0).fix()).contains("EquipmentSlot.HAND");
+        assertThat(scan(paper(PAPER_INTERACT + " if (e.getHand() != EquipmentSlot.HAND) return;\n" + give))).isEmpty();
+        assertThat(scan(paper(PAPER_INTERACT + " e.setCancelled(true);\n" + give))).isEmpty();
+    }
+
+    @Test
+    void minestomInteractListenerWithoutAHandCheckIsFlagged() throws IOException {
+        String give = " e.getPlayer().getInventory().addItemStack(seed); }); }";
+        var found = scan(minestom(MINESTOM_INTERACT + give));
+        assertThat(checks(found)).containsExactly("interact-hand");
+        assertThat(found.get(0).fix()).contains("PlayerHand.MAIN");
+        assertThat(scan(minestom(MINESTOM_INTERACT + " if (e.getHand() != PlayerHand.MAIN) return;\n" + give))).isEmpty();
+    }
+
+    @Test
+    void moddedInteractHandlersNameTheirMainHand() throws IOException {
+        var neo = scan("package demo; import net.neoforged.bus.api.*; class M {\n"
+                + "@SubscribeEvent static void use(PlayerInteractEvent.RightClickBlock e) {\n e.getEntity().addItem(seed); } }");
+        assertThat(checks(neo)).containsExactly("interact-hand");
+        assertThat(neo.get(0).fix()).contains("InteractionHand.MAIN_HAND");
+        String fabric = "package demo; import net.fabricmc.api.*; class M { void init() {\n"
+                + "UseBlockCallback.EVENT.register((player, level, hand, hit) -> {\n";
+        var found = scan(fabric + " player.addItem(seed); return InteractionResult.PASS; }); } }");
+        assertThat(checks(found)).containsExactly("interact-hand");
+        assertThat(found.get(0).fix()).contains("return InteractionResult.PASS");
+        assertThat(scan(fabric + " if (hand == OFF) return InteractionResult.PASS; player.addItem(seed); return InteractionResult.PASS; }); } }")).isEmpty();
+    }
+
+    @Test
+    void interactHandHonoursTheOkMarkerAndSkipsOtherEvents() throws IOException {
+        assertThat(scan(paper("// msc-review-ok: interact-hand, both hands on purpose\n" + PAPER_INTERACT + " count++; }"))).isEmpty();
+        assertThat(scan(paper("@EventHandler public void onJoin(PlayerJoinEvent e) {\n e.getPlayer().sendMessage(\"hi\"); }"))).isEmpty();
+        assertThat(scan(paper("@EventHandler public void onHit(PlayerInteractEvent.LeftClickBlock e) {\n count++; }"))).isEmpty();
+    }
+
     @Test
     void textBlocksAndCharLiteralsAreBlanked() {
         assertThat(SourceReview.blank("var s = \"\"\"\n Thread.sleep(5)\n \"\"\"; char q = '\"'; call();"))

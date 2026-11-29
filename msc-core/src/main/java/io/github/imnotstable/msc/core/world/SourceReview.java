@@ -54,7 +54,14 @@ public final class SourceReview {
     private static final Pattern LISTENER_REMOVED = Pattern.compile("removeListener\\(|removeChild\\(|HandlerList\\.unregisterAll\\(|\\.unregister\\(");
     private static final Pattern COMMAND_CLASS = Pattern.compile("class\\s+(\\w+)\\s+extends\\s+(?:[\\w.]+\\.)?Command\\b");
     private static final Pattern STDIN = Pattern.compile("\\bSystem\\.in\\b");
-    private static final Pattern STATE = Pattern.compile("(?:Map|Set)<\\s*(?:UUID|Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
+    // Events that fire once per hand (checked: Paper 26.3, Minestom 2026.10.07, NeoForge 26.3.0.102, Forge 66.1.9, Fabric API 0.166.0).
+    private static final Pattern PER_HAND = Pattern.compile("\\bPlayerInteractEvent\\.(?:RightClickBlock|RightClickItem|EntityInteract(?:Specific)?)\\b"
+            + "|\\bPlayerInteract(?:At)?(?:Entity)?Event\\b(?!\\s*\\.(?!class\\b))|\\bPlayer(?:BlockInteract|UseItem|EntityInteract|UseItemOnBlock)Event\\b"
+            + "|\\b(?:RightClick(?:Block|Item)|EntityInteract(?:Specific)?)(?=\\.BUS\\b)|\\bUse(?:Block|Item|Entity)Callback\\b");
+    private static final Pattern READS_HAND = Pattern.compile("getHand\\(|EquipmentSlot\\.(?:OFF_)?HAND\\b|PlayerHand\\.(?:MAIN|OFF)\\b"
+            + "|InteractionHand\\.(?:MAIN|OFF)_HAND\\b|setCancell?ed\\(\\s*true|InteractionResult\\.(?:SUCCESS\\w*|CONSUME|FAIL)\\b");
+    private static final Pattern FABRIC_HAND = Pattern.compile("Callback\\.EVENT\\.register\\(\\s*\\(\\s*[^,()]+,[^,()]+,\\s*(?:\\w+\\s+)?(\\w+)");
+    private static final Pattern STATE =Pattern.compile("(?:Map|Set)<\\s*(?:UUID|Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern PLAYER_KEY = Pattern.compile("(?:Map|Set)<\\s*(?:Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern QUIT = Pattern.compile("PlayerQuitEvent|PlayerDisconnectEvent|PlayerLoggedOutEvent|\\.DISCONNECT\\b|\\bDisconnectEvent");
     private static final Pattern STATE_NAME = Pattern.compile("(?i)score|point|coin|balance|money|level|xp|death|progress|rank|quest|stash|home|warp|claim|profile|inventor|saved|data|record");
@@ -238,6 +245,15 @@ public final class SourceReview {
                     + "lines the agent should get (server_command, stop) can go to your reader instead",
                     "register the command with MinecraftServer.getCommandManager() and drop the reader"));
         }
+        for (Block h : blocks) {
+            Matcher ev = PER_HAND.matcher(h.header());
+            if (ev.find() && !readsHand(h, text.substring(h.start(), h.end()))) {
+                out.add(new Finding("interact-hand", where(name, text, h.start()), "handles " + ev.group()
+                        + " without checking the hand: it fires once per hand, so a real client can run it twice per click (the test bot sends one)",
+                        "return unless the hand is the main hand (" + mainHand(ev.group(), family) + "), or handle both on purpose"));
+                break;
+            }
+        }
         Matcher w = WORLD_CHANGE.matcher(text);
         while (w.find()) {
             if (enclosing(blocks, w.start()).stream().anyMatch(h -> COMMAND.matcher(h).find())
@@ -318,6 +334,23 @@ public final class SourceReview {
             }
         }
         return false;
+    }
+
+    /** Whether a per-hand handler's body reads the hand, cancels, or (Fabric) uses its hand parameter. */
+    private static boolean readsHand(Block handler, String body) {
+        Matcher param = FABRIC_HAND.matcher(handler.header());
+        return READS_HAND.matcher(body).find() || param.find() && Pattern.compile("\\b" + param.group(1) + "\\b").matcher(body).find();
+    }
+
+    private static String mainHand(String event, String family) {
+        if (event.startsWith("Use")) {
+            return "if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;";
+        }
+        if (event.startsWith("PlayerInteract") && !event.contains(".") && !family.equals("forge") && !family.equals("neoforge")) {
+            return "if (event.getHand() != EquipmentSlot.HAND) return;";
+        }
+        return event.startsWith("Player") && !event.startsWith("PlayerInteract")
+                ? "if (event.getHand() != PlayerHand.MAIN) return;" : "if (event.getHand() != InteractionHand.MAIN_HAND) return;";
     }
 
     /** The headers of the blocks around {@code pos}, outermost first. */
