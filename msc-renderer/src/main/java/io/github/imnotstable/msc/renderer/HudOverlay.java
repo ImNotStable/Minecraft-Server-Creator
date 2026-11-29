@@ -128,11 +128,14 @@ public final class HudOverlay {
                 break; // the client stops drawing bars at a third of the screen
             }
             Bar bar = bars.get(i);
-            PixelFont.fill(pixels, width, height, px(left), px(top), px(182), Math.max(2, px(5)), BAR_BACK);
+            // The pixel font with its shadow is taller than the client's 9-unit gap: move the bar down, not into it.
+            int titleH = (PixelFont.HEIGHT + 1) * font + 1;
+            int y = px(top) + Math.max(0, titleH - px(9)) * (i + 1);
+            PixelFont.fill(pixels, width, height, px(left), y, px(182), Math.max(2, px(5)), BAR_BACK);
             float fill = Math.clamp(bar.progress(), 0f, 1f);
-            PixelFont.fill(pixels, width, height, px(left), px(top), Math.round(px(182) * fill),
-                    Math.max(2, px(5)), BAR_FILL);
-            centred(bar.title(), px(top - 9), font);
+            PixelFont.fill(pixels, width, height, px(left), y, Math.round(px(182) * fill), Math.max(2, px(5)),
+                    BAR_FILL);
+            centred(bar.title(), y - titleH, font);
         }
     }
 
