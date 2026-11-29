@@ -54,3 +54,7 @@ instead of into a room: leaves above a spot no longer count as a roof, but these
 (likely a porch or overhang over the outside). Fixed after: the inside of a door is the side walled in all round
 (blocks within 8 along the ground in more of the four ways, 2 blocks from the door), and the roof above only breaks a
 tie.
+
+Re-toured after that fix (2026-11-29, `logs-0126b` on the PC): two of the three doors now look into a room (a
+furnished interior and a corridor). One door in v1-b (-125,69,-132) still shows a building's outside past bushes under
+a leafy overhang; it may be a garden gate, where neither side is a room. Left for the next tour work.
