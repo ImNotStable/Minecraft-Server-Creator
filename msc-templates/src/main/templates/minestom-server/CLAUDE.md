@@ -20,3 +20,16 @@ Minestom server for Minecraft {{minestomMcVersion}}, Java {{javaVersion}}, Gradl
 
 - Write every system, config, texture, model, structure and piece of text in this project yourself, for this server. Minecraft Server Creator and msc-stdlib give primitives (APIs, build steps, checks), never ready-made content: no stock themes, sounds, messages, prefab builds or textures to copy.
 - `dev_cycle` reviews your source and lists findings with their fix (state kept only in memory, blocking calls on the tick thread, tasks and listeners that leak, world-changing commands without a permission check): fix them, see `msc_status guide=game`.
+
+## What Minestom does not do for you
+
+Minestom runs almost no vanilla gameplay. Before a round depends on a mechanic, write it or leave it out of the game on purpose. Checked on Minestom 2026.10.07-26.2; re-check after a version bump:
+
+- Melee: attacking fires EntityAttackEvent and nothing else. No damage, no knockback until your listener applies them.
+- Fall damage, hunger and natural regeneration: none. Food only changes when you set it, and respawning refills it.
+- Block drops: breaking a block (PlayerBlockBreakEvent) sets it to air and spawns no item.
+- Dropping items (ItemDropEvent) spawns no item entity.
+- Pickup: players pick nothing up until you call setCanPickupItem(true). Then PickupItemEvent fires and, if not cancelled, the item entity is removed, but nothing goes into the inventory: add it in your listener.
+- Mobs (EntityCreature) have no AI goals and stand still. Nothing spawns naturally.
+- Blocks never update on their own: no falling sand, fluid flow or redstone. Only placement rules and block handlers you register run.
+- Death (PlayerDeathEvent) keeps the inventory and drops nothing. Respawn goes to the respawn point, which starts at 0, 0, 0: set it, or set the position in PlayerRespawnEvent.

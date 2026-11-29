@@ -8,8 +8,10 @@ description: Use when a notable decision needs recording in this repository (a d
 Jeremiah hands decisions over: decide, then record the notable ones here instead of asking. Format rules live in
 `.claude/rules/adr.md` (they load when you open an ADR).
 
-1. Number: `git fetch -q origin` then `bash .claude/skills/adr/next-adr-number.sh`. It checks the working tree and
-   every local and remote branch. Say in your reply if another open thread might take the same number.
+1. Number: `bash .claude/skills/adr/next-adr-number.sh`. It fetches gitea (where open branches live), then checks the
+   working tree and every local and remote branch. Without gitea (cloud sessions) it falls back to origin's `main` and
+   says so: then say in your reply that the number may clash with an open branch. `DecisionsIndexTest` fails when two
+   ADR files share a number.
 2. File: `msc-docs/docs/adr/NNNN-<short-kebab-title>.md`:
 
    ```markdown
