@@ -28,11 +28,16 @@ public interface Bot extends AutoCloseable {
     }
 
     /**
-     * Texts shown to the player during the last {@link #run}, as "channel text" with formatting codes stripped; channel
-     * is title, subtitle, chat, actionbar, sidebar or bossbar. For seen objectives (ADR 0132).
+     * Texts the game showed the player since it joined or since {@link #clearSeen}, as "channel text" with formatting
+     * codes stripped; channel is title, subtitle, chat (system chat), actionbar, sidebar or bossbar. For seen
+     * objectives (ADR 0132).
      */
     default Set<String> seen() {
         return Set.of();
+    }
+
+    /** Forget what {@link #seen} holds: called at the start of each player_test call for a bot already joined. */
+    default void clearSeen() {
     }
 
     /** The item ids the player carries now (held, hotbar, backpack, worn), such as "diamond". */

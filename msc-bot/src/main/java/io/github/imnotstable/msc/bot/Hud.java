@@ -19,7 +19,6 @@ import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.ObjectiveAction;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.ScoreboardPosition;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.TeamAction;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundBossEventPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundPlayerChatPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundTabListPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.scoreboard.ClientboundResetScorePacket;
@@ -57,7 +56,10 @@ final class Hud {
     private record Team(String prefix, String suffix) {
     }
 
-    /** Texts shown this run as "channel text" (title, subtitle, chat, actionbar, sidebar, bossbar), capped. */
+    /**
+     * Texts the game showed this call as "channel text" (title, subtitle, chat, actionbar, sidebar, bossbar), the
+     * newest {@link #MAX_SEEN}. Chat is system chat only: a player's line, a bot's own say included, is no game text.
+     */
     private final Set<String> seen = new LinkedHashSet<>();
     static final int MAX_SEEN = 5_000;
     private final Map<UUID, Bar> bars = new LinkedHashMap<>();
@@ -126,10 +128,6 @@ final class Hud {
             }
             case ClientboundSetPlayerTeamPacket p -> team(p);
             case ClientboundSetActionBarTextPacket p -> actionBar(Text.plain(p.getText()));
-            case ClientboundPlayerChatPacket p -> {
-                see("chat", p.getUnsignedContent() != null ? Text.plain(p.getUnsignedContent()) : p.getContent());
-                return false;
-            }
             case ClientboundSystemChatPacket p -> {
                 if (!p.isOverlay()) {
                     see("chat", Text.plain(p.getContent()));
@@ -194,9 +192,15 @@ final class Hud {
     }
 
     private void see(String channel, String text) {
-        if (text != null && !text.isBlank() && seen.size() < MAX_SEEN) {
-            seen.add(channel + " " + LEGACY_CODES.matcher(text).replaceAll("").strip());
+        if (text == null || text.isBlank()) {
+            return;
         }
+        String entry = channel + " " + LEGACY_CODES.matcher(text).replaceAll("").strip();
+        seen.remove(entry); // seen again: now among the newest
+        if (seen.size() >= MAX_SEEN) {
+            seen.remove(seen.iterator().next()); // a ticking countdown must not crowd out the final title
+        }
+        seen.add(entry);
     }
 
     /** What {@link #seen} holds, for objective checks (ADR 0132). */
@@ -204,7 +208,7 @@ final class Hud {
         return Set.copyOf(seen);
     }
 
-    /** A new run: what earlier runs showed no longer counts. */
+    /** A new player_test call: what earlier calls showed no longer counts. */
     synchronized void clearSeen() {
         seen.clear();
     }

@@ -117,6 +117,9 @@ class MultiBotTest {
         // Never met before a run: the next run that shows it again counts again.
         assertThat(h.ok("player_test", "actions", "Bob: jump")).contains("objectives reached: win")
                 .doesNotContain("already met");
+        // What an earlier call showed does not count in this one.
+        bob.shows = Set.of();
+        assertThat(h.ok("player_test", "actions", "Bob: jump")).contains("win (the bot was not shown title");
     }
 
     @Test
@@ -161,7 +164,8 @@ class MultiBotTest {
         public String run(List<String> lines, String world) {
             runs.add(List.copyOf(lines));
             carried = gets;
-            seen = shows;
+            seen = new java.util.HashSet<>(seen);
+            seen.addAll(shows); // kept until clearSeen, as a real bot keeps what it saw
             kicked = kickOnRun;
             return "  [chat] <Ann> hi\n" + name + " ran " + lines.size() + "\n";
         }
@@ -174,6 +178,11 @@ class MultiBotTest {
         @Override
         public Set<String> seen() {
             return seen;
+        }
+
+        @Override
+        public void clearSeen() {
+            seen = Set.of();
         }
 
         @Override
