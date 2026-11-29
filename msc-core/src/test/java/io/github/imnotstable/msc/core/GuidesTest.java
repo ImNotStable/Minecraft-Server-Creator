@@ -67,6 +67,15 @@ class GuidesTest {
     }
 
     @Test
+    void gameGuideCoversGameCraftAndTheResetBeforeAPlaythrough() {
+        for (String s : new String[] {"CORE LOOP", "WIN AND LOSE", "FIRST MINUTE", "PACING", "FEEDBACK", "FAIRNESS"}) {
+            assertThat(h.ok("msc_status", "guide", "game", "section", s)).startsWith(s);
+        }
+        assertThat(h.ok("msc_status", "guide", "game", "section", "RESET BEFORE EACH PLAYTHROUGH"))
+                .contains("scoreboard players reset MscTester");
+    }
+
+    @Test
     void everyFindingGuideSectionExists() {
         for (String[] e : io.github.imnotstable.msc.core.world.BuildReview.guideSections()) {
             String[] ref = e[1].split("/");
