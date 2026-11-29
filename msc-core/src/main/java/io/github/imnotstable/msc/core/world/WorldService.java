@@ -70,8 +70,74 @@ public final class WorldService {
         return ledger;
     }
 
+    /** Sets the ledger and opens the failing reviews it saved, so a restarted core keeps the gate (ADR 0130). */
     public void ledger(BuildLedger ledger) {
         this.ledger = ledger;
+        reviews.restore(ledger.open());
+    }
+
+    /** Blocks read at most to check passed reviews after an edit; past it they reopen as before. */
+    public static final long CHECKED_BLOCKS = 2_000_000;
+
+    /**
+     * A change to the blocks in {@code box} ({@code changed} of them, 0 when not known), made by {@code tool}: passed
+     * reviews it touched whose blocks changed reopen, here and in the ledger, and with {@code changed} over 0 a sizeable
+     * area no review covers is listed as never reviewed (ADR 0096, 0109, 0119). {@code box} null: somewhere MSC cannot locate (a console
+     * command with relative coordinates), so every passed region is checked (ADR 0130).
+     */
+    public void edited(Region box, long changed, String tool) throws InterruptedException {
+        List<OpenReviews.Passed> touched = reviews.touched(box);
+        java.util.Set<Region> same = unchanged(touched, tool);
+        if (box != null && changed > 0) {
+            reviews.edited(box, (int) Math.min(changed, Integer.MAX_VALUE), same);
+        } else {
+            reviews.reopen(box, same);
+        }
+        if (box != null) {
+            ledger.edited(box, same);
+            return;
+        }
+        for (OpenReviews.Passed p : touched) {
+            if (!same.contains(p.region())) {
+                ledger.edited(p.region(), same);
+            }
+        }
+    }
+
+    /**
+     * A backup replaced the whole world: every passed review reopens (one whose blocks are as they passed is answered
+     * UNCHANGED, in a few lines) and every failing one asks for a review again (ADR 0130).
+     */
+    public void restored() {
+        List<OpenReviews.Passed> passed = reviews.touched(null);
+        reviews.undone(null);
+        reviews.reopen(null, java.util.Set.of());
+        for (OpenReviews.Passed p : passed) {
+            ledger.edited(p.region());
+        }
+    }
+
+    /**
+     * The passed regions among {@code touched} whose blocks are still those they passed with (ADR 0119): an edit's box
+     * reaching over a build does not mean it changed it.
+     */
+    private java.util.Set<Region> unchanged(List<OpenReviews.Passed> touched, String tool) throws InterruptedException {
+        java.util.Set<Region> same = new java.util.HashSet<>();
+        long read = 0;
+        for (OpenReviews.Passed p : touched) {
+            read += p.region().volume();
+            if (read > CHECKED_BLOCKS) {
+                break;
+            }
+            try {
+                if (OpenReviews.print(readAll(p.region(), MAX_BULK_VOLUME, tool), p.devFloor()) == p.print()) {
+                    same.add(p.region());
+                }
+            } catch (RuntimeException e) {
+                // Not read: the review reopens, as it did before the check.
+            }
+        }
+        return same;
     }
 
     public WorldService(AgentHub hub) {
@@ -668,6 +734,11 @@ public final class WorldService {
         synchronized (this) {
             edits.remove(target);
         }
+        // The undo moved blocks a review may have judged: a pass there reopens, a failure asks for a review again,
+        // and the gate no longer waits on a build that is gone (ADR 0130).
+        // shortcut: an undo cut off part way marks nothing; its answer already sends the agent to world_summary there.
+        reviews.undone(box);
+        edited(box, 0, "build_undo");
         if (lost == 0) {
             return "undid " + target + ": " + changed + " blocks restored";
         }

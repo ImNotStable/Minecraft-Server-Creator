@@ -7,7 +7,7 @@ plugins {
 description = "Starter server projects per platform, packaged as resources for msc-core."
 
 // Template sources live in src/main/templates/<id>/. The packTemplates task copies them into
-// the jar under msc/templates/, adds the Gradle wrapper and the paper-server files, and writes
+// the jar under msc/templates/, checks each project template's own Gradle wrapper matches this repository's, adds the paper-server files, and writes
 // the index files the runtime reads (index.txt, <id>/files.txt, versions.properties).
 
 val catalog = versionCatalogs.named("libs")
@@ -126,15 +126,21 @@ abstract class PackTemplates : DefaultTask() {
                 files[prefix + it.relativeTo(dir).invariantSeparatorsPath] = it
             }
             addTree(root.resolve(id), "")
+            if (id in PROJECT_TEMPLATES + MINESTOM_TEMPLATES + PROXY_TEMPLATES) {
+                // Each project template keeps its own copy of the wrapper, the same as this repository's.
+                val stale = WRAPPER_FILES.filter { !root.resolve("$id/$it").readBytes().contentEquals(wrapper.resolve(it).readBytes()) }
+                if (stale.isNotEmpty()) {
+                    throw GradleException("Template $id's Gradle wrapper differs from the repository's ($stale): copy "
+                        + "gradlew, gradlew.bat and gradle/wrapper/ from the repository root into src/main/templates/$id/")
+                }
+            }
             if (id in PROJECT_TEMPLATES) {
-                // A plugin or mod project carries its own dev server in run/ and its own wrapper.
+                // A plugin or mod project carries its own dev server in run/.
                 // paper-server's files are plain vanilla server config, so Fabric uses them too.
                 addTree(root.resolve("paper-server"), "run/")
-                WRAPPER_FILES.forEach { files[it] = wrapper.resolve(it) }
             }
             if (id in MINESTOM_TEMPLATES) {
-                // A Minestom server is its own project: own wrapper, agent jar on its classpath.
-                WRAPPER_FILES.forEach { files[it] = wrapper.resolve(it) }
+                // A Minestom server is its own project: agent jar on its classpath.
                 files["libs/msc-agent-minestom.jar"] = minestomAgent.singleFile
             }
             STDLIB_TEMPLATES[id]?.let { platform ->
@@ -166,9 +172,6 @@ abstract class PackTemplates : DefaultTask() {
                 stdlibGraphs.get().asFile.resolve(platform).listFiles()!!.forEach {
                     files["libs/stdlib/graphify-out/${it.name}"] = it
                 }
-            }
-            if (id in PROXY_TEMPLATES) {
-                WRAPPER_FILES.forEach { files[it] = wrapper.resolve(it) }
             }
             val description = files.remove("template.properties")
             for ((path, file) in files) {
