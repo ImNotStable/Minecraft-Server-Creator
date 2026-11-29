@@ -22,3 +22,10 @@ KEEP IT PLAYED THROUGH
 
 CHECK
 - msc_status shows no "game objectives not played through" lines, and each objective's check is one you would accept as proof from a tester.
+
+SOURCE REVIEW (dev_cycle lists findings after the open reviews; each names its fix)
+- State only in memory: scores, coins, homes, progress keyed by player are lost at every restart. Save them (a file, the platform's data store) and load them at startup; save again in onDisable (Paper), SERVER_STOPPING (Fabric), ServerStoppingEvent (NeoForge, Forge) or a Minestom shutdown task. Cooldowns and caches may stay in memory.
+- Blocking on the tick thread: Thread.sleep, HTTP, database or file reads in an event handler or a tick task freeze the server. Run them async (Paper runTaskAsynchronously, Folia getAsyncScheduler, CompletableFuture elsewhere) and apply the result on the server thread.
+- Leaks: register listeners once at startup, never in a join handler. Start one repeating task for all players or cancel the handle on quit; shut down every Timer or executor you create when the plugin or mod stops (Paper cancels its own scheduler tasks on disable).
+- Commands that change the world (blocks, time, weather, explosions, game mode, console commands) need a permission check: hasPermission and plugin.yml on Paper, .requires on Brigadier, a condition on Minestom.
+- The checks are patterns: a finding you have reason to keep is fine, but say why in code or a comment; fix the rest and dev_cycle again.
