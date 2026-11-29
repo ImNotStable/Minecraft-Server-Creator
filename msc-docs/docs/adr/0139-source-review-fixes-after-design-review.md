@@ -29,6 +29,9 @@ have, the guide promising a way to keep a finding that did not exist, and `famil
    a name check; the guide covers it.
 6. `family()` is computed once per scan. Tests cover NeoForge, Forge, Velocity, Waterfall, the stop-handler save,
    text blocks and char literals.
+7. **`player-key`** (added later): a `Map` or `Set` field keyed by `Player`, `ServerPlayer` or `ServerPlayerEntity`
+   (a `WeakHashMap` too), in a project with a join or quit handler, is listed: a rejoining player is a new object, so
+   the state is lost and the old object leaks. The fix names the platform's UUID getter.
 
 ## Consequences
 

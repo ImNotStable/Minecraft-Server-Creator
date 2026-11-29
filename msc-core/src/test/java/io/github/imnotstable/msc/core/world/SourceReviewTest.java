@@ -256,6 +256,31 @@ class SourceReviewTest {
     }
 
     @Test
+    void stateKeyedByThePlayerObjectIsFlaggedWhenPlayersJoinOrQuit() throws IOException {
+        String quit = "\n@EventHandler public void onQuit(PlayerQuitEvent e) { }";
+        var found = scan(paper("private final Map<Player, Integer> lives = new HashMap<>();" + quit));
+        assertThat(checks(found)).containsExactly("player-key");
+        assertThat(found.get(0).where()).isEqualTo("demo/Main.java:2");
+        assertThat(found.get(0).problem()).contains("(lives)");
+        assertThat(found.get(0).fix()).contains("getUniqueId()");
+        assertThat(checks(scan(paper("private final Map<Player, Integer> lives = new WeakHashMap<>();" + quit)))).containsExactly("player-key");
+        assertThat(scan(paper("private final Map<UUID, Integer> lives = new HashMap<>();" + quit))).isEmpty();
+        assertThat(scan(paper("private final Set<Player> alive = new HashSet<>();"))).isEmpty();
+        assertThat(scan(paper("// msc-review-ok: player-key, cleared each round\nprivate final Set<Player> alive = new HashSet<>();" + quit))).isEmpty();
+    }
+
+    @Test
+    void playerKeyFixNamesThePlatformsUuidGetter() throws IOException {
+        var found = scan("package demo; import net.minestom.server.*; class M { Map<Player, Integer> lives = new HashMap<>();\n"
+                + " void init() { handler.addListener(PlayerDisconnectEvent.class, e -> lives.remove(e.getPlayer())); } }");
+        assertThat(checks(found)).containsExactly("player-key");
+        assertThat(found.get(0).fix()).contains("getUuid()");
+        String fabric = "package demo; import net.fabricmc.api.*; class M { void init() { ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> { }); }\n";
+        assertThat(scan(fabric + " Map<ServerPlayerEntity, Integer> lives = new HashMap<>(); }").get(0).fix()).contains("getUuid()");
+        assertThat(scan(fabric + " Map<ServerPlayer, Integer> lives = new HashMap<>(); }").get(0).fix()).contains("getUUID()");
+    }
+
+    @Test
     void textBlocksAndCharLiteralsAreBlanked() {
         assertThat(SourceReview.blank("var s = \"\"\"\n Thread.sleep(5)\n \"\"\"; char q = '\"'; call();"))
                 .doesNotContain("sleep").contains("call();");

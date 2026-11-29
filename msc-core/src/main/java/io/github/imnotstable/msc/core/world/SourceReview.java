@@ -46,6 +46,8 @@ public final class SourceReview {
     private static final Pattern POOL = Pattern.compile("new Timer\\(|Executors\\.new\\w*(?:Scheduled|Thread|Cached|Fixed)\\w*\\(");
     private static final Pattern STOPS = Pattern.compile("\\.cancel\\(|cancelTasks?\\(|\\.shutdown(?:Now)?\\(|\\.close\\(\\)|\\.purge\\(");
     private static final Pattern STATE = Pattern.compile("(?:Map|Set)<\\s*(?:UUID|Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
+    private static final Pattern PLAYER_KEY = Pattern.compile("(?:Map|Set)<\\s*(?:Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
+    private static final Pattern QUIT = Pattern.compile("PlayerQuitEvent|PlayerDisconnectEvent|PlayerLoggedOutEvent|\\.DISCONNECT\\b|\\bDisconnectEvent");
     private static final Pattern STATE_NAME = Pattern.compile("(?i)score|point|coin|balance|money|level|xp|death|progress|rank|quest|stash|home|warp|claim|profile|inventor|saved|data|record");
     private static final Pattern TRANSIENT_NAME = Pattern.compile("(?i)cooldown|cache|temp|pending|session|lock|timer|task|queue|visible|hidden|online|metadata");
     private static final Pattern PERSISTS = Pattern.compile("saveConfig\\(|\\.save\\(|YamlConfiguration|Files\\.write\\w*\\(|FileWriter|FileOutputStream|Gson|toJson|"
@@ -121,9 +123,10 @@ public final class SourceReview {
         String all = String.join("\n", files.values());
         boolean yamlPermission = hasYamlPermission(src);
         String family = family(all);
+        boolean joinOrQuit = JOIN.matcher(all).find() || QUIT.matcher(all).find();
         for (Map.Entry<Path, String> e : files.entrySet()) {
             List<Finding> mine = new ArrayList<>();
-            fileChecks(src.relativize(e.getKey()).toString().replace('\\', '/').replaceFirst("^java/", ""), e.getValue(), family, yamlPermission, mine);
+            fileChecks(src.relativize(e.getKey()).toString().replace('\\', '/').replaceFirst("^java/", ""), e.getValue(), family, yamlPermission, joinOrQuit, mine);
             mine.removeIf(f -> okChecks.get(e.getKey()).contains(f.check()));
             out.addAll(mine);
         }
@@ -145,7 +148,8 @@ public final class SourceReview {
         return false;
     }
 
-    private static void fileChecks(String name, String text, String family, boolean yamlPermission, List<Finding> out) {
+    private static void fileChecks(String name, String text, String family, boolean yamlPermission, boolean joinOrQuit,
+            List<Finding> out) {
         List<Block> blocks = blocks(text);
         Matcher b = BLOCKING.matcher(text);
         // A proxy has no tick thread and Velocity's scheduler is a thread pool, so blocking is not judged there.
@@ -182,6 +186,17 @@ public final class SourceReview {
                         + ") and the file has no permission check, so every player can run it", "add a permission check: " + permission(family)));
                 break;
             }
+        }
+        Matcher k = PLAYER_KEY.matcher(text);
+        if (joinOrQuit && k.find()) {
+            out.add(new Finding("player-key", where(name, text, k.start()), "per-player state (" + k.group(1) + ") is keyed by the Player object: "
+                    + "a player who rejoins is a new object, so their state is lost and the old one is kept in memory",
+                    "key it by the player's UUID (" + (k.group().contains("ServerPlayerEntity") ? "getUuid()" : switch (family) {
+                        case "minestom" -> "getUuid()";
+                        case "fabric", "neoforge", "forge" -> "getUUID()";
+                        default -> "getUniqueId()";
+                    })
+                    + "); remove entries in the quit handler only for state that should end when they leave"));
         }
         Matcher p = POOL.matcher(text);
         if (p.find() && !STOPS.matcher(text).find()) {
