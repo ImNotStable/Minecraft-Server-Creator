@@ -38,4 +38,4 @@ Jeremiah hands decisions over: decide, then record the notable ones here instead
    `grep -n "adr/0" msc-docs/docs/plan.md | tail -n 2`, then Edit after it):
    `| <Topic> (YYYY-MM-DD) | <decision in one line> | [ADR NNNN](adr/NNNN-x.md) |`
 5. Check: `./gradlew :msc-core:repoChecks --tests '*DecisionsIndexTest*'`.
-6. Commit the ADR with the change it records, authored as Jeremiah (see the `ship` skill).
+6. Commit the ADR with the change it records, crediting Jeremiah as the `ship` skill says.

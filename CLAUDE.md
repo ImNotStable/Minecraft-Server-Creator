@@ -90,8 +90,10 @@ order. If graphify, Serena or ponytail is missing, say so in your reply instead 
   Windows red does not block (ADR 0056).
 - Work on a branch in small commits with clear messages, never directly on `main`. Cloud sessions can't reach Gitea:
   push the branch to GitHub and say so, so it can be mirrored to Gitea for the PR.
-- Author every commit as Jeremiah, without changing git config:
-  `git commit --author="ImNotStable <51060503+ImNotStable@users.noreply.github.com>"`.
+- Credit Jeremiah on every commit, without changing git config (ADR 0129). On his machines (Flux, omen):
+  `git commit --author="ImNotStable <51060503+ImNotStable@users.noreply.github.com>"`. In cloud sessions, whose commits
+  are signed with Claude's key, leave `--author` out and add the trailer
+  `Co-Authored-By: ImNotStable <51060503+ImNotStable@users.noreply.github.com>` instead.
 - No force pushes, no history rewrites.
 - Shared files (`settings.gradle.kts`, `gradle.properties`, `gradle/`, `build-logic/`, `msc-protocol/`, this file)
   affect every module: change them only when the task needs it, in their own commit, and check open branches for a
