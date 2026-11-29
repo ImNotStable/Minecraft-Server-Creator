@@ -3,12 +3,15 @@ package io.github.imnotstable.msc.core;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.imnotstable.msc.core.fixture.FakeServerMain;
+import io.github.imnotstable.msc.core.server.Platform;
 import io.github.imnotstable.msc.core.tool.Budget;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * #611: every tool that shows the end of the server log keeps its newest line when the lines do not fit, and says at
@@ -56,6 +59,33 @@ class LogTailBehaviourTest {
             assertThat(out).hasSizeLessThanOrEqualTo(Budget.DEFAULT_CHARS).startsWith("[truncated: ")
                     .endsWith("spam 9 " + "s".repeat(1000));
             h.ok("server_stop");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MINESTOM, false, true", "MINESTOM, true, false", "PAPER, false, false"})
+    void givesTheStartupHintOnlyWhenMinestomTimesOutWithoutConsoleOutput(
+            Platform platform, boolean writesLog, boolean expectHint) throws Exception {
+        Platform.remember(CoreConfig.forWorkspace(workspace), platform);
+        List<String> command = List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp", System.getProperty("java.class.path"), StalledServer.class.getName(), Boolean.toString(writesLog));
+        try (CoreHarness h = new CoreHarness(workspace, c -> c.withServerCommand(command))) {
+            String start = h.ok("server_start", "timeoutSeconds", 5);
+            assertThat(start).startsWith("server not ready after 5s");
+            if (expectHint) {
+                assertThat(start).contains("may be blocked before server.start", "Structures.place");
+            } else {
+                assertThat(start).doesNotContain("may be blocked before server.start");
+            }
+        }
+    }
+
+    public static final class StalledServer {
+        public static void main(String[] args) throws Exception {
+            if (Boolean.parseBoolean(args[0])) {
+                System.out.println("Still initializing the world");
+            }
+            System.in.read();
         }
     }
 

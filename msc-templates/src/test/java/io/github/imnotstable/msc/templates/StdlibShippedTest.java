@@ -47,6 +47,10 @@ class StdlibShippedTest {
         String api = Files.readString(root.resolve("libs/stdlib/API.md"));
         assertThat(api).contains("## db.Repository<T extends Record>", "- static <T extends Record> Repository<T> of(",
                 "# " + adapter + " " + version);
+        if (id.equals(Templates.MINESTOM_SERVER)) {
+            assertThat(api.lines()).anyMatch(line -> line.startsWith("- static CompletableFuture<Void> place(")
+                    && line.contains(") throws IOException  //"));
+        }
 
         Path src = root.resolve("libs/stdlib/src");
         assertThat(src.resolve("msc-stdlib/io/github/imnotstable/msc/stdlib/db/Repository.java")).isRegularFile();

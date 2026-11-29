@@ -22,10 +22,10 @@ import java.util.concurrent.CompletableFuture;
  * (ADR 0150). Reads Sponge versions 2 and 3: blocks, air included, and block entity data; not entities. A .schem
  * keeps no position: place it at the min corner (lowest x, y and z) of the region {@code structure_save} was given.
  *
- * <pre>{@code
- * // structure_save region=-20,-60,-20 10,-50,10 file=arena.schem
- * Structures.place(world, Path.of("arena.schem"), new Vec(-20, -60, -20)).join();
- * }</pre>
+ * To restore a saved build at startup, wait for placement only after the server has started and off the
+ * tick thread. If you call {@link #place(Instance, Path, Point) place} before {@code server.start}, let
+ * startup continue and chain any work that needs the build from the returned future.
+ *
  */
 public final class Structures {
     private Structures() {}
@@ -40,9 +40,9 @@ public final class Structures {
     }
 
     /**
-     * Sets the schematic in {@code file} with its lowest corner at {@code origin} (the min corner of the region it
-     * was saved from, to put it back where it was), once every chunk it covers is
-     * loaded. The future completes when the blocks are set.
+     * Sets the schematic in {@code file} at its lowest corner {@code origin} once all covered chunks load.
+     * After the blocks are set, an instance tick completes the future. Waiting for it before {@code server.start}
+     * or on the tick thread can prevent that tick.
      */
     public static CompletableFuture<Void> place(Instance instance, Path file, Point origin) throws IOException {
         Schem s = read(file);
