@@ -11,7 +11,7 @@ Minestom server for Minecraft {{minestomMcVersion}}, Java {{javaVersion}}, Gradl
 
 - Keep the game's rules (scoring, round state, win and lose) in plain classes that take plain values, and test them with plain JUnit: fast, no server needed.
 - Anything that makes Minestom objects (items, blocks, instances, players, events) needs the server's registries: a plain test fails with "Should have been bound". Use `net.minestom.testing`, already on the test classpath: `@EnvTest` on the class and an `Env` parameter on the test method. `Env` has `createFlatInstance()`, `createEmptyInstance()`, `createPlayer(Instance, Pos)`, `listen(Class)`, `tick()` and `destroyInstance(Instance)`.
-- `dev_cycle` runs the tests on every change while the server restarts. A red test does not stop the deploy: the result starts with TESTS FAILED and the new jar is running anyway, so fix it before you play.
+- `dev_cycle` runs the tests on every change while the server restarts. A red test does not stop the deploy: the result shows TESTS FAILED and the new jar is running anyway, so fix it before you play.
 
 ## Layout
 
