@@ -60,9 +60,11 @@ val minestomAgentJar = configurations.resolvable("minestomAgentJar") { extendsFr
 dependencies {
     minestomAgent(project(path = ":msc-agent-minestom", configuration = "shadowRuntimeElements")) { isTransitive = false }
     // For TemplateNameCasesTest: Gson reads fabric.mod.json; Paper's API reads plugin.yml as Paper does (its
-    // SnakeYAML and PluginDescriptionFile checks).
+    // SnakeYAML and PluginDescriptionFile checks). For TemplateDocNamesTest: the Minestom testing library whose names
+    // minestom-server's CLAUDE.md cites.
     testImplementation(libs.gson)
     testImplementation(libs.paper.api)
+    testImplementation(libs.minestom.testing)
 }
 
 abstract class PackTemplates : DefaultTask() {
