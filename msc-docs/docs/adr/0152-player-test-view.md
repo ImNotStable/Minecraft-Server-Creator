@@ -26,7 +26,25 @@ three boss bars reaching into play, or text lost against a bright floor.
 ## Consequences
 
 - The AI can check the HUD against the scene before a human sees it, at about 200 image tokens per call.
-- Not drawn: health, hunger, armour and xp bars, the crosshair, entities, chat. Glyph shapes and widths differ from the
+- Not drawn: health, hunger, armour and xp bars, the crosshair, entities (drawn since the amendment below), chat. Glyph shapes and widths differ from the
   client's font (the pixel font is about a quarter wider), so a line that only just fits may fit in the client.
 - Several view steps in one call render only the last; the line says how many ran. Behind a proxy no agent reads the
   world, so the line comes without an image.
+
+## Amendment, 2026-11-29: entities and sidebar scores (Ryan's proposal 42)
+
+- Entities are drawn. At the `view` step the bot copies the entities it tracks (what the server sent this client:
+  spawns, moves, custom and player names) within 48 blocks of the eye into the `Screen`, nearest first, at most 64,
+  the player itself left out. That is this player's view at that moment, packet-only NPCs and holograms included, and
+  needs no agent op; `world_entities` stays the server's view. `PlayerTools` turns them into the same markers as
+  `world_render` (`WorldTools.markers`: numbered dots coloured by kind, holograms as text boxes, hollow when behind
+  blocks), plus the signs in the rendered region, read from the world when the call ends. Markers only, no entity art
+  (ADR 0106).
+- The line now says `approximate client screen: blocks as at the end of this call, entities as this client saw them
+  at the view step (numbered dots), pixel font; no health/xp bars or crosshair`, then `markers: ` and the renderer's
+  own marker list (its colour legend left out), cut at an entry to about 160 characters and ended `; ...` when cut.
+- Sidebar scores sit right-aligned in the client's red (0xFF5555) with a gap before them, as the client lays them
+  out. The `Screen` holds sidebar rows of (text, score). The bot follows the 1.20.3+ number formats: a score's own
+  format, else its objective's; blank draws no score, fixed draws its text, styled draws the plain number (its style
+  is not drawn). `hud` and `until` keep their text lines with the number.
+- Still not drawn: health, hunger, armour and xp bars, the crosshair, chat, entity models.

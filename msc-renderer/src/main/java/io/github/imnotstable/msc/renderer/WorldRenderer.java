@@ -61,10 +61,12 @@ public final class WorldRenderer {
 
     /**
      * A player's screen: the eye view at 16:9 with {@code hud} drawn over it where the client puts it at GUI scale 2
-     * (ADR 0152). {@code width} is the image width; the height is 9/16 of it.
+     * (ADR 0152), and {@code markers} (the entities the player was sent) as numbered dots under the HUD. {@code width}
+     * is the image width; the height is 9/16 of it.
      */
-    public RenderResult renderScreen(BlockGrid grid, View.Camera eye, HudOverlay.Screen hud, int width) {
-        return draw(grid, eye, RenderOptions.defaults().withMaxSize(width).withRulers(false), List.of(), hud).result();
+    public RenderResult renderScreen(BlockGrid grid, View.Camera eye, HudOverlay.Screen hud, int width,
+                                     List<Marker> markers) {
+        return draw(grid, eye, RenderOptions.defaults().withMaxSize(width).withRulers(false), markers, hud).result();
     }
 
     /** A render with the labels its placement step put on the image and the marker dots under them. */

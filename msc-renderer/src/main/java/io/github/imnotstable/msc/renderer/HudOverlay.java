@@ -13,6 +13,8 @@ public final class HudOverlay {
     /** GUI units across a 1920-pixel-wide screen at GUI scale 2; the image maps onto it. */
     private static final double GUI_WIDTH = 960;
     private static final int TEXT = 0xffffff;
+    /** The client's red for sidebar scores. */
+    static final int SCORE = 0xff5555;
     private static final int SHADOW = 0x3f3f3f;
     private static final int SLOT_EDGE = 0x8b8b8b;
     private static final int BAR_BACK = 0x3a1a3a;
@@ -21,18 +23,22 @@ public final class HudOverlay {
     /**
      * What is on the screen besides the world.
      *
-     * @param sidebar   the sidebar's title then its lines, top first; empty for none
+     * @param sidebar   the sidebar's title (its score ignored) then its lines, top first; empty for none
      * @param title     the title, or null; {@code subtitle} and {@code actionBar} likewise
      * @param hotbar    the nine slots' item names, "" for empty
      * @param selected  the held slot, 0 to 8
      */
-    public record Screen(List<String> sidebar, List<Bar> bossBars, String title, String subtitle, String actionBar,
+    public record Screen(List<Row> sidebar, List<Bar> bossBars, String title, String subtitle, String actionBar,
                          List<String> hotbar, int selected) {
         public Screen {
             sidebar = List.copyOf(sidebar);
             bossBars = List.copyOf(bossBars);
             hotbar = List.copyOf(hotbar);
         }
+    }
+
+    /** A sidebar row: its text and the score drawn right-aligned in red, null for none. */
+    public record Row(String text, String score) {
     }
 
     /** A boss bar: title and fill, 0 to 1. */
@@ -139,17 +145,22 @@ public final class HudOverlay {
         }
     }
 
-    /** The sidebar, right-centre: title row on a darker band, lines below it on a lighter one. */
-    private void sidebar(List<String> rows) {
+    /**
+     * The sidebar, right-centre: title row on a darker band, lines below it on a lighter one, each score right-aligned
+     * in red with a gap before it, as the client lays it out.
+     */
+    private void sidebar(List<Row> rows) {
         if (rows.isEmpty()) {
             return;
         }
-        String title = rows.getFirst();
-        List<String> lines = rows.subList(1, rows.size());
+        String title = rows.getFirst().text();
+        List<Row> lines = rows.subList(1, rows.size());
         int lh = lineHeight(font);
+        int gap = PixelFont.width(": ", font);
         int textW = PixelFont.width(title, font);
-        for (String line : lines) {
-            textW = Math.max(textW, PixelFont.width(line, font));
+        for (Row line : lines) {
+            textW = Math.max(textW, PixelFont.width(line.text(), font)
+                    + (line.score() == null ? 0 : gap + PixelFont.width(line.score(), font)));
         }
         int right = width - px(3);
         int left = right - textW;
@@ -160,7 +171,12 @@ public final class HudOverlay {
         shadowed(title, left + (textW - PixelFont.width(title, font)) / 2, top - lh + (lh - PixelFont.HEIGHT * font) / 2,
                 font);
         for (int i = 0; i < lines.size(); i++) {
-            shadowed(lines.get(i), left, top + i * lh + (lh - PixelFont.HEIGHT * font) / 2, font);
+            Row line = lines.get(i);
+            int y = top + i * lh + (lh - PixelFont.HEIGHT * font) / 2;
+            shadowed(line.text(), left, y, font, TEXT);
+            if (line.score() != null) {
+                shadowed(line.score(), right - PixelFont.width(line.score(), font), y, font, SCORE);
+            }
         }
     }
 
@@ -169,8 +185,12 @@ public final class HudOverlay {
     }
 
     private void shadowed(String text, int x, int y, int scale) {
+        shadowed(text, x, y, scale, TEXT);
+    }
+
+    private void shadowed(String text, int x, int y, int scale, int rgb) {
         PixelFont.draw(pixels, width, height, x + scale, y + scale, text, scale, SHADOW);
-        PixelFont.draw(pixels, width, height, x, y, text, scale, TEXT);
+        PixelFont.draw(pixels, width, height, x, y, text, scale, rgb);
     }
 
     private void outline(int x, int y, int w, int h, int rgb) {
