@@ -46,6 +46,8 @@ public final class GameObjectives {
     private static final Pattern SCORE_ANSWER = Pattern.compile("has (-?\\d+) \\[");
     private static final String CHECKS = "region x,y,z x,y,z [world], block x,y,z id[props] [world], item id, "
             + "or score objective holder >=N (holder @bot is the test player); \"Name: check\" holds only for that bot";
+    private static final String ALREADY = "already met before this run, so this run did not do it: reset it, then "
+            + "play it";
     static final String REOPENED = "reached before the last code change";
 
     /**
@@ -235,7 +237,9 @@ public final class GameObjectives {
 
     /**
      * Before a player_test run: the objectives whose block, item or score check the game already meets. The run cannot
-     * count those, since blocks, scores and the bot's inventory carry over between runs and past a code change.
+     * count those, since blocks, scores and the bots' inventories carry over between runs and past a code change. A
+     * check any bot may meet is kept per bot ("name@bot"), so one bot that met it before does not hide another that
+     * meets it in this run.
      */
     public Set<String> metBefore(List<Probe> probes) {
         Data data = readQuietly();
@@ -246,7 +250,16 @@ public final class GameObjectives {
         for (Objective o : data.objectives()) {
             try {
                 Check check = parse(o.check(), probes.getFirst().world());
-                if (!(check.base() instanceof InRegion) && miss(check, probes) == null) {
+                if (check.base() instanceof InRegion) {
+                    continue;
+                }
+                if (anyBot(check)) {
+                    for (Probe p : probes) {
+                        if (check.miss(p) == null) {
+                            met.add(perBot(o.name(), p));
+                        }
+                    }
+                } else if (miss(check, probes) == null) {
                     met.add(o.name());
                 }
             } catch (Exception e) {
@@ -254,6 +267,15 @@ public final class GameObjectives {
             }
         }
         return met;
+    }
+
+    /** True for a check any bot of the run may meet on its own: one that names no bot and depends on the bot. */
+    private static boolean anyBot(Check check) {
+        return check.perBot() && !(check instanceof ByBot);
+    }
+
+    private static String perBot(String objective, Probe probe) {
+        return objective + "@" + probe.player().toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -279,12 +301,16 @@ public final class GameObjectives {
             Check check = parse(o.check(), probe.world());
             String miss;
             try {
-                miss = miss(check, probes);
+                // Only bots that did not meet it before the run can reach it in this run.
+                List<Probe> fresh = anyBot(check) ? probes.stream()
+                        .filter(p -> !metBefore.contains(perBot(o.name(), p))).toList() : probes;
+                String now = fresh.isEmpty() ? ALREADY : miss(check, fresh);
+                miss = now != null && fresh.size() < probes.size() ? ALREADY : now;
             } catch (Exception e) {
                 miss = "could not check: " + e.getMessage();
             }
             if (miss == null && metBefore.contains(o.name())) {
-                miss = "already met before this run, so this run did not do it: reset it, then play it";
+                miss = ALREADY;
             }
             String walk = o.walk();
             if (spawn != null && check.base() instanceof InRegion r) {

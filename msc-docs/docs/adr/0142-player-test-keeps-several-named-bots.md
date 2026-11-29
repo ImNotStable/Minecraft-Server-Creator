@@ -15,11 +15,14 @@ those players from the exported server (ADR 0136).
 1. `PlayerTools` keeps the joined bots by name (case does not matter, as for Minecraft names), in joining order. A
    call with another name joins that bot beside the others; none is dropped.
 2. An action line `Name: action` runs on that bot (`Ann: walk 10,1,5`, `Bob: attack Ann`); a line without a name runs
-   on `name=` (default `MscTester`). A bot named in a line joins if it is not joined. `join=` lists more bots to join;
-   a bot of the call with no lines still reports what it saw and where it stands. `actions` may be empty when `join=`
-   is given.
+   on `name=` (default `MscTester`). A bot named in a line joins if it is not joined. A name that is an action
+   (`wait: 5`, `walk:10,1,5`) is refused as a typo ("did you mean ..."), so it does not take a slot. `join=` lists
+   more bots to join; a bot of the call with no lines still reports what it saw and where it stands. `actions` may be
+   empty when `join=` is given.
 3. Lines run in their order, one bot at a time: consecutive lines of one bot are one turn. Bots that are not acting
-   stay connected and stand still.
+   stay connected and stand still. Nothing two bots do happens at once: Ann cannot strafe while Bob attacks her, and a
+   countdown that runs during Ann's `wait` sees Bob frozen. The game guide says so, so an agent does not take such a
+   timing result for a bug in its game.
 4. One bot in a call: its report exactly as before. Several: each turn's report under `[Name]`, and a chat line an
    earlier report of the call already showed is left out, so shared chat appears once, where it was first seen.
 5. At most 8 bots stay joined (`PlayerTools.MAX_BOTS`). A call that would pass it is refused before anything happens,
@@ -30,8 +33,9 @@ those players from the exported server (ADR 0136).
 8. Objectives (ADR 0132): a check may start with a bot's name, `flag: Bob: item diamond`. It holds only when that bot
    played the run and meets it; otherwise "Bob did not play this run". `region`, `item` and `score ... @bot` take a
    name; `block` and a score with a fixed holder are the same whichever bot plays, so a name there is refused. A
-   check with no name holds when any bot of the run meets it. `GameObjectives.record` and `metBefore` take one
-   `Probe` per bot of the run.
+   check with no name holds when any bot of the run meets it; "met before the run" is kept per bot for those, so Bob
+   mining a diamond counts though Ann still carries one from an earlier run. `GameObjectives.record` and `metBefore`
+   take one `Probe` per bot of the run.
 
 ## Consequences
 

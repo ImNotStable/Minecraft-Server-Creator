@@ -228,6 +228,11 @@ public final class PlayerTools implements AutoCloseable {
             Matcher m = FOR_BOT.matcher(line);
             String bot = m.matches() ? m.group(1) : fallback;
             String step = m.matches() ? m.group(2).strip() : line;
+            if (m.matches() && isAction(bot)) {
+                // "wait: 5" is a typo, not a bot called wait: it would take one of the slots and skip the wait.
+                throw new IllegalArgumentException("\"" + line + "\": " + bot + " is an action, not a bot; did you mean \""
+                        + bot + " " + step + "\"?");
+            }
             if (step.isEmpty()) {
                 throw new IllegalArgumentException("\"" + line + "\": no action after the name; join=[\"" + bot
                         + "\"] joins a bot without one");
@@ -239,6 +244,16 @@ public final class PlayerTools implements AutoCloseable {
             }
         }
         return turns;
+    }
+
+    /** True when {@code word} is an action's name, such as wait or walk. */
+    static boolean isAction(String word) {
+        try {
+            Bots.check(List.of(word));
+            return true;
+        } catch (IllegalArgumentException e) {
+            return !String.valueOf(e.getMessage()).startsWith("unknown action");
+        }
     }
 
     /** A bot's key: Minecraft names are one player whatever their case. */

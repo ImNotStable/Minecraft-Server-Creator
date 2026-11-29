@@ -162,7 +162,7 @@ class GameObjectivesTest {
         o.declare("open the gate: block 5,1,5 lever[powered=true]\nfind the key: item tripwire_hook");
         Game open = new Game(Set.of(), Set.of("tripwire_hook"), "minecraft:lever[powered=true]", null, null);
         // Already met before the run (left by an earlier run, build_batch or server_command): not this run's doing.
-        assertThat(metBefore(o, open)).containsExactlyInAnyOrder("open the gate", "find the key");
+        assertThat(metBefore(o, open)).containsExactlyInAnyOrder("open the gate", "find the key@msctester");
         assertThat(record(o, open, metBefore(o, open))).startsWith("objectives reached: none")
                 .contains("open the gate (already met before this run");
         assertThat(o.list()).contains("open the gate (block 5,1,5 lever[powered=true]): never reached");

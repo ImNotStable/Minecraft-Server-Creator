@@ -91,6 +91,26 @@ class MultiBotTest {
         assertThat(h.ok("player_test", "actions", "Bob: jump")).contains("objectives reached: flag");
     }
 
+    @Test
+    void aBotThatMeetsAnObjectiveCountsThoughAnotherMetItBefore() {
+        h.ok("msc_status", "objectives", "key: item tripwire_hook");
+        FakeBot ann = adopt("Ann");
+        FakeBot bob = adopt("Bob");
+        ann.gets = Set.of("tripwire_hook");
+        h.ok("player_test", "actions", "Ann: jump");
+        bob.gets = Set.of("tripwire_hook");
+        assertThat(h.ok("player_test", "actions", List.of("Ann: jump", "Bob: jump"))).contains("objectives reached: key");
+        assertThat(h.ok("player_test", "actions", List.of("Ann: jump", "Bob: jump")))
+                .contains("key (already met before this run");
+    }
+
+    @Test
+    void anActionWithAColonIsATypoNotABot() {
+        assertThat(h.error("player_test", "actions", List.of("wait: 5")))
+                .isEqualTo("error: \"wait: 5\": wait is an action, not a bot; did you mean \"wait 5\"?");
+        assertThat(PlayerToolsAccess.joined(h.core.players())).isFalse();
+    }
+
     /** A joined bot that reports its name, echoes one chat line and carries what it gets once it has run. */
     private static final class FakeBot implements Bot {
         final String name;
