@@ -118,27 +118,67 @@ class HudTest {
         hud.pack("FAILED (HTTP 404)");
         String report = hud.report();
         assertThat(report).contains("a boss bar has an empty title", "the sidebar has 17 lines", "characters wide",
-                "legacy section-sign", "raw JSON", "the title stays 21 s", "the resource pack failed")
-                .doesNotContain("action bar was replaced");
+                "raw JSON", "the title stays 21 s", "the resource pack failed")
+                .doesNotContain("action bar was replaced", "section-sign");
         assertThat(report.lines().filter(l -> l.startsWith("HUD FINDING")).allMatch(l -> l.contains("Fix:"))).isTrue();
         hud.accept(new ClientboundClearTitlesPacket(true));
         assertThat(hud.report()).doesNotContain("the title stays");
     }
 
+    private static ClientboundSetActionBarTextPacket bar(String text) {
+        return new ClientboundSetActionBarTextPacket(Component.text(text));
+    }
+
     @Test
-    void flagsAnActionBarReplacedWithinASecondButNotARepeatOrASlowUpdate() {
+    void flagsAnUnrelatedActionBarWithinASecondButNotARepeatOrASlowUpdate() {
         AtomicLong now = new AtomicLong();
         Hud timed = new Hud(now::get);
-        timed.accept(new ClientboundSetActionBarTextPacket(Component.text("Mana 40")));
+        timed.accept(bar("Mana low"));
         now.addAndGet(500_000_000L);
-        timed.accept(new ClientboundSetActionBarTextPacket(Component.text("Mana 40"))); // a keep-alive repeat
-        timed.accept(new ClientboundSetActionBarTextPacket(Component.text("Mana 39")));
-        assertThat(timed.report()).contains("replaced 1 time within 1 s (\"Mana 40\" -> \"Mana 39\")");
+        timed.accept(bar("Mana low")); // a keep-alive repeat
+        timed.accept(bar("Wave 2 starts"));
+        assertThat(timed.report()).contains("replaced 1 time within 1 s (\"Mana low\" -> \"Wave 2 starts\")");
         now.addAndGet(2_000_000_000L);
         Hud slow = new Hud(now::get);
-        slow.accept(new ClientboundSetActionBarTextPacket(Component.text("a")));
+        slow.accept(bar("a"));
         now.addAndGet(1_500_000_000L);
-        slow.accept(new ClientboundSetActionBarTextPacket(Component.text("b")));
+        slow.accept(bar("b"));
         assertThat(slow.report()).doesNotContain("HUD FINDING");
+    }
+
+    @Test
+    void aTickingCountdownOrBarIsOneLiveMessageNotAFlicker() {
+        AtomicLong now = new AtomicLong();
+        Hud live = new Hud(now::get);
+        for (int i = 95; i > 0; i--) {
+            live.accept(bar("Time: " + i / 10 + "." + i % 10 + "s ███░░ " + i + "%"));
+            now.addAndGet(100_000_000L);
+        }
+        assertThat(live.report()).doesNotContain("action bar was replaced");
+    }
+
+    @Test
+    void flagsAnEarlierActionBarComingBackWithinASecond() {
+        AtomicLong now = new AtomicLong();
+        Hud h = new Hud(now::get);
+        h.accept(bar("Ready"));
+        now.addAndGet(200_000_000L);
+        h.accept(bar("Go now"));
+        now.addAndGet(200_000_000L);
+        h.accept(bar("Ready"));
+        assertThat(h.report()).contains("replaced 1 time within 1 s (\"Go now\" -> \"Ready\")");
+    }
+
+    @Test
+    void aTitleWithoutTimesRunsOnTheDefaultAndAFadedTitleIsNotStuck() {
+        AtomicLong now = new AtomicLong();
+        Hud h = new Hud(now::get);
+        h.accept(new ClientboundSetTitlesAnimationPacket(10, 400, 10));
+        h.accept(new ClientboundSetTitleTextPacket(Component.text("Long")));
+        assertThat(h.report()).contains("the title stays 21 s");
+        now.addAndGet(30_000_000_000L); // its 21 s are over
+        assertThat(h.report()).doesNotContain("the title stays");
+        h.accept(new ClientboundSetTitleTextPacket(Component.text("Next"))); // no times: the default 5 s
+        assertThat(h.report()).doesNotContain("the title stays");
     }
 }

@@ -39,6 +39,9 @@ final class Hud {
     private static final int SIDEBAR_WIDTH = 40;
     private static final long ACTIONBAR_MIN_MS = 1000;
     private static final int TITLE_MAX_TICKS = 200;
+    private static final int TITLE_DEFAULT_TICKS = 10 + 70 + 20;
+    // Digits and bar glyphs are what a live bar (countdown, health, combo) changes; what is left is the message.
+    private static final Pattern LIVE_PART = Pattern.compile("[\\d.,:%/|\u2580-\u259f\u25a0-\u25a1\u25ae-\u25af]");
     private static final Pattern RAW_JSON = Pattern.compile("^\\s*[\\[{]\\s*\"(text|translate|color|extra)\"");
     private static final Pattern LEGACY_CODES = Pattern.compile("\u00a7.");
 
@@ -64,10 +67,13 @@ final class Hud {
     private String pack = "none offered";
     private final LongSupplier clock;
     private long actionBarAt;
+    private String actionBarBefore;
     private int actionBarFlicker;
     private String flickerFrom;
     private String flickerTo;
     private int titleTicks;
+    private boolean titleTimed;
+    private long titleAt;
 
     Hud() {
         this(System::nanoTime);
@@ -112,14 +118,26 @@ final class Hud {
                 }
                 actionBar(Text.plain(p.getContent()));
             }
-            case ClientboundSetTitlesAnimationPacket p -> titleTicks = p.getFadeIn() + p.getStay() + p.getFadeOut();
+            case ClientboundSetTitlesAnimationPacket p -> {
+                titleTicks = p.getFadeIn() + p.getStay() + p.getFadeOut();
+                titleTimed = true;
+            }
             // Like the client, a title keeps the subtitle: servers send the subtitle first (Adventure, /title).
-            case ClientboundSetTitleTextPacket p -> title = Text.plain(p.getText());
+            case ClientboundSetTitleTextPacket p -> {
+                title = Text.plain(p.getText());
+                // Times apply to the one title that follows them; a title sent without any runs on the default.
+                if (!titleTimed) {
+                    titleTicks = TITLE_DEFAULT_TICKS;
+                }
+                titleTimed = false;
+                titleAt = clock.getAsLong();
+            }
             case ClientboundSetSubtitleTextPacket p -> subtitle = Text.plain(p.getText());
             // The last title stays reported; its subtitle is gone, so the next title shows without it.
             case ClientboundClearTitlesPacket p -> {
                 subtitle = null;
                 titleTicks = 0;
+                titleTimed = false;
             }
             case ClientboundTabListPacket p -> {
                 String header = Text.plain(p.getHeader());
@@ -133,15 +151,21 @@ final class Hud {
         return true;
     }
 
-    /** A different text inside a second of the last one is gone before a player reads it. */
+    /**
+     * An unrelated text, or an earlier one coming back (A, B, A), inside a second is gone before a player reads it.
+     * The same message with a new value (a countdown, a bar) is one live bar and is fine.
+     */
     private void actionBar(String text) {
         long now = clock.getAsLong();
-        if (actionBar != null && !actionBar.equals(text) && (now - actionBarAt) / 1_000_000 < ACTIONBAR_MIN_MS) {
+        boolean quick = actionBar != null && (now - actionBarAt) / 1_000_000 < ACTIONBAR_MIN_MS;
+        if (quick && !actionBar.equals(text) && (text.equals(actionBarBefore)
+                || !LIVE_PART.matcher(actionBar).replaceAll("").equals(LIVE_PART.matcher(text).replaceAll("")))) {
             actionBarFlicker++;
             flickerFrom = actionBar;
             flickerTo = text;
         }
         if (!text.equals(actionBar)) {
+            actionBarBefore = actionBar;
             actionBarAt = now;
         }
         actionBar = text;
@@ -240,7 +264,7 @@ final class Hud {
     /** What would read badly on a real client, each with its fix. Measured only: nothing is generated or refused. */
     private List<String> findings() {
         List<String> out = new ArrayList<>();
-        List<String> shown = new ArrayList<>(); // text a player reads, for legacy codes and raw JSON
+        List<String> shown = new ArrayList<>(); // text a player reads, for raw JSON
         for (Bar bar : bars.values()) {
             shown.add(bar.title());
             if (bar.title().isEmpty()) {
@@ -268,20 +292,18 @@ final class Hud {
         shown.add(title);
         shown.add(subtitle);
         shown.add(tabHeader);
-        if (shown.stream().anyMatch(t -> t != null && LEGACY_CODES.matcher(t).find())) {
-            out.add("HUD FINDING: legacy section-sign colour codes in HUD text. Fix: send Components with colours "
-                    + "(Component.text(..., NamedTextColor)), not strings with section signs.");
-        }
         if (shown.stream().anyMatch(t -> t != null && RAW_JSON.matcher(t).find())) {
-            out.add("HUD FINDING: raw JSON shows as text in the HUD. Fix: deserialize it to a Component "
-                    + "(GsonComponentSerializer) before sending, not the JSON string as text.");
+            out.add("HUD FINDING: raw JSON shows as text in the HUD. Fix: turn it into formatted "
+                    + "text before sending, not the JSON string as plain text.");
         }
         if (actionBarFlicker > 0) {
             out.add("HUD FINDING: the action bar was replaced " + actionBarFlicker + " time"
                     + (actionBarFlicker == 1 ? "" : "s") + " within 1 s (\"" + flickerFrom + "\" -> \"" + flickerTo
-                    + "\"). Fix: send it only when the text changes, at most once a second.");
+                    + "\"). Fix: keep one message on screen for at least a second; "
+                    + "a value that ticks inside one message is fine.");
         }
-        if (title != null && !title.isEmpty() && titleTicks > TITLE_MAX_TICKS) {
+        boolean titleOn = (clock.getAsLong() - titleAt) / 50_000_000L < titleTicks; // still on screen
+        if (title != null && !title.isEmpty() && titleTicks > TITLE_MAX_TICKS && titleOn) {
             out.add("HUD FINDING: the title stays " + titleTicks / 20 + " s and nothing cleared it. Fix: shorter "
                     + "title times (stay 40 to 70 ticks), or clear it with clearTitle.");
         }
