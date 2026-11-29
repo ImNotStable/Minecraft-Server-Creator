@@ -81,7 +81,7 @@ class GuidesTest {
             String[] ref = e[1].split("/");
             assertThat(h.ok("msc_status", "guide", ref[0], "section", ref[1])).startsWith(ref[1]);
         }
-        assertThat(io.github.imnotstable.msc.core.world.BuildReview.withGuide("half doors: 1"))
-                .endsWith("(guide build/DETAIL PASS)");
+        assertThat(io.github.imnotstable.msc.core.world.BuildReview.guideFor("half doors: 1"))
+                .isEqualTo("build/DETAIL PASS");
     }
 }
