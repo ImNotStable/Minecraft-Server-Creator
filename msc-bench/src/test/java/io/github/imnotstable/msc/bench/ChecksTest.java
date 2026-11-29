@@ -170,6 +170,25 @@ class ChecksTest {
         assertThat(noJar.detail()).contains("no server jar");
     }
 
+    /** Without {@code agent: true} the game's MSC agent is not woken: flat ground, as for fixed-spec tasks. */
+    @Test
+    void playerCheckWithoutAgentKeyGivesTheServerNoAgentEnvironment() throws IOException {
+        Files.createDirectories(workspace.resolve("build/libs"));
+        Files.writeString(workspace.resolve("build/libs/game-1.0.0.jar"), "stands in for the server jar");
+        String check = """
+                {"type":"player","jar":"build/libs/game-1.0.0.jar",
+                 "command":["{java}","-cp","{classpath}","io.github.imnotstable.msc.bench.FakeServer"],
+                 "expect":["agent env: %s"],"timeoutSeconds":30%s}
+                """;
+
+        CheckResult off = run(check.formatted("false, false", ""));
+        CheckResult on = run(check.formatted("true, true", ",\"agent\":true"));
+
+        assertThat(off.passed()).as(off.detail()).isTrue();
+        assertThat(off.detail()).endsWith("blocks: flat");
+        assertThat(on.passed()).as(on.detail()).isTrue();
+    }
+
     /** The check writes the console and reads the server's output as UTF-8; under a C locale so must the server. */
     @Test
     void playerCheckServerEchoesNonAsciiTextUnderACLocale() throws IOException {

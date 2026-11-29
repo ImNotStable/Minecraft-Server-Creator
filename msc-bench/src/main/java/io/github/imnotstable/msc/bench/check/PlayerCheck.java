@@ -31,10 +31,12 @@ import java.util.stream.Stream;
  * in what the player saw plus the server's console output. The server runs in a fresh folder inside the workspace,
  * so nothing the agent left behind (saved progress, a world) changes the result.
  *
- * <p>The test player sees the game's real blocks: the server jar carries the MSC agent, which the check points at a
- * loopback listener of its own ({@link GameAgent}). When no agent connects, it falls back to {@link #FLAT}; the result
- * says which ({@code blocks: agent} or {@code blocks: flat}). It speaks the server's Minecraft version when that is
- * the current or the previous one ({@code -Dmsc.bot.protocols}, set by the bench's Gradle run).
+ * <p>With {@code agent: true} the test player sees the game's real blocks: the server jar carries the MSC agent, which
+ * the check points at a loopback listener of its own ({@link GameAgent}). When no agent connects, it falls back to
+ * {@link #FLAT}; the result says which ({@code blocks: agent} or {@code blocks: flat}). Without it (the default) the
+ * server gets neither {@code MSC_CORE_ADDRESS} nor {@code MSC_TOKEN} and the player walks on {@link #FLAT}, so a
+ * fixed-spec task keeps its flat ground and its own stdin reader (ADR 0144). It speaks the server's Minecraft version
+ * when that is the current or the previous one ({@code -Dmsc.bot.protocols}, set by the bench's Gradle run).
  *
  * <p>{@code scriptFile} reads the script from a workspace file the agent wrote instead (the game task's own
  * playthrough, ADR 0144): blank lines and {@code #} comments are skipped, and a line that skips play ({@code tp}, a
@@ -52,7 +54,8 @@ record PlayerCheck(
         List<String> console,
         Pattern ready,
         List<Pattern> expect,
-        int timeoutSeconds) implements Check {
+        int timeoutSeconds,
+        boolean agent) implements Check {
 
     /** What a server prints once it is ready, when the check names no {@code ready} regex. */
     private static final Pattern DEFAULT_READY = Pattern.compile("Done \\(");
@@ -91,7 +94,8 @@ record PlayerCheck(
                 json.exactStrings("console"),
                 ready == null ? DEFAULT_READY : ready,
                 expect,
-                json.wholeNumber("timeoutSeconds", JsonNumbers.SECONDS, 180));
+                json.wholeNumber("timeoutSeconds", JsonNumbers.SECONDS, 180),
+                json.exactBool("agent", false));
     }
 
     /**
@@ -135,14 +139,22 @@ record PlayerCheck(
         Process server = null;
         Path dir = workspace.resolve(SERVER_DIR);
         Path log = dir.resolve("console.log");
-        GameAgent agent = null;
+        GameAgent gameAgent = null;
         try {
             deleteTree(dir);
             Files.createDirectories(dir);
             Files.copy(builtJar, dir.resolve("server.jar"), StandardCopyOption.REPLACE_EXISTING);
             // The console is written and read as UTF-8 below; so must the server's Java speak (#478).
-            agent = new GameAgent();
-            server = context.start(agent.environment(ServerJava.processBuilder(command))
+            ProcessBuilder builder = ServerJava.processBuilder(command);
+            if (agent) {
+                gameAgent = new GameAgent();
+                gameAgent.environment(builder);
+            } else {
+                // Not even inherited from the bench's own environment: the game's agent must not wake.
+                builder.environment().remove("MSC_CORE_ADDRESS");
+                builder.environment().remove("MSC_TOKEN");
+            }
+            server = context.start(builder
                     .directory(dir.toFile())
                     .redirectErrorStream(true)
                     .redirectOutput(log.toFile()));
@@ -152,16 +164,18 @@ record PlayerCheck(
             }
             StringBuilder seen = new StringBuilder();
             // Only in the result detail, never in seen: the expect patterns must not match it.
-            String blocksNote = "";
+            String blocksNote = agent ? "" : "blocks: flat";
             if (!script.isEmpty()) {
                 int p = Integer.parseInt(port.strip());
-                GameAgent.Blocks blocks = agent.blocks(
+                GameAgent.Blocks blocks = gameAgent == null ? null : gameAgent.blocks(
                         Duration.ofNanos(Math.min(GameAgent.WAIT.toNanos(), deadline - System.nanoTime())), FLAT);
-                try (Bot bot = Bots.join(player, "127.0.0.1", p, blocks.source(), Duration.ofSeconds(30),
-                        protocols())) {
+                try (Bot bot = Bots.join(player, "127.0.0.1", p, blocks == null ? FLAT : blocks.source(),
+                        Duration.ofSeconds(30), protocols())) {
                     seen.append(bot.run(script, "world")).append('\n');
                 } finally {
-                    blocksNote = blocks.note();
+                    if (blocks != null) {
+                        blocksNote = blocks.note();
+                    }
                 }
             }
             OutputStream in = server.getOutputStream();
@@ -192,8 +206,8 @@ record PlayerCheck(
             if (server != null && server.isAlive()) {
                 ChildProcesses.killTree(server);
             }
-            if (agent != null) {
-                agent.close();
+            if (gameAgent != null) {
+                gameAgent.close();
             }
         }
     }

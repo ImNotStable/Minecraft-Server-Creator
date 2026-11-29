@@ -57,6 +57,7 @@ Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 5/5 (card 
   player reads the real blocks through it; `PlayerCheck.FLAT` is only the fallback when no agent connects, and the
   check result says `blocks: agent` or `blocks: flat`. The brief no longer limits the win to flat ground. The agent's console owns
   standard input in the bench, as in dev (ADR 0073): the game registers `game` as a command and reads no stdin itself.
+  The agent is opt-in per check (`agent: true`); fixed-spec tasks keep flat ground and their own stdin reader.
 - A bot `wait` is at most 1200 ticks (msc-bot `Script.MAX_TICKS`), so the idle checks write `wait 1200`, `wait 300`
   (75 s for a loss due within 60 s) and the brief says one `wait` covers at most 60 s.
 - One more key on the player check (`scriptFile`); `script` and `scriptFile` are exclusive.
