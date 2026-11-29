@@ -32,7 +32,8 @@ class TourStopsTest {
     @Test
     void stopsAtAnIssueThenOutsideAndInsideTheDoorThenAround() {
         List<TourStops.Stop> stops = TourStops.plan(hut(),
-                List.of("dark rooms: 100% of the floor inside has no light", "half doors: 1 (first at -2,1,12) lack"), 6);
+                List.of(Review.Fix.of("dark rooms: 100% of the floor inside has no light"),
+                        Review.Fix.of("half doors: 1 (first at -2,1,12) lack")), 6);
         assertThat(stops).extracting(TourStops.Stop::label).containsExactly("half doors at -2,1,12",
                 "door at 3,1,6, from outside", "inside the door at 3,1,6", "the build from the north",
                 "the build from the east", "the build from the south");

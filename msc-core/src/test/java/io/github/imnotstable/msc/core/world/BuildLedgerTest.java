@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class BuildLedgerTest {
-    private static final String PASS = "score 80\nno number below the bar";
-    private static final String FAIL = "score 40\nfix first: 1) bare base: trim it; 2) empty rooms: furnish";
+    private static final Review PASS = Review.of("score 80", List.of(), true);
+    private static final Review FAIL = Review.of("score 40", List.of("bare base: trim it", "empty rooms: furnish"), true);
 
     @TempDir
     Path dir;

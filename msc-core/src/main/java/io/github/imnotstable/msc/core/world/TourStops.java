@@ -1,12 +1,11 @@
 package io.github.imnotstable.msc.core.world;
 
 import io.github.imnotstable.msc.protocol.world.BlockGrid;
+import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Where a player would stand to look at a build (ADR 0094): at what the review flags, in front of each door and just
@@ -16,7 +15,6 @@ import java.util.regex.Pattern;
 public final class TourStops {
     /** Eye height above the block a player stands in. */
     static final double EYE = 1.62;
-    private static final Pattern FIRST_AT = Pattern.compile("^([a-z ]+): .*?\\(first at (-?\\d+),(-?\\d+),(-?\\d+)\\)");
     private static final int[][] DIRS = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
     private static final String[] SIDES = {"north", "east", "south", "west"};
     /** Blocks out from a building's wall a street view stands, nearest-to-ideal first. */
@@ -32,20 +30,17 @@ public final class TourStops {
     }
 
     /**
-     * Up to {@code max} stops in {@code grid}: one per flagged issue in {@code fixes} (the review's fix lines with a
+     * Up to {@code max} stops in {@code grid}: one per flagged issue in {@code fixes} (the review's fixes with a
      * "first at"), then outside and inside each door, then the ground around the build. In a town, the outside views
      * are street views of its buildings, largest first, and the doors give only the views inside.
      */
-    public static List<Stop> plan(BlockGrid grid, List<String> fixes, int max) {
+    public static List<Stop> plan(BlockGrid grid, List<Review.Fix> fixes, int max) {
         String[] names = names(grid);
         List<Stop> out = new ArrayList<>();
-        for (String fix : fixes) {
-            Matcher m = FIRST_AT.matcher(fix);
-            if (m.find() && out.size() < max) {
-                int x = Integer.parseInt(m.group(2));
-                int y = Integer.parseInt(m.group(3));
-                int z = Integer.parseInt(m.group(4));
-                Stop s = near(grid, names, m.group(1), x, y, z);
+        for (Review.Fix fix : fixes) {
+            if (fix.firstAt() != null && out.size() < max) {
+                BlockPos at = Coords.pos(fix.firstAt());
+                Stop s = near(grid, names, fix.label(), at.x(), at.y(), at.z());
                 if (s != null) {
                     out.add(s);
                 }
