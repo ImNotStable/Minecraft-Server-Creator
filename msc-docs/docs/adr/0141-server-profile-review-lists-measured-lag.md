@@ -1,4 +1,4 @@
-# ADR 0140: server_profile review=true lists measured lag causes, each with its fix
+# ADR 0141: server_profile review=true lists measured lag causes, each with its fix
 
 Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 9/10 (card MSC-13), within the from-scratch rule
 (ADR 0106): MSC measures what the server does and never generates or changes the world.

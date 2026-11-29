@@ -15,7 +15,7 @@ import java.util.Locale;
 
 /**
  * {@code server_profile} (ADR 0090): a Java Flight Recorder profile of the running server, read into a few lines;
- * {@code review=true} adds measured lag findings (ADR 0140).
+ * {@code review=true} adds measured lag findings (ADR 0141).
  */
 final class ServerProfile {
     static final int MAX_SECONDS = 120;
@@ -45,7 +45,7 @@ final class ServerProfile {
             if (!review) {
                 return report;
             }
-            // List only (ADR 0140): findings for the AI to weigh, never a gate on dev_cycle or a build.
+            // List only (ADR 0141): findings for the AI to weigh, never a gate on dev_cycle or a build.
             return report + "\n" + (hub.current() == null ? "lag review: no agent connected; server_wait for it, then "
                     + "server_profile review=true" : PerfReview.review(hub, world, config.serverDir()));
         } finally {

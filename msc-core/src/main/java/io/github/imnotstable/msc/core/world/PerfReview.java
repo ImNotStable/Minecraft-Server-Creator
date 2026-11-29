@@ -25,7 +25,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.InflaterInputStream;
 
 /**
- * server_profile review=true (ADR 0140): measured lag causes, each with the fix it names. It lists, never gates and
+ * server_profile review=true (ADR 0141): measured lag causes, each with the fix it names. It lists, never gates and
  * never changes the world: mspt from {@code tick query}, entities per loaded chunk and item entities from the agent,
  * block entities per chunk and always-active repeating command blocks from the saved region files, forceloaded chunks
  * from {@code chunk_tickets.dat}.

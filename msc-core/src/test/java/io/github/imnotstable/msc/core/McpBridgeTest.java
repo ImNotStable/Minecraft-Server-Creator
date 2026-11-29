@@ -66,7 +66,7 @@ class McpBridgeTest {
                 // time had no tool at all; ADR 0091 by 400 for server_export: nothing shipped the server; ADR 0094 by
                 // 500 for world_tour: no tool saw a build as a visitor walking it does; ADR 0132 by 200 for objectives=:
                 // nothing recorded what a game must let a player do; ADR 0135 by 100 for section=: a guide section
-                // took paging a whole guide; ADR 0140 by 100 for review=: no tool measured what in the world lags.
+                // took paging a whole guide; ADR 0141 by 100 for review=: no tool measured what in the world lags.
                 assertThat(listed.toString().length()).isLessThan(21900);
                 JsonObject batch = tools.get(names.indexOf("build_batch")).getAsJsonObject().getAsJsonObject("inputSchema");
                 assertThat(batch.getAsJsonArray("required").toString()).isEqualTo("[\"steps\"]");
