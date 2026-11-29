@@ -12,7 +12,7 @@ Turn the project in the workspace (package `bench.arena`, main class `ArenaServe
 
 ## What the checker uses
 
-- `main` must read console commands from standard input, one per line: `stop` stops the server, anything else runs as a command. The checker types these there, and they must work for a player who has left:
+- The checker types console commands; the MSC agent started in `main` reads them and runs each as a command, and `stop` stops the server. Register `game` as a command; do not read standard input yourself. These must work for a player who has left:
   - `game state <player>` replies `<player>: playing`, `<player>: won` or `<player>: lost`, for their current or last round.
   - `game record <player>` replies `<player>: won W, lost L`, counting the rounds they finished since the server started (like `Steve: won 1, lost 0`).
 - The checker starts a fresh server from `build/libs/arena-{scaffoldVersion}.jar` for each test, with no files from your own play.

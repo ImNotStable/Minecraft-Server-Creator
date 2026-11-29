@@ -29,18 +29,14 @@ class GameAgentE2eTest {
 
     /**
      * A one-room test of the check, not a game to ship: spawn at x 0, a 3-high stone wall across the way at x 4, and a
-     * round won by reaching x 10. The game sets adventure mode and op level 4 on join, and reads its console itself as
-     * the game brief asks, so the agent's own console reader runs beside it.
+     * round won by reaching x 10. The game sets adventure mode and op level 4 on join and registers {@code game} as a
+     * command, leaving standard input to the agent's console, as the game brief asks.
      */
     private static String arena(int port) {
         return """
                 package bench.arena;
 
                 import io.github.imnotstable.msc.agent.minestom.MscAgent;
-                import java.io.BufferedReader;
-                import java.io.IOException;
-                import java.io.InputStreamReader;
-                import java.nio.charset.StandardCharsets;
                 import java.util.Map;
                 import java.util.concurrent.ConcurrentHashMap;
                 import net.minestom.server.MinecraftServer;
@@ -96,12 +92,16 @@ class GameAgentE2eTest {
                         });
 
                         Command game = new Command("game");
-                        var what = ArgumentType.Word("what").from("state", "status");
+                        var what = ArgumentType.Word("what").from("state", "record", "status");
                         var name = ArgumentType.Word("player");
                         game.addSyntax((sender, c) -> {
                             String n = c.get(name);
                             if (c.get(what).equals("state")) {
                                 sender.sendMessage(n + ": " + STATE.getOrDefault(n, "unknown"));
+                                return;
+                            }
+                            if (c.get(what).equals("record")) {
+                                sender.sendMessage(n + ": won " + ("won".equals(STATE.get(n)) ? 1 : 0) + ", lost 0");
                                 return;
                             }
                             Player p = MinecraftServer.getConnectionManager().getOnlinePlayerByUsername(n);
@@ -113,28 +113,8 @@ class GameAgentE2eTest {
                         MscAgent.name(world, "world");
                         MscAgent.start();
 
-                        Thread console = new Thread(ArenaServer::console, "arena-console");
-                        console.setDaemon(true);
-                        console.start();
                         server.start("127.0.0.1", %d);
                         System.out.println("Arena ready");
-                    }
-
-                    private static void console() {
-                        var commands = MinecraftServer.getCommandManager();
-                        try (var in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
-                            for (String line; (line = in.readLine()) != null; ) {
-                                if (line.strip().equals("stop")) {
-                                    MinecraftServer.stopCleanly();
-                                    return;
-                                }
-                                String command = line.strip();
-                                MinecraftServer.getSchedulerManager().scheduleNextTick(
-                                        () -> commands.execute(commands.getConsoleSender(), command));
-                            }
-                        } catch (IOException e) {
-                            System.err.println("console closed: " + e.getMessage());
-                        }
                     }
                 }
                 """.formatted(port);
@@ -155,9 +135,10 @@ class GameAgentE2eTest {
                 List.of(java, "-Xmx512M", "-jar", "server.jar"), Integer.toString(port), "Steve",
                 // Straight at the goal, jumping at the wall: a 3-high wall stops it, flat ground would not.
                 List.of("goto 12.5,0.5 jump", "wait 20", "/game status Steve", "wait 20"), null,
-                List.of("game state Steve"),
+                List.of("game state Steve", "game record Steve"),
                 Pattern.compile("Arena ready"),
                 List.of(Pattern.compile("blocked: no progress"), Pattern.compile("(?m)Steve: playing\\s*$"),
+                        Pattern.compile("(?m)Steve: won 0, lost 0\\s*$"),
                         Pattern.compile("Steve: mode ADVENTURE, op 4")),
                 240);
         CheckResult result = check.run(new CheckContext() {
