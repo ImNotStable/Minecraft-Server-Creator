@@ -24,16 +24,17 @@ import java.util.Set;
 /**
  * Offline ballots. Only the four anonymous images and the question go to a judge, in a temporary folder outside the
  * field output (which holds labels and builders). A vote counts only for the exact images and question it judged.
+ * The village and game fields (ADR 0134, ADR 0148) differ only in the question and the second image.
  */
 final class BlindPairs {
     private static final Gson JSON = new Gson();
-    private static final String QUESTION = """
+    static final String VILLAGE_QUESTION = """
             Two villages were built for the same brief on the same land. Inspect both overhead renders
             (A1.png and B1.png) and both eye-level tour sheets (A2.png and B2.png).
             Which village would make an arriving player want to stay? Consider building variety, fit to the land,
             detail and atmosphere. Give one line on each village, then write A or B alone on the last line.
             """;
-    static final String QUESTION_HASH = HexFormat.of().formatHex(sha256().digest(QUESTION.getBytes(StandardCharsets.UTF_8)));
+    static final String QUESTION_HASH = hash(VILLAGE_QUESTION);
     record Ballot(int a, int b, String judge, String id) {}
     /** A saved vote's identity: the ordered pair, its judge, both image fingerprints and the question it answered. */
     private record Key(String a, String b, String judge, String imagesA, String imagesB, String question) {}
@@ -44,12 +45,23 @@ final class BlindPairs {
     }
 
     private final VillageField field;
+    private final String question;
+    private final String questionHash;
+    /** The second image of each review beside render.png: tour.png for villages, eye.png for games. */
+    private final String second;
     final List<Ballot> ballots = new ArrayList<>();
-    /** Per run: SHA-256 of its render.png then tour.png bytes. */
+    /** Per run: SHA-256 of its render.png then second image's bytes. */
     final List<String> fingerprints = new ArrayList<>();
 
     BlindPairs(VillageField field) throws IOException {
+        this(field, VILLAGE_QUESTION, "tour.png");
+    }
+
+    BlindPairs(VillageField field, String question, String second) throws IOException {
         this.field = field;
+        this.question = question;
+        this.second = second;
+        questionHash = hash(question);
         int size = field.runs().size();
         List<Integer> ring = new ArrayList<>();
         List<String> labels = new ArrayList<>();
@@ -59,7 +71,7 @@ final class BlindPairs {
             labels.add(run.label());
             Path dir = review(i);
             MessageDigest hash = sha256();
-            for (String name : List.of("render.png", "tour.png")) {
+            for (String name : List.of("render.png", second)) {
                 try (InputStream stream = Files.newInputStream(dir.resolve(name))) {
                     hash.update(stream.readAllBytes());
                 }
@@ -92,10 +104,14 @@ final class BlindPairs {
                         .findFirst().orElseThrow(() -> new IllegalArgumentException("no independent judge for "
                                 + left.label() + " and " + right.label()));
                 byte[] key = JSON.toJson(List.of(left.label(), right.label(), left.builder(), right.builder(), judge,
-                        fingerprints.get(a), fingerprints.get(b), QUESTION_HASH)).getBytes(StandardCharsets.UTF_8);
+                        fingerprints.get(a), fingerprints.get(b), questionHash)).getBytes(StandardCharsets.UTF_8);
                 ballots.add(new Ballot(a, b, judge, HexFormat.of().formatHex(sha256().digest(key))));
             }
         }
+    }
+
+    private static String hash(String text) {
+        return HexFormat.of().formatHex(sha256().digest(text.getBytes(StandardCharsets.UTF_8)));
     }
 
     private static MessageDigest sha256() {
@@ -112,13 +128,13 @@ final class BlindPairs {
 
     /** Writes fresh packets to a new temporary folder and returns it; assignments.jsonl names each packet's path. */
     Path prepare() throws IOException {
-        Path packets = Files.createTempDirectory("msc-village-packets-");
+        Path packets = Files.createTempDirectory("msc-packets-");
         StringBuilder assignments = new StringBuilder();
         for (Ballot ballot : ballots) {
             Path packet = Files.createDirectory(packets.resolve(ballot.id()));
             copyImages(ballot.a(), "A", packet);
             copyImages(ballot.b(), "B", packet);
-            Files.writeString(packet.resolve("question.txt"), QUESTION);
+            Files.writeString(packet.resolve("question.txt"), question);
             assignments.append(JSON.toJson(Map.of("packet", ballot.id(), "path", packet.toString(),
                     "judge", ballot.judge()))).append('\n');
         }
@@ -134,7 +150,7 @@ final class BlindPairs {
 
     private void copyImages(int index, String side, Path folder) throws IOException {
         Files.copy(review(index).resolve("render.png"), folder.resolve(side + "1.png"));
-        Files.copy(review(index).resolve("tour.png"), folder.resolve(side + "2.png"));
+        Files.copy(review(index).resolve(second), folder.resolve(side + "2.png"));
     }
 
     int[][] wins() throws IOException {
@@ -144,7 +160,7 @@ final class BlindPairs {
             String a = field.runs().get(ballot.a()).label();
             String b = field.runs().get(ballot.b()).label();
             String answer = cache.get(new Key(a, b, ballot.judge(), fingerprints.get(ballot.a()),
-                    fingerprints.get(ballot.b()), QUESTION_HASH));
+                    fingerprints.get(ballot.b()), questionHash));
             Path vote = votes().resolve(ballot.id() + ".json");
             if (Files.exists(vote)) {
                 JsonObject data = voteObject(Files.readString(vote), vote);
@@ -177,7 +193,7 @@ final class BlindPairs {
         Set<Key> requested = new HashSet<>();
         for (Ballot ballot : ballots) {
             requested.add(new Key(field.runs().get(ballot.a()).label(), field.runs().get(ballot.b()).label(), ballot.judge(),
-                    fingerprints.get(ballot.a()), fingerprints.get(ballot.b()), QUESTION_HASH));
+                    fingerprints.get(ballot.a()), fingerprints.get(ballot.b()), questionHash));
         }
         try (BufferedReader reader = Files.newBufferedReader(field.judgements())) {
             for (String line; (line = reader.readLine()) != null;) {

@@ -42,7 +42,7 @@ Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 5/5 (card 
 
 - The benchmark measures what users ask MSC for, a playable game, and leaves the design open, so runs differ in the
   game they make and not only in how closely they follow a spec.
-- Only the play part runs inside `msc-bench run` today. Code and looks need a field step like `msc-bench village`
+- Only the play part runs inside `msc-bench run` today (resolved by [ADR 0148](0148-game-field-step.md)). Code and looks need a field step like `msc-bench village`
   (ADR 0134), not built here: msc-bench may not depend on msc-core (ADR 0004), and core runs source review only inside
   `dev_cycle`, so the field step needs a core tool that reviews source without a build; a Minestom game keeps its world
   in memory, so the screenshots need a source (a renderer over the running jar's world, or the bot's view) chosen

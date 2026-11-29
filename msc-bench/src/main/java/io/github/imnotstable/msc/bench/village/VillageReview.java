@@ -191,7 +191,7 @@ final class VillageReview {
                 + villagers + streets) * 2 / 3);
     }
 
-    private static String text(JsonArray content) {
+    static String text(JsonArray content) {
         StringBuilder text = new StringBuilder();
         for (JsonElement element : content) {
             JsonObject part = element.getAsJsonObject();
@@ -202,7 +202,7 @@ final class VillageReview {
         return text.toString().stripTrailing();
     }
 
-    private static void image(JsonArray content, Path path) throws IOException {
+    static void image(JsonArray content, Path path) throws IOException {
         for (JsonElement element : content) {
             JsonObject part = element.getAsJsonObject();
             if ("image".equals(part.get("type").getAsString()) && "image/png".equals(part.get("mimeType").getAsString())) {

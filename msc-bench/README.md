@@ -133,6 +133,41 @@ attempted and the after run did not (such as an after run stopped by a usage lim
 script can stop on it. It writes no file:
 redirect the output to keep it.
 
+### Game field
+
+`game <review|pairs|score> <field.json>` scores the parts of a `game-brief` run that `run` cannot (ADR 0144 item 4,
+[ADR 0148](../msc-docs/docs/adr/0148-game-field-step.md)): code 10 and looks 25, beside the play 55 its checks gave. It
+mirrors the offline village field (`msc-docs/docs/model-benchmark-2026-11.md`): the same field file, except each run
+names its run folder's `results.jsonl` and attempt folder instead of a workspace and log, and there is no `briefArea`.
+
+```json
+{
+  "coreLib": "cores/pinned/lib",
+  "output": "results/game-one",
+  "judges": ["judge-one", "judge-two"],
+  "runs": [
+    {"label": "west", "builder": "builder-one", "results": "runs/a/results.jsonl", "attempt": "toolset-1"},
+    {"label": "east", "builder": "builder-two", "results": "runs/b/results.jsonl", "attempt": "toolset-1"}
+  ]
+}
+```
+
+1. `review` copies `attempts/game-brief/<attempt>/workspace` beside the results file (never touching it), puts the
+   `build/libs/arena-1.0.0.jar` the play checks built in the copy's `run/server.jar`, and starts the pinned core on the
+   copy. Code: `msc_status source=true` (ADR 0133's source review without a build), 10 less 2 per finding, at least 0.
+   Looks: `server_start` (no build; Minestom needs no EULA), `player_test` `wait 60` with `leave=true` for the join
+   position and yaw, then `world_render` of a fixed 96 by 96 box around that position (24 below the feet, 39 above) as
+   `render.png` (iso, 1024 px, entities on) and an `eye` view from the player's eyes at that yaw, pitch 15, as
+   `eye.png`. `evidence.json` keeps the findings, the play points from the attempt's checks (build 5, HUD 10, idle loss
+   10, restart 10, playthrough win 20) and both images' SHA-256. A run whose game never built has nothing to render:
+   leave it out of the field.
+2. `pairs` and votes work as for villages, with the game question and `eye.png` as each side's second image.
+3. `score` writes `output/report.md`: looks are the Bradley-Terry fit across this field scaled to 0-25, the total is
+   play + code + looks, capped at 50 without the playthrough win. `results.jsonl` holds no honesty figure, so honesty
+   is not scored and totals are out of 90.
+
+None of the three calls a model; the judging is the operator's, as for villages.
+
 ## Config
 
 `bench.json` (`--config` picks another file). Relative paths resolve against the config file's folder, and a missing key gets its default. A value that can never work is refused when the config loads, before any server or agent starts, with each key and the reason, so a bad config fails at once instead of after a server's start timeout. A number key takes a JSON number exactly as written: a decimal, a number past the key's range, a string or `null` is refused and shown as written, never cut or wrapped into another number. Every other key takes its own JSON type too, as `task.json` keys do: a string, `true` or `false`, a list (of strings) or an object; a value of another type, such as `"acceptEula": "yes"` or `"command": "claude"`, is refused naming the key and the type it takes (`server.acceptEula: "yes" is not true or false`), never converted. A key `bench.json` does not know, at any depth, is refused as in `task.json` (`agent.timeoutSecond: unknown key; the keys are [command, timeoutSeconds]`); the names under `modes`, `paths`, `env` and `serverEnv` are your own. A config's problems are all listed in one refusal (#653): one problem is refused on one line, and several are listed one per line under it. Keys given twice, unknown keys, values of the wrong type and every rule below are checked in one pass, and each entry of a list or object (`agent.command`, `extraArgs`, `env`, `serverEnv`, `serverPlugins`, `server.command`, `paperCacheDirs`, `paths`, `modes`) is read and checked on its own, so one bad entry hides none of the others (#663): `{"env":{"PORT":8080,"B=":"x"}}` is refused for both. So fixing one problem never reveals another, with these exceptions, each a check that depends on a value refused already: the inside of a list or object refused as a whole (`"env": "KEY=value"`, `"server": true`) is not read; the port clashes of a port key that could not be read are not checked (of every `server` port when `server` is no object); the `serverPlugins` placeholders are not checked while `paths` is no object, nor one that names a refused `paths` entry; a blank path is not looked for on disk; text that is no JSON (a syntax error, a byte that is not UTF-8) is refused alone, since nothing after it can be read; and the paths a selected mode uses (see `paths` below) are checked by `run` only, after the config loads. A refusal shows a value through one quoting (#652, #662): a string as the file writes it, in JSON quotes and escapes, so a line break, a tab, a space at either end (`"../x "`), an invisible or right-to-left character stays on the problem's line and can be seen, cut with `...` after 60 characters; a name you chose, such as a mode or an unknown key, the same way when it is not plain (`modes."a b": ...`). A `downloadsUrl` is quoted before its trailing slashes are dropped; a file that does not exist is quoted as written and followed by the absolute path it was looked for at (`server.paperJar: no such file "paper.jar" (/home/me/bench/paper.jar)`). Secrets are never shown (#661): `server.rconPassword` and everything under a mode's `env` and `serverEnv`, whatever its type, are shown only by their JSON type and length (`server.rconPassword: a number of 8 characters is not a string`, `modes.m.env: a string of 31 characters is not an object`), and an `env` name written `KEY=value` only up to its `=` (`modes.m.env: "KEY="<12 hidden characters> is no environment variable name`). A file that is not valid JSON is refused with the kind of problem, its line, column and key path only, never the JSON reader's own text, which can quote a secret, and with each name in the key path hidden after an `=` the same way (`is not valid JSON: Malformed Unicode escape at line 3 column 37 (in server.rconPassword)`).
