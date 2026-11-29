@@ -41,9 +41,13 @@ public final class GameObjectives {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final Pattern LINE = Pattern.compile("^\\s*(?:[-*]|\\d+[.)])?\\s*([^:\\n]{1,40}):\\s*(.+)$");
     private static final Pattern SCORE = Pattern.compile("(\\S+)\\s+([^\\s<>=]+)\\s*(>=|<=|=|>|<)\\s*(-?\\d+)");
+    /** A check for one bot: "Ann: region ...", as a player_test action line names its bot. */
+    private static final Pattern BY_BOT = Pattern.compile("([A-Za-z0-9_]{3,16}):\\s*(.+)");
     private static final Pattern SCORE_ANSWER = Pattern.compile("has (-?\\d+) \\[");
     private static final String CHECKS = "region x,y,z x,y,z [world], block x,y,z id[props] [world], item id, "
-            + "or score objective holder >=N (holder @bot is the test player)";
+            + "or score objective holder >=N (holder @bot is the test player); \"Name: check\" holds only for that bot";
+    private static final String ALREADY = "already met before this run, so this run did not do it: reset it, then "
+            + "play it";
     static final String REOPENED = "reached before the last code change";
 
     /**
@@ -67,7 +71,7 @@ public final class GameObjectives {
         }
     }
 
-    /** What a check needs from the game after a {@code player_test} run. */
+    /** What a check needs from the game after a {@code player_test} run: one per bot that played it. */
     public interface Probe {
         /** The test player's name, for {@code @bot}. */
         String player();
@@ -233,9 +237,11 @@ public final class GameObjectives {
 
     /**
      * Before a player_test run: the objectives whose block, item or score check the game already meets. The run cannot
-     * count those, since blocks, scores and the bot's inventory carry over between runs and past a code change.
+     * count those, since blocks, scores and the bots' inventories carry over between runs and past a code change. A
+     * check any bot may meet is kept per bot ("name@bot"), so one bot that met it before does not hide another that
+     * meets it in this run.
      */
-    public Set<String> metBefore(Probe probe) {
+    public Set<String> metBefore(List<Probe> probes) {
         Data data = readQuietly();
         Set<String> met = new HashSet<>();
         if (data == null) {
@@ -243,8 +249,17 @@ public final class GameObjectives {
         }
         for (Objective o : data.objectives()) {
             try {
-                Check check = parse(o.check(), probe.world());
-                if (!(check instanceof InRegion) && check.miss(probe) == null) {
+                Check check = parse(o.check(), probes.getFirst().world());
+                if (check.base() instanceof InRegion) {
+                    continue;
+                }
+                if (anyBot(check)) {
+                    for (Probe p : probes) {
+                        if (check.miss(p) == null) {
+                            met.add(perBot(o.name(), p));
+                        }
+                    }
+                } else if (miss(check, probes) == null) {
                     met.add(o.name());
                 }
             } catch (Exception e) {
@@ -254,13 +269,23 @@ public final class GameObjectives {
         return met;
     }
 
+    /** True for a check any bot of the run may meet on its own: one that names no bot and depends on the bot. */
+    private static boolean anyBot(Check check) {
+        return check.perBot() && !(check instanceof ByBot);
+    }
+
+    private static String perBot(String objective, Probe probe) {
+        return objective + "@" + probe.player().toLowerCase(Locale.ROOT);
+    }
+
     /**
      * After a player_test run: checks each objective against the game, records the ones reached (one in
      * {@code metBefore}, from {@link #metBefore}, is not: this run did not change it), and runs the walk check for each
      * region. Returns lines for the result; empty when no objectives were declared. The game is probed outside the
      * lock, which covers only the merge and the write, so msc_status and dev_cycle do not wait on the walks.
      */
-    public String record(Probe probe, Set<String> metBefore) {
+    public String record(List<Probe> probes, Set<String> metBefore) {
+        Probe probe = probes.getFirst(); // world, blocks, console and walks are the same for every bot
         Data data = readQuietly();
         if (data == null || data.objectives().isEmpty()) {
             return "";
@@ -276,15 +301,19 @@ public final class GameObjectives {
             Check check = parse(o.check(), probe.world());
             String miss;
             try {
-                miss = check.miss(probe);
+                // Only bots that did not meet it before the run can reach it in this run.
+                List<Probe> fresh = anyBot(check) ? probes.stream()
+                        .filter(p -> !metBefore.contains(perBot(o.name(), p))).toList() : probes;
+                String now = fresh.isEmpty() ? ALREADY : miss(check, fresh);
+                miss = now != null && fresh.size() < probes.size() ? ALREADY : now;
             } catch (Exception e) {
                 miss = "could not check: " + e.getMessage();
             }
             if (miss == null && metBefore.contains(o.name())) {
-                miss = "already met before this run, so this run did not do it: reset it, then play it";
+                miss = ALREADY;
             }
             String walk = o.walk();
-            if (spawn != null && check instanceof InRegion r) {
+            if (spawn != null && check.base() instanceof InRegion r) {
                 if (!r.region().world().equals(spawnWorld)) {
                     walk = null; // spawn is in another world: nothing to walk from
                 } else {
@@ -358,8 +387,55 @@ public final class GameObjectives {
     }
 
     /** A check the agent picked; {@code miss} is null when the game meets it, else what the bot found. */
-    sealed interface Check permits InRegion, HasItem, BlockIs, Score {
+    sealed interface Check permits InRegion, HasItem, BlockIs, Score, ByBot {
         String miss(Probe probe) throws Exception;
+
+        /** The check without a bot's name. */
+        default Check base() {
+            return this;
+        }
+
+        /** True when the answer depends on which bot is asked; else the first one is asked alone. */
+        default boolean perBot() {
+            return true;
+        }
+    }
+
+    /**
+     * Null when the bots of a run meet {@code check}: one named bot must meet it itself, else any bot that played.
+     * Otherwise the first bot's miss.
+     */
+    static String miss(Check check, List<Probe> probes) throws Exception {
+        if (check instanceof ByBot b) {
+            for (Probe p : probes) {
+                if (p.player().equalsIgnoreCase(b.bot())) {
+                    return b.check().miss(p);
+                }
+            }
+            return b.bot() + " did not play this run";
+        }
+        String first = null;
+        for (Probe p : check.perBot() ? probes : probes.subList(0, 1)) {
+            String miss = check.miss(p);
+            if (miss == null) {
+                return null;
+            }
+            first = first == null ? miss : first;
+        }
+        return first;
+    }
+
+    /** A check only {@code bot} can meet. */
+    record ByBot(String bot, Check check) implements Check {
+        @Override
+        public String miss(Probe probe) throws Exception {
+            return check.miss(probe);
+        }
+
+        @Override
+        public Check base() {
+            return check;
+        }
     }
 
     record InRegion(Region region) implements Check {
@@ -385,6 +461,11 @@ public final class GameObjectives {
 
     record BlockIs(String world, BlockPos pos, String id, List<String> props) implements Check {
         @Override
+        public boolean perBot() {
+            return false;
+        }
+
+        @Override
         public String miss(Probe probe) throws Exception {
             String state = String.valueOf(probe.block(world, pos));
             List<String> has = GameObjectives.props(state);
@@ -394,6 +475,11 @@ public final class GameObjectives {
     }
 
     record Score(String objective, String holder, String op, int value) implements Check {
+        @Override
+        public boolean perBot() {
+            return holder.equals("@bot");
+        }
+
         @Override
         public String miss(Probe probe) throws Exception {
             String who = holder.equals("@bot") ? probe.player() : holder;
@@ -416,6 +502,15 @@ public final class GameObjectives {
 
     /** Reads a check; {@code world} is used when the check names none. */
     static Check parse(String check, String world) {
+        Matcher bot = BY_BOT.matcher(check.strip());
+        if (bot.matches()) {
+            Check one = parse(bot.group(2), world);
+            if (!one.perBot() || one instanceof ByBot) {
+                throw new IllegalArgumentException("\"" + check + "\": a bot's name fits region, item and score @bot "
+                        + "checks; this one is the same whichever bot plays");
+            }
+            return new ByBot(bot.group(1), one);
+        }
         String[] w = check.strip().split("\\s+", 2);
         String kind = w[0].toLowerCase(Locale.ROOT);
         String rest = w.length > 1 ? w[1].strip() : "";
