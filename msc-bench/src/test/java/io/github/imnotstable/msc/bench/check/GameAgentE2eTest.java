@@ -50,6 +50,7 @@ class GameAgentE2eTest {
                 import net.minestom.server.entity.GameMode;
                 import net.minestom.server.entity.Player;
                 import net.minestom.server.event.player.AsyncPlayerConfigurationEvent;
+                import net.minestom.server.event.player.PlayerDisconnectEvent;
                 import net.minestom.server.event.player.PlayerMoveEvent;
                 import net.minestom.server.event.player.PlayerSpawnEvent;
                 import net.minestom.server.instance.InstanceContainer;
@@ -86,6 +87,8 @@ class GameAgentE2eTest {
                             p.setPermissionLevel(4);
                             STATE.put(p.getUsername(), "playing");
                         });
+                        events.addListener(PlayerDisconnectEvent.class, e -> System.out.printf(
+                                "%%s left at x %%.2f%%n", e.getPlayer().getUsername(), e.getPlayer().getPosition().x()));
                         events.addListener(PlayerMoveEvent.class, e -> {
                             if (e.getNewPosition().x() >= 10) {
                                 STATE.replace(e.getPlayer().getUsername(), "playing", "won");
@@ -151,7 +154,8 @@ class GameAgentE2eTest {
         PlayerCheck check = new PlayerCheck("wall e2e", "build/libs/arena-" + Workspaces.SCAFFOLD_VERSION + ".jar",
                 List.of(java, "-Xmx512M", "-jar", "server.jar"), Integer.toString(port), "Steve",
                 // Straight at the goal, jumping at the wall: a 3-high wall stops it, flat ground would not.
-                List.of("goto 12.5,0.5 jump", "wait 20"), null, List.of("game state Steve", "game status Steve"),
+                List.of("goto 12.5,0.5 jump", "wait 20", "/game status Steve", "wait 20"), null,
+                List.of("game state Steve"),
                 Pattern.compile("Arena ready"),
                 List.of(Pattern.compile("blocked: no progress"), Pattern.compile("(?m)Steve: playing\\s*$"),
                         Pattern.compile("Steve: mode ADVENTURE, op 4")),
