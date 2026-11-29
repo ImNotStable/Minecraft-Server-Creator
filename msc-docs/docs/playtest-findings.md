@@ -182,7 +182,8 @@ downloaded with a matching SHA-1. 32 calls, 4,645 result tokens in total; the te
 9. **`dev_cycle` said "no agent connected"** once on a fast restart although the agent connected a moment later
    (the next `pack` call reached it). Fixed (#53: the start waits a little for an expected agent, `ServerManager.java:387`).
 10. **The `dev_cycle` failure output printed whole `ItemStack` dumps** (3,239 characters for two failed asserts).
-    Open, for R9.
+    Fixed (proposal 47): a failed object assert shows both values from their first difference and says where, and
+    any other line over 300 characters is cut in the middle, so every failed test's name stays in the budget.
 
 Not checked: how the pack looks in a real client (needs the owner's client).
 
