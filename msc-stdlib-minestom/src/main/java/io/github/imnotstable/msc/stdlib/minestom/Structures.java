@@ -91,12 +91,12 @@ public final class Structures {
             throw new IOException(file.getFileName() + " is not a Sponge schematic (size " + sx + "x" + sy + "x" + sz
                     + ", " + data.length + " bytes of block data)");
         }
-        // Indices are dense in files core and WorldEdit write; a gap is tolerated, an index past the cells is not.
+        // Indices are dense in files core and WorldEdit write; a gap is tolerated, an index past every state is not.
         int max = -1;
         for (String state : paletteTag.keySet()) {
             max = Math.max(max, paletteTag.getInt(state, -1));
         }
-        Block[] palette = new Block[Math.min(max + 1, (int) volume)];
+        Block[] palette = new Block[Math.min(max + 1, Block.statesCount())];
         for (String state : paletteTag.keySet()) {
             int index = paletteTag.getInt(state, -1);
             Block block = Block.fromState(state);
