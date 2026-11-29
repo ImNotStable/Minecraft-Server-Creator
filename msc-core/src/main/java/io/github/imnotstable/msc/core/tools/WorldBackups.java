@@ -120,7 +120,8 @@ public final class WorldBackups {
     private String rollback(String name) throws IOException, InterruptedException {
         server.checkNoOtherSession();
         Backups.Backup target = backups.find(name);
-        if (!server.running() && hub.current() != null) {
+        // Its agent may outlive a server this session just stopped by a moment: only one that stays is another's.
+        if (!server.running() && hub.current() != null && !hub.awaitGone(Duration.ofSeconds(5))) {
             throw new ToolException("the connected server was not started by this session; stop it, then roll back");
         }
         // Stopped first: every platform saves its world on stop (Minestom only then), so the copy of the current
