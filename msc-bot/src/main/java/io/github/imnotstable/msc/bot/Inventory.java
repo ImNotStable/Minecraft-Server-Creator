@@ -40,6 +40,8 @@ final class Inventory {
     private int screenSize = -1;
     private ItemStack[] screenItems = new ItemStack[0];
     private List<String> trades = List.of();
+    /** Whether the server has sent the player's whole inventory (container 0) yet; it does a tick or so after a join. */
+    private boolean contentsSeen;
 
     Inventory(Items items) {
         this.items = items;
@@ -51,6 +53,7 @@ final class Inventory {
             case ClientboundContainerSetContentPacket p -> {
                 stateId = p.getStateId();
                 if (p.getContainerId() == 0) {
+                    contentsSeen = true;
                     System.arraycopy(p.getItems(), 0, own, 0, Math.min(SIZE, p.getItems().length));
                 } else if (p.getContainerId() == screenId) {
                     screenItems = p.getItems().clone();
@@ -206,6 +209,10 @@ final class Inventory {
             out.add(empty(own[HOTBAR + i]) ? "" : items.describe(own[HOTBAR + i]));
         }
         return out;
+    }
+
+    synchronized boolean contentsSeen() {
+        return contentsSeen;
     }
 
     synchronized int held() {

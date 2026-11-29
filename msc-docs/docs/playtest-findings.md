@@ -226,10 +226,11 @@ three times, and progress was lost on every reconnect.
 8. **`api_class` misses constants from package-private interfaces.** `Attribute.MAX_HEALTH` lives in the
    package-private `Attributes`, so neither `api_class Attribute` nor `api_class Attributes` shows it. Open.
 9. **`build_batch line ... w=2` is one block wide on a diagonal.** Open; fills were used instead.
-10. **`player_test` details.** Open, small: `inventory` right after joining shows an empty hotbar (the kit arrives a
-    tick later); `goto` keeps walking after the server teleports the player and reports a server teleport as a fall;
-    `tp` is sent as a vanilla command, which Minestom does not have; death messages show translation keys
-    (`death.attack.mob`); health can read -1.0.
+10. **`player_test` details.** Open, small: `goto` keeps walking after the server teleports the player and reports a
+    server teleport as a fall; `tp` is sent as a vanilla command, which Minestom does not have. Fixed (proposal 43):
+    `inventory` and `hud` right after a join wait up to 20 ticks for the kit (else `inventory: none sent yet`); death
+    and other translations read from the user's own client jar (`MSC_CLIENT_JAR`), else the key and its arguments;
+    health reads `not sent yet` before the server sends any, and a negative one is marked as the server's.
 11. **Template still open from Emberwright, confirmed:** `GameConfigTest` fails with "Should have been bound" as soon
     as the kit has a custom item; it had to become an `@EnvTest` with an `Env` parameter.
 12. **Small.** `server_logs` shows the cloud's `Picked up JAVA_TOOL_OPTIONS` line; `server_setup mode=game` is ignored

@@ -1,5 +1,17 @@
 package io.github.imnotstable.msc.bot;
 
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.TranslatableComponent;
@@ -8,16 +20,60 @@ import net.kyori.adventure.text.event.ClickEvent;
 
 /**
  * Chat components as plain text: literal text as is, the chat translations as the client shows them, other
- * translatable text as its key and arguments.
+ * translatable text from the client's own language file when MSC_CLIENT_JAR names the user's client jar, else as its
+ * key and arguments.
  */
 final class Text {
+    private static final String LANG_FILE = "assets/minecraft/lang/en_us.json";
+    private static final Pattern FORMAT = Pattern.compile("%(?:(\\d+)\\$)?([sd%])");
+    /** The client's English texts, read once from the user's own jar at run time: nothing from Mojang is shipped. */
+    private static volatile Map<String, String> lang;
+
     /** The client's English text of the chat translations, which every platform's chat should read alike. */
-    private static final java.util.Map<String, String> CHAT = java.util.Map.of(
+    private static final Map<String, String> CHAT = Map.of(
             "chat.type.text", "<%s> %s",
             "chat.type.announcement", "[%s] %s",
             "chat.type.emote", "* %s %s");
 
     private Text() {
+    }
+
+    private static Map<String, String> lang() {
+        Map<String, String> l = lang;
+        if (l == null) {
+            // shortcut: read straight from the environment like WorldTools.renderer; move both to CoreConfig together.
+            String jar = System.getenv("MSC_CLIENT_JAR");
+            l = jar == null || jar.isBlank() ? Map.of() : readLang(Path.of(jar));
+            lang = l;
+        }
+        return l;
+    }
+
+    /** Use these texts instead of the client jar's (tests). */
+    static void useLang(Map<String, String> texts) {
+        lang = texts;
+    }
+
+    /** The English language file of a client jar; empty when the jar or the file is missing or unreadable. */
+    static Map<String, String> readLang(Path jar) {
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            ZipEntry entry = zip.getEntry(LANG_FILE);
+            if (entry == null) {
+                return Map.of();
+            }
+            try (Reader in = new InputStreamReader(zip.getInputStream(entry), StandardCharsets.UTF_8)) {
+                Map<String, String> read = new Gson().fromJson(in, new TypeToken<Map<String, String>>() { }.getType());
+                return read == null ? Map.of() : Map.copyOf(read);
+            }
+        } catch (IOException | RuntimeException e) {
+            return Map.of(); // no readable jar: keys and arguments, as without one
+        }
+    }
+
+    /** The client's text for a translation, else null; a server's fallback text counts only for a key it lacks. */
+    private static String format(TranslatableComponent t) {
+        String text = lang().get(t.key());
+        return text != null || t.fallback() != null ? text : CHAT.get(t.key());
     }
 
     static String plain(Component c) {
@@ -29,7 +85,7 @@ final class Text {
      * have, so a bare key such as {@code entity.minecraft.villager.farmer} becomes its last part, "Farmer".
      */
     static String title(Component c) {
-        if (c instanceof TranslatableComponent t && t.fallback() == null && c.children().isEmpty()) {
+        if (c instanceof TranslatableComponent t && t.fallback() == null && format(t) == null && c.children().isEmpty()) {
             String key = t.key();
             String word = key.substring(key.lastIndexOf('.') + 1).replace('_', ' ');
             return word.isEmpty() ? key : Character.toUpperCase(word.charAt(0)) + word.substring(1);
@@ -75,15 +131,25 @@ final class Text {
     private static void append(Component c, StringBuilder out) {
         if (c instanceof TextComponent t) {
             out.append(t.content());
-        } else if (c instanceof TranslatableComponent t && CHAT.containsKey(t.key()) && t.fallback() == null) {
-            // Chat lines some servers (Minestom) send as translations: render them as the client does.
-            String[] parts = CHAT.get(t.key()).split("%s", -1);
-            for (int i = 0; i < parts.length; i++) {
-                out.append(parts[i]);
-                if (i < parts.length - 1 && i < t.arguments().size()) {
-                    append(t.arguments().get(i).asComponent(), out);
+        } else if (c instanceof TranslatableComponent t && format(t) != null) {
+            // Rendered as the client does: chat lines some servers (Minestom) send as translations, death messages.
+            String text = format(t);
+            Matcher m = FORMAT.matcher(text);
+            int next = 0;
+            int at = 0;
+            while (m.find()) {
+                out.append(text, at, m.start());
+                if (m.group().equals("%%")) {
+                    out.append('%');
+                } else {
+                    int i = m.group(1) != null ? Integer.parseInt(m.group(1)) - 1 : next++;
+                    if (i < t.arguments().size()) {
+                        append(t.arguments().get(i).asComponent(), out);
+                    }
                 }
+                at = m.end();
             }
+            out.append(text.substring(at));
         } else if (c instanceof TranslatableComponent t) {
             String fallback = t.fallback();
             out.append(fallback != null ? fallback : t.key());

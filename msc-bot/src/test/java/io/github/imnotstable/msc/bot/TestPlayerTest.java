@@ -31,6 +31,8 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.Clientbound
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.player.ClientboundPlayerPositionPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.player.ClientboundSetHealthPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.border.ClientboundInitializeBorderPacket;
+import org.geysermc.mcprotocollib.protocol.data.game.item.ItemStack;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.inventory.ClientboundContainerSetContentPacket;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -506,5 +508,42 @@ class TestPlayerTest {
         assertThat(p.timeLine(0L, -1, true)).isEqualTo(unknown);
         p.receive(new ClientboundSetTimePacket(40, Map.of())); // the first one came during the call: still no start
         assertThat(p.timeLine(0L, -1, true)).isEqualTo(unknown);
+    }
+
+    @Test
+    void inventoryRightAfterAJoinWaitsForTheKit() throws InterruptedException {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+        p.receive(login("minecraft:overworld"));
+        p.receive(teleport(0.5, 1, 0.5));
+        Script.Step inventory = Script.parse("inventory");
+        p.begin(inventory);
+        for (int i = 0; i < 3; i++) {
+            p.tick();
+        }
+        assertThat(inventory.resultNow()).as("inventory reported before the join kit came").isNull();
+        ItemStack[] kit = new ItemStack[46];
+        kit[36] = new ItemStack(1, 1);
+        p.receive(new ClientboundContainerSetContentPacket(0, 1, kit, null));
+        p.tick();
+        assertThat(inventory.resultNow()).contains("hotbar: 1 stone");
+    }
+
+    @Test
+    void inventoryAfterAJoinWithNoContentsSaysNoneSent() throws InterruptedException {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+        p.receive(login("minecraft:overworld"));
+        p.receive(teleport(0.5, 1, 0.5));
+        assertThat(Players.drive(p, Script.parse("inventory"), 40))
+                .contains("inventory: none sent yet (20 ticks after join)");
+    }
+
+    @Test
+    void healthIsReportedOnlyOnceTheServerSentIt() throws InterruptedException {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+        assertThat(p.status()).contains("health not sent yet");
+        p.receive(new ClientboundSetHealthPacket(15, 20, 5));
+        assertThat(p.status()).contains("health 15.0, food 20");
+        p.receive(new ClientboundSetHealthPacket(-1, 20, 5));
+        assertThat(p.status()).contains("health -1.0 (below 0: the server sent it)");
     }
 }

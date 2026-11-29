@@ -204,8 +204,8 @@ final class Script {
                     return ran == null ? "no clickable chat text has \"" + what + "\"" : "clicked " + ran;
                 }, 10);
             }
-            case "inventory" -> once(line, p -> "\n" + indent(p.inventoryReport()), 0);
-            case "hud" -> once(line, p -> "\n" + indent(p.hudReport()), 0);
+            case "inventory" -> afterKit(line, p -> "\n" + indent(p.inventoryReport()));
+            case "hud" -> afterKit(line, p -> "\n" + indent(p.hudReport()));
             case "view" -> once(line, p -> {
                 p.screen();
                 return "captured; its image and line follow the report";
@@ -281,6 +281,25 @@ final class Script {
     }
 
     /** An action done at once, then a few ticks of waiting so its effects show up in the report. */
+    /** A report that, right after a join, first waits for the join kit: the inventory comes a tick or so later. */
+    private static Step afterKit(String text, Act act) {
+        return new Step(text) {
+            @Override
+            void start(TestPlayer p) {
+                super.start(p);
+                check(p);
+            }
+
+            @Override
+            boolean check(TestPlayer p) {
+                if (!p.awaitingKit() && resultNow() == null) {
+                    finish(act.run(p));
+                }
+                return super.check(p);
+            }
+        };
+    }
+
     private static Step once(String text, Act act, int settleTicks) {
         return new Step(text) {
             private String done;
@@ -429,7 +448,7 @@ final class Script {
         private String missed(TestPlayer p) {
             List<String> parts = new java.util.ArrayList<>();
             switch (kind) {
-                case "health", "dead" -> parts.add(String.format(Locale.ROOT, "health %.1f", p.health()));
+                case "health", "dead" -> parts.add(p.healthText());
                 case "near" -> parts.add(String.format(Locale.ROOT, "at %.1f,%.1f,%.1f, %.1f blocks away", p.body.x,
                         p.body.y, p.body.z, distance(p)));
                 case "actionbar" -> parts.add("actionbar " + quoted(p.hud().actionBar()));
