@@ -27,7 +27,7 @@ FEEDBACK
 FAIRNESS
 - The same rules for every player: the same start, kit and spawn safety; no position or join order that wins by itself.
 - Losing comes from a choice or a miss the player could have avoided, never from hidden rules, random kills or lag. Randomness changes the situation, not the result.
-- Decide the group sizes the game supports (solo, the smallest group, the largest) and what changes: teams, spawn count, arena size, the minimum to start. Say what happens when a player leaves mid round.
+- Decide the group sizes the game supports (solo, the smallest group, the largest) and what changes: teams, spawn count, arena size, the minimum to start. Say what happens when a player leaves mid round. Keep a leaving player's round under their UUID: a player who rejoins is a new Player object.
 - Nothing a player can do breaks the game for others: spawn camping, leaving to dodge a loss, blocks placed or broken where they should not be.
 
 DECLARE OBJECTIVES FIRST
@@ -66,4 +66,4 @@ SOURCE REVIEW (dev_cycle lists findings after the open reviews; each names its f
 - Blocking on the tick thread: Thread.sleep, HTTP, database or file reads in an event handler or a tick task freeze the server. Run them async (Paper runTaskAsynchronously, Folia getAsyncScheduler, CompletableFuture elsewhere) and apply the result on the server thread.
 - Leaks: register listeners once at startup, never in a join handler. Start one repeating task for all players or cancel the handle on quit; shut down every Timer or executor you create when the plugin or mod stops (Paper cancels its own scheduler tasks on disable).
 - Commands that change the world (blocks, time, weather, explosions, game mode, console commands) need a permission check: hasPermission and plugin.yml on Paper, .requires on Brigadier, a condition on Minestom.
-- The checks are patterns: a finding you have reason to keep is fine: put `// msc-review-ok: <check>` (blocking, listener-leak, task-leak, permission or state) in that file, with the reason, and it drops off the list; fix the rest and dev_cycle again.
+- The checks are patterns: a finding you have reason to keep is fine: put `// msc-review-ok: <check>` (blocking, listener-leak, task-leak, permission, state or player-key) in that file, with the reason, and it drops off the list; fix the rest and dev_cycle again.
