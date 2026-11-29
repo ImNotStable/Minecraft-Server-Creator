@@ -12,6 +12,22 @@ class OpenReviewsTest {
             + "region again";
 
     @Test
+    void textureReviewsAreListedAndCountedButNeverHoldTheGate() {
+        OpenReviews open = new OpenReviews();
+        assertThat(open.count()).isEmpty();
+        for (String name : new String[] {"a", "b", "c", "d"}) {
+            open.recordTexture("assets/msc/textures/item/" + name + ".png", java.util.List.of("speckle 40%"));
+        }
+        assertThat(open.count()).startsWith("4 texture or pack reviews still failing");
+        assertThat(open.line()).contains("item/a.png: speckle 40%");
+        assertThat(open.gate(Region.of("msc:a", 0, 60, 0, 10, 70, 10))).isNull();
+        open.replaceTextures(java.util.Map.of("assets/msc/textures/item/b.png", java.util.List.of("flat fill 90%")));
+        assertThat(open.count()).startsWith("1 texture or pack review still failing");
+        open.recordTexture("assets/msc/textures/item/b.png", java.util.List.of());
+        assertThat(open.line()).isEmpty();
+    }
+
+    @Test
     void aFailedReviewStaysListedUntilTheSameRegionPasses() {
         OpenReviews open = new OpenReviews();
         Region hut = Region.of("msc:a", 0, 60, 0, 10, 70, 10);
