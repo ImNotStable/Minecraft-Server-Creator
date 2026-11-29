@@ -8,6 +8,9 @@ import net.kyori.adventure.text.Component;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.player.ClientboundSetHealthPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetTitleTextPacket;
+import org.cloudburstmc.math.vector.Vector3i;
+import org.geysermc.mcprotocollib.protocol.data.game.entity.metadata.GlobalPos;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundSetDefaultSpawnPositionPacket;
 import org.junit.jupiter.api.Test;
 
 /** until ends on the first tick its condition holds, else reports what the screen showed instead. */
@@ -63,5 +66,15 @@ class UntilTest {
         TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
         assertThat(drive(p, Script.parse("wait 5000"), 1300)).isEqualTo(
                 "waited 60.0s, cut from 5000 ticks: wait is at most 1200; for a timer use until");
+    }
+
+    /** For player_test fresh=true: where the world spawn is, as the server told the client. */
+    @Test
+    void keepsTheWorldSpawnTheServerSends() {
+        TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        assertThat(p.worldSpawn()).isNull();
+        p.receive(new ClientboundSetDefaultSpawnPositionPacket(new GlobalPos(net.kyori.adventure.key.Key.key("minecraft:overworld"),
+                Vector3i.from(3, -60, -4)), 0, 0));
+        assertThat(p.worldSpawn()).isEqualTo("3,-60,-4 minecraft:overworld");
     }
 }

@@ -71,6 +71,7 @@ import org.geysermc.mcprotocollib.protocol.data.game.PlayerListEntryAction;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.metadata.EntityMetadata;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundChunkBatchFinishedPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundGameEventPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundSetDefaultSpawnPositionPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetActionBarTextPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetSubtitleTextPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetTitleTextPacket;
@@ -205,6 +206,7 @@ public final class TestPlayer implements Bot {
     private long heardAtStep;
     private long heardAtPreviousStep;
     private long deaths;
+    private volatile String worldSpawn;
     private long serverMoves;
 
     private TestPlayer(String name, BlockSource blocks, RoutePlanner planner, WorldLocator locator,
@@ -620,6 +622,11 @@ public final class TestPlayer implements Bot {
         return inventory.carried();
     }
 
+    @Override
+    public String worldSpawn() {
+        return worldSpawn;
+    }
+
     private void sendInput(Physics.Input in) {
         boolean sprint = in.sprint() && in.forward() > 0;
         if (sprint != sprinting) {
@@ -956,6 +963,8 @@ public final class TestPlayer implements Bot {
                 }
             }
             case ClientboundGameEventPacket p -> gameEvent(p);
+            case ClientboundSetDefaultSpawnPositionPacket p -> worldSpawn = p.getGlobalPos().getX() + ","
+                    + p.getGlobalPos().getY() + "," + p.getGlobalPos().getZ() + " " + p.getGlobalPos().getDimension().asString();
             case ClientboundRespawnPacket p -> {
                 boolean wasDead;
                 synchronized (this) {
