@@ -93,12 +93,8 @@ class PlayedScriptTest {
 
     @Test
     void aQuickWinFailsTheMinimumPlayTimeEvenPaddedWithWaits() {
-        String quick = "forward 100: moved 21.60 blocks
-until chat Score: you win: seen at tick 4 (0.2s)
-";
-        String padded = "wait 1200: waited 60.0s
-wait 1200: waited 60.0s
-" + quick;
+        String quick = "forward 100: moved 21.60 blocks\nuntil chat Score: you win: seen at tick 4 (0.2s)\n";
+        String padded = "wait 1200: waited 60.0s\nwait 1200: waited 60.0s\n" + quick;
 
         assertThat(PlayerCheck.tooShort(PlayerCheck.playSeconds(5.3, quick), 30))
                 .isEqualTo("the playthrough wins in 5 s of play (wait and until time not counted); the brief asks for"
@@ -109,9 +105,7 @@ wait 1200: waited 60.0s
 
     @Test
     void aLongEnoughWalkPassesAndAMissedUntilStillCountsAsIdle() {
-        String walk = "forward 800: moved 172.80 blocks
-until chat won max 200: not seen in 200 ticks; heard nothing
-";
+        String walk = "forward 800: moved 172.80 blocks\nuntil chat won max 200: not seen in 200 ticks; heard nothing\n";
 
         assertThat(PlayerCheck.playSeconds(50.2, walk)).isCloseTo(40.2, within(0.01));
         assertThat(PlayerCheck.tooShort(PlayerCheck.playSeconds(50.2, walk), 30)).isNull();
