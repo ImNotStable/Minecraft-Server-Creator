@@ -7,11 +7,14 @@ import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.Schema;
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.core.tool.ToolRegistry;
+import io.github.imnotstable.msc.core.upstream.VersionOrder;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 /**
@@ -62,10 +65,21 @@ public final class ApiTools {
         if (!Files.isDirectory(repo)) {
             return List.of();
         }
+        List<Path> jars;
         try (Stream<Path> files = Files.walk(repo)) {
-            return files.filter(f -> f.toString().endsWith(".jar") && !f.toString().endsWith("-sources.jar")
-                    && !f.toString().endsWith("-javadoc.jar")).sorted().toList();
+            jars = files.filter(f -> f.toString().endsWith(".jar") && !f.toString().endsWith("-sources.jar")
+                    && !f.toString().endsWith("-javadoc.jar")).toList();
         }
+        // An upgrade can leave the old <artifact>/<version>/ folder: index only the newest version of each artifact.
+        Map<Path, String> newest = new HashMap<>();
+        for (Path jar : jars) {
+            newest.merge(jar.getParent().getParent(), version(jar), (a, b) -> VersionOrder.compare(a, b) >= 0 ? a : b);
+        }
+        return jars.stream().filter(j -> version(j).equals(newest.get(j.getParent().getParent()))).sorted().toList();
+    }
+
+    private static String version(Path jar) {
+        return jar.getParent().getFileName().toString();
     }
 
     public synchronized String status() {

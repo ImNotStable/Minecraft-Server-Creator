@@ -23,9 +23,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** A headless test player, so the AI can play what it built: walk, jump gaps, press buttons, fight, and read back. */
@@ -38,16 +44,21 @@ public final class PlayerTools implements AutoCloseable {
     /** In the workspace's .msc folder: every name player_test joined as, one per line; server_export drops them. */
     static final String BOTS_FILE = "test-bots.txt";
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
+    /** An action line for one bot: "Ann: walk 10,1,5". */
+    private static final Pattern FOR_BOT = Pattern.compile("([A-Za-z0-9_]{3,16}):\\s*(.*)");
+    /** Test players joined at once (ADR 0142). */
+    static final int MAX_BOTS = 8;
     private final CoreConfig config;
     private final AgentHub hub;
     private final WorldService worlds;
     private final WorldBackups backups;
     /**
-     * Guards {@link #player} and {@link #closed}, never held across network I/O: {@link #close()} takes only this, so
+     * Guards {@link #players} and {@link #closed}, never held across network I/O: {@link #close()} takes only this, so
      * it does not wait for a running player_test (which holds this object's monitor for its whole run).
      */
     private final Object slot = new Object();
-    private Bot player;
+    /** The joined test players by lowercased name, in joining order. */
+    private final Map<String, Bot> players = new LinkedHashMap<>();
     private boolean closed;
 
     private PlayerTools(CoreConfig config, AgentHub hub, WorldService worlds, WorldBackups backups) {
@@ -61,16 +72,18 @@ public final class PlayerTools implements AutoCloseable {
                                        WorldBackups backups) {
         PlayerTools t = new PlayerTools(config, hub, worlds, backups);
         registry.add("player_test",
-                "Play-test: a headless player joins the dev server, runs actions, reports results, damage, deaths, "
-                        + "chat, titles. Stays joined. Vanilla-like moves: a jump it misses is hard for players too. "
-                        + "inventory/hud: items, menu, bossbars, sidebar, served pack lint, sounds, glyphs it lacks.",
-                Schema.of().req("actions", "strings", "goto x,y,z|forward ticks [sprint] [jump], walk x,y,z (path route), jump, "
-                                + "look yaw pitch, lookat x,y,z, wait ticks, use [x,y,z], attack|interact [type|name], "
-                                + "click menu-slot|chat-text, slot 1-9, say text, /command, tp x,y,z, entities, inventory, "
-                                + "hud, close")
-                        .opt("name", "string", "Default MscTester")
+                "Play-test: headless players (up to " + MAX_BOTS + ", they stay joined) join the dev server, run actions, "
+                        + "report results, damage, deaths, chat, titles. Vanilla-like moves: a jump it misses is hard "
+                        + "for players too. inventory/hud: items, menu, bossbars, sidebar, served pack lint, sounds, "
+                        + "glyphs it lacks.",
+                Schema.of().opt("actions", "strings", "\"Ann: jump\" runs on bot Ann. goto x,y,z|forward ticks [sprint] "
+                                + "[jump], walk x,y,z (path route), jump, look yaw pitch, lookat x,y,z, wait ticks, use "
+                                + "[x,y,z], attack|interact [type|name], click menu-slot|chat-text, slot 1-9, say text, "
+                                + "/command, tp x,y,z, entities, inventory, hud, close")
+                        .opt("name", "string", "Bot of unnamed lines. Default MscTester")
+                        .opt("join", "strings", "More bots")
                         .opt("gamemode", "string", "survival, adventure, creative. Default: the game's")
-                        .opt("leave", "boolean", "Disconnect after"),
+                        .opt("leave", "boolean", "Disconnect its bots after"),
                 t::run);
         return t;
     }
@@ -91,13 +104,27 @@ public final class PlayerTools implements AutoCloseable {
                     : "the server is not running with the agent. Start it with server_start first.");
         }
         List<String> actions = args.strings("actions");
-        if (actions.isEmpty()) {
-            throw new ToolException("actions is empty");
+        List<String> join = args.strings("join");
+        if (actions.isEmpty() && join.isEmpty()) {
+            throw new ToolException("actions is empty" + (args.has("actions") ? "" : ": give actions, or join to only join"));
         }
         String name = args.str("name", "MscTester");
-        if (!NAME.matcher(name).matches()) {
-            throw new ToolException("name must be 3 to 16 letters, digits or _");
+        for (String n : concat(List.of(name), join)) {
+            if (!NAME.matcher(n).matches()) {
+                throw new ToolException("name must be 3 to 16 letters, digits or _: " + n);
+            }
         }
+        List<Turn> turns;
+        try {
+            turns = turns(actions, name);
+        } catch (IllegalArgumentException e) {
+            throw new ToolException(e.getMessage());
+        }
+        // This call's bots, first spelling kept: the ones that act in order, then the ones only joined.
+        Map<String, String> bots = new LinkedHashMap<>();
+        turns.forEach(t -> bots.putIfAbsent(key(t.bot()), t.bot()));
+        join.forEach(n -> bots.putIfAbsent(key(n), n));
+        List<String> steps = turns.stream().flatMap(t -> t.lines().stream()).toList();
         // No game mode given: keep the one the game gives its players, which is what a play-test should see.
         String gamemode = args.str("gamemode", null);
         if (gamemode != null && !List.of("survival", "adventure", "creative").contains(gamemode)) {
@@ -107,11 +134,11 @@ public final class PlayerTools implements AutoCloseable {
         if (proxy) {
             if (gamemode != null) {
                 throw new ToolException("gamemode is set on a backend behind the proxy: server_command \"@<backend> "
-                        + "gamemode " + gamemode + " " + name + "\"");
+                        + "gamemode " + gamemode + " " + bots.values().iterator().next() + "\"");
             }
-            for (String a : actions) {
-                if (a.strip().matches("(?i)(goto|walk|forward|jump)\\b.*")) {
-                    throw new ToolException("\"" + a.strip() + "\": through the proxy the test player sees no blocks "
+            for (String a : steps) {
+                if (a.matches("(?i)(goto|walk|forward|jump)\\b.*")) {
+                    throw new ToolException("\"" + a + "\": through the proxy the test player sees no blocks "
                             + "(the proxy has no agent), so it does not walk or jump; tp, /commands, use, interact, "
                             + "click, say, hud and inventory work");
                 }
@@ -120,68 +147,177 @@ public final class PlayerTools implements AutoCloseable {
         // Every action is read before anything happens (#717): a refusal leaves no player joined, dropped, made op or
         // switched to another game mode, as build_batch checks every block name before it places one.
         try {
-            Bots.check(actions);
+            Bots.check(steps);
         } catch (IllegalArgumentException e) {
             throw new ToolException(e.getMessage());
         }
+        // Bots that left on their own are forgotten; the rest stay joined, so a call may not pass the cap (ADR 0142).
+        Map<String, Bot> live = live();
+        Set<String> after = new LinkedHashSet<>(live.keySet());
+        after.addAll(bots.keySet());
+        if (after.size() > MAX_BOTS) {
+            throw new ToolException(after.size() + " test players; at most " + MAX_BOTS + " stay joined at once. "
+                    + "Joined now: " + String.join(", ", live.values().stream().map(Bot::name).toList())
+                    + ". Disconnect some first: player_test join=[\"<name>\"] leave=true");
+        }
         // A player that uses, attacks or runs commands may change the world: a backup first, as for build_batch.
-        String backup = proxy ? "" : actions.stream().map(String::strip).anyMatch(a -> a.matches("(use|attack|interact)\\b.*"))
+        String backup = proxy ? "" : steps.stream().anyMatch(a -> a.matches("(use|attack|interact)\\b.*"))
                 ? backups.beforeEdit() : backups.beforeCommands(String.join("\n",
-                        actions.stream().map(String::strip).filter(a -> a.startsWith("/")).toList()));
+                        steps.stream().filter(a -> a.startsWith("/")).toList()));
         // The overworld; the test player asks worldOf which world the server put it in, else goes by the dimension.
         // Behind a proxy: none, so the player stands where the server puts it.
         List<String> worlds = proxy ? List.of() : hub.call(Ops.SERVER_INFO, new Ops.Empty()).worlds();
         String world = proxy ? null : worlds.isEmpty() ? "world" : worlds.getFirst();
         StringBuilder out = new StringBuilder(backup.isEmpty() ? "" : backup + "\n");
-        Bot bot = current();
-        if (bot != null && (!bot.connected() || !bot.name().equals(name))) {
-            drop(bot);
-            bot = null;
-        }
-        if (bot == null) {
-            // Bots pings the server and picks the client for its version, or says which versions it speaks.
-            ServerAddress address = proxy ? new ServerAddress("127.0.0.1",
-                    ProxyForwarding.listenPort(config.serverDir(), Platform.current(config))) : address();
-            try {
-                bot = adopt(proxy ? Bots.join(name, address.host(), address.port(), region -> {
-                    throw new IllegalStateException("the proxy has no world");
-                }, null, null, Duration.ofSeconds(20), config.installDir() == null ? null
-                        : config.installDir().resolve("bot")) : Bots.join(name, address.host(), address.port(),
-                        region -> hub.call(Ops.WORLD_READ, new Ops.ReadParams(region, false)).grid(), this::route,
-                        (who, at) -> worldOf(hub.call(Ops.SERVER_INFO, new Ops.Empty()).worlds(), who, at,
-                                region -> hub.call(Ops.WORLD_ENTITIES, new Ops.EntitiesParams(region, PLAYER, 0))
-                                        .entities()),
-                        Duration.ofSeconds(20), config.installDir() == null ? null : config.installDir().resolve("bot")));
-            } catch (IllegalStateException e) {
-                throw new ToolException(e.getMessage() + (e.getMessage().contains("not_whitelisted")
-                        // whitelist add can't help: offline mode stores the lowercased name's UUID.
-                        ? ". The whitelist is on: server_command \"whitelist off\", and set white-list=false"
-                                + " in " + ServerPropertiesFile.NAME + " so it stays off"
-                        : ""));
+        Map<String, Bot> playing = new LinkedHashMap<>();
+        for (Map.Entry<String, String> b : bots.entrySet()) {
+            Bot bot = live.get(b.getKey());
+            if (bot == null) {
+                bot = join(b.getValue(), proxy, gamemode, out);
+            } else if (gamemode != null && !proxy) {
+                // Already joined: said only when the mode was not set, so the actions are not read as in that mode (#626).
+                String mode = gamemode(gamemode, bot.name());
+                if (!mode.equals(gamemode)) {
+                    out.append(bot.name()).append(": ").append(mode).append('\n');
+                }
             }
-            // A dev-server test player: op so commands and tp work, in the mode real players will have.
-            // Minestom has only the commands the server registered, so these may not exist there.
-            boolean op = !proxy && console("op " + name);
-            remember(name);
-            String mode = gamemode == null ? "the game's own mode" : gamemode(gamemode, name);
-            out.append("joined as ").append(name).append(" (").append(mode)
-                    .append(op ? ", op" : proxy ? ", through the proxy; not op: server_command \"@<backend> op "
-                            + name + "\"" : ", not op: the server has no op command").append(")\n");
-        } else if (gamemode != null && !proxy) {
-            // Already joined: said only when the mode was not set, so the actions are not read as in that mode (#626).
-            String mode = gamemode(gamemode, name);
-            if (!mode.equals(gamemode)) {
-                out.append(mode).append('\n');
-            }
+            playing.put(b.getKey(), bot);
         }
         // Block, item and score objectives already met count only if this run changes them (ADR 0132).
-        GameObjectives.Probe probe = proxy ? null : probe(bot, world);
-        Set<String> metBefore = proxy ? Set.of() : this.worlds.objectives().metBefore(probe);
+        List<GameObjectives.Probe> probes = proxy ? List.of()
+                : playing.values().stream().map(bot -> probe(bot, world)).toList();
+        Set<String> metBefore = proxy ? Set.of() : this.worlds.objectives().metBefore(probes);
+        // One bot: its report as before. Several: a header per turn, each chat line once (the first bot that saw it).
+        Set<String> chat = playing.size() > 1 ? new HashSet<>() : null;
+        Set<String> played = new HashSet<>();
+        for (Turn t : turns) {
+            play(playing.get(key(t.bot())), t.lines(), world, chat, out);
+            played.add(key(t.bot()));
+        }
+        for (Map.Entry<String, Bot> b : playing.entrySet()) {
+            if (!played.contains(b.getKey())) {
+                play(b.getValue(), List.of(), world, chat, out); // joined only: what it saw and where it stands
+            }
+        }
+        // Which declared objectives this run reached (ADR 0132); behind a proxy there is no agent to check with.
+        String goals = proxy ? "" : this.worlds.objectives().record(probes, metBefore);
+        if (!goals.isEmpty()) {
+            out.append(goals).append('\n');
+        }
+        String left = null;
+        if (leave) {
+            playing.values().forEach(this::drop);
+            left = playing.size() == 1 ? "left the server" : String.join(", ", playing.values().stream()
+                    .map(Bot::name).toList()) + " left the server";
+        }
+        return new Budget.Parts().cut(cut(out)).text(Budget.DEFAULT_CHARS, left, FEWER);
+    }
+
+    /** Consecutive action lines for one bot. */
+    record Turn(String bot, List<String> lines) {
+    }
+
+    /**
+     * Splits action lines into turns: a line "Name: action" is that bot's, any other is {@code fallback}'s. Lines of
+     * one bot in a row make one turn. Throws for a name with no action after it.
+     */
+    static List<Turn> turns(List<String> actions, String fallback) {
+        List<Turn> turns = new ArrayList<>();
+        for (String raw : actions) {
+            String line = raw.strip();
+            Matcher m = FOR_BOT.matcher(line);
+            String bot = m.matches() ? m.group(1) : fallback;
+            String step = m.matches() ? m.group(2).strip() : line;
+            if (m.matches() && isAction(bot)) {
+                // "wait: 5" is a typo, not a bot called wait: it would take one of the slots and skip the wait.
+                throw new IllegalArgumentException("\"" + line + "\": " + bot + " is an action, not a bot; did you mean \""
+                        + bot + " " + step + "\"?");
+            }
+            if (step.isEmpty()) {
+                throw new IllegalArgumentException("\"" + line + "\": no action after the name; join=[\"" + bot
+                        + "\"] joins a bot without one");
+            }
+            if (!turns.isEmpty() && key(turns.getLast().bot()).equals(key(bot))) {
+                turns.getLast().lines().add(step);
+            } else {
+                turns.add(new Turn(bot, new ArrayList<>(List.of(step))));
+            }
+        }
+        return turns;
+    }
+
+    /** True when {@code word} is an action's name, such as wait or walk. */
+    static boolean isAction(String word) {
         try {
-            out.append(bot.run(actions, world));
+            Bots.check(List.of(word));
+            return true;
+        } catch (IllegalArgumentException e) {
+            return !String.valueOf(e.getMessage()).startsWith("unknown action");
+        }
+    }
+
+    /** A bot's key: Minecraft names are one player whatever their case. */
+    private static String key(String name) {
+        return name.toLowerCase(Locale.ROOT);
+    }
+
+    private static List<String> concat(List<String> a, List<String> b) {
+        List<String> all = new ArrayList<>(a);
+        all.addAll(b);
+        return all;
+    }
+
+    /** Joins {@code name}, makes it op and sets its game mode; says so in {@code out}. */
+    private Bot join(String name, boolean proxy, String gamemode, StringBuilder out) throws Exception {
+        // Bots pings the server and picks the client for its version, or says which versions it speaks.
+        ServerAddress address = proxy ? new ServerAddress("127.0.0.1",
+                ProxyForwarding.listenPort(config.serverDir(), Platform.current(config))) : address();
+        Bot bot;
+        try {
+            bot = adopt(proxy ? Bots.join(name, address.host(), address.port(), region -> {
+                throw new IllegalStateException("the proxy has no world");
+            }, null, null, Duration.ofSeconds(20), config.installDir() == null ? null
+                    : config.installDir().resolve("bot")) : Bots.join(name, address.host(), address.port(),
+                    region -> hub.call(Ops.WORLD_READ, new Ops.ReadParams(region, false)).grid(), this::route,
+                    (who, at) -> worldOf(hub.call(Ops.SERVER_INFO, new Ops.Empty()).worlds(), who, at,
+                            region -> hub.call(Ops.WORLD_ENTITIES, new Ops.EntitiesParams(region, PLAYER, 0))
+                                    .entities()),
+                    Duration.ofSeconds(20), config.installDir() == null ? null : config.installDir().resolve("bot")));
+        } catch (IllegalStateException e) {
+            throw new ToolException(e.getMessage() + (e.getMessage().contains("not_whitelisted")
+                    // whitelist add can't help: offline mode stores the lowercased name's UUID.
+                    ? ". The whitelist is on: server_command \"whitelist off\", and set white-list=false"
+                            + " in " + ServerPropertiesFile.NAME + " so it stays off"
+                    : ""));
+        }
+        // A dev-server test player: op so commands and tp work, in the mode real players will have.
+        // Minestom has only the commands the server registered, so these may not exist there.
+        boolean op = !proxy && console("op " + name);
+        remember(name);
+        String mode = gamemode == null ? "the game's own mode" : gamemode(gamemode, name);
+        out.append("joined as ").append(name).append(" (").append(mode)
+                .append(op ? ", op" : proxy ? ", through the proxy; not op: server_command \"@<backend> op "
+                        + name + "\"" : ", not op: the server has no op command").append(")\n");
+        return bot;
+    }
+
+    /**
+     * Runs one bot's lines and adds its report to {@code out}; with {@code chat} (several bots), under the bot's name
+     * and without chat lines an earlier report of this call showed. A kick ends the call with what came before it.
+     */
+    private void play(Bot bot, List<String> lines, String world, Set<String> chat, StringBuilder out)
+            throws Exception {
+        String report;
+        try {
+            report = bot.run(lines, world);
         } catch (IllegalArgumentException e) {
             throw new ToolException(e.getMessage());
         }
+        if (chat != null) {
+            out.append('[').append(bot.name()).append("]\n");
+            report = sharedChat(report, chat);
+        }
+        out.append(report);
         if (!bot.connected()) {
             // A kick is a failed play-test, not a result: say so first and keep what happened before it.
             String why = bot.disconnectReason();
@@ -193,20 +329,21 @@ public final class PlayerTools implements AutoCloseable {
             }
             // One budget (#473): the kick line and "error: " are kept, what happened before it gets the rest.
             throw new ToolException(new Budget.Parts()
-                    .add("the test player was kicked" + (why != null ? ": " + why : "") + "\n").cut(cut(out))
+                    .add("the test player " + (chat != null ? bot.name() + " " : "") + "was kicked"
+                            + (why != null ? ": " + why : "") + "\n").cut(cut(out))
                     .text(Budget.DEFAULT_CHARS - "error: ".length(), null, FEWER));
         }
-        // Which declared objectives this run reached (ADR 0132); behind a proxy there is no agent to check with.
-        String goals = proxy ? "" : this.worlds.objectives().record(probe, metBefore);
-        if (!goals.isEmpty()) {
-            out.append(goals).append('\n');
+    }
+
+    /** {@code report} without the chat lines already in {@code shown}, which gains the rest. */
+    static String sharedChat(String report, Set<String> shown) {
+        StringBuilder kept = new StringBuilder();
+        for (String line : report.split("\n", -1)) {
+            if (!line.strip().startsWith("[chat] ") || shown.add(line.strip())) {
+                kept.append(line).append('\n');
+            }
         }
-        String left = null;
-        if (leave) {
-            drop(bot);
-            left = "left the server";
-        }
-        return new Budget.Parts().cut(cut(out)).text(Budget.DEFAULT_CHARS, left, FEWER);
+        return kept.substring(0, kept.length() - 1);
     }
 
     /** Lists the entities of one type in a region; the agent's {@code world.entities}. */
@@ -374,11 +511,16 @@ public final class PlayerTools implements AutoCloseable {
         return address;
     }
 
-    /** The joined test player, or null. */
-    private Bot current() {
+    /** The joined test players still connected, by key; one that left on its own is dropped here. */
+    private Map<String, Bot> live() {
+        List<Bot> gone = new ArrayList<>();
+        Map<String, Bot> live;
         synchronized (slot) {
-            return player;
+            players.values().removeIf(b -> !b.connected() && gone.add(b));
+            live = new LinkedHashMap<>(players);
         }
+        gone.forEach(Bot::close);
+        return live;
     }
 
     /**
@@ -388,7 +530,7 @@ public final class PlayerTools implements AutoCloseable {
     Bot adopt(Bot joined) {
         synchronized (slot) {
             if (!closed) {
-                player = joined;
+                players.put(key(joined.name()), joined);
                 return joined;
             }
         }
@@ -396,23 +538,23 @@ public final class PlayerTools implements AutoCloseable {
         throw ToolException.workspaceClosed("the test player left again");
     }
 
-    /** Disconnect {@code bot} and forget it if it is still the current one. */
+    /** Disconnect {@code bot} and forget it if it is still the one joined under its name. */
     private void drop(Bot bot) {
         synchronized (slot) {
-            if (player == bot) {
-                player = null;
-            }
+            players.remove(key(bot.name()), bot);
         }
         bot.close();
     }
 
     /** True while a test player is joined: a workspace switch says it left. */
     public boolean joined() {
-        return current() != null;
+        synchronized (slot) {
+            return !players.isEmpty();
+        }
     }
 
     /**
-     * Disconnect the test player and refuse later play-tests. Does not wait for a running player_test: closing the
+     * Disconnect the test players and refuse later play-tests. Does not wait for a running player_test: closing a
      * bot ends what it was doing.
      */
     @Override
@@ -423,16 +565,14 @@ public final class PlayerTools implements AutoCloseable {
         leave();
     }
 
-    /** Disconnect the test player; a later player_test joins again (a switch away and back, #735). */
+    /** Disconnect every test player; a later player_test joins again (a switch away and back, #735). */
     public void leave() {
-        Bot left;
+        List<Bot> left;
         synchronized (slot) {
-            left = player;
-            player = null;
+            left = new ArrayList<>(players.values());
+            players.clear();
         }
-        if (left != null) {
-            left.close();
-        }
+        left.forEach(Bot::close);
     }
 
     private static final String FEWER = "Use fewer actions per call.";
