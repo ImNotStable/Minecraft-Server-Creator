@@ -70,6 +70,24 @@ public final class WorldService {
         return ledger;
     }
 
+    private volatile GameObjectives objectives = GameObjectives.none();
+
+    /** The game's objectives and which a test player reached (ADR 0131). */
+    public GameObjectives objectives() {
+        return objectives;
+    }
+
+    public void objectives(GameObjectives objectives) {
+        this.objectives = objectives;
+    }
+
+    /** Open build reviews, then objectives not played through: what msc_status and dev_cycle list. */
+    public String openWork() {
+        String builds = reviews.line();
+        String goals = objectives.line();
+        return builds.isEmpty() ? goals : goals.isEmpty() ? builds : builds + "\n" + goals;
+    }
+
     /** Sets the ledger and opens the failing reviews it saved, so a restarted core keeps the gate (ADR 0130). */
     public void ledger(BuildLedger ledger) {
         this.ledger = ledger;

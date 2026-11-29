@@ -38,8 +38,8 @@ class BuildLedgerToolsTest {
 
     @Test
     void ledgerArgumentsAreRefusedWhereTheyDoNotFit() {
-        assertThat(h.error("msc_status", "plan", "a: b", "guide", "build")).contains("give one of guide, plan, builds or stats");
-        assertThat(h.error("msc_status", "builds", true, "stats", true)).contains("give one of guide, plan, builds or stats");
+        assertThat(h.error("msc_status", "plan", "a: b", "guide", "build")).contains("give one of guide, plan, objectives, builds or stats");
+        assertThat(h.error("msc_status", "builds", true, "stats", true)).contains("give one of guide, plan, objectives, builds or stats");
         assertThat(h.error("msc_status", "plan", " ")).contains("plan is empty");
         assertThat(h.error("world_summary", "region", "0,0,0 1,1,1", "name", "smithy"))
                 .contains("name and why go with review=true");

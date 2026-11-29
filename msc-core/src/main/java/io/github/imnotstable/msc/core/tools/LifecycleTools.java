@@ -112,7 +112,11 @@ public final class LifecycleTools {
                 Schema.of().opt("project", "string", "Project folder in the workspace. Default: the workspace")
                         .opt("restart", "boolean", "Default true. false still deploys")
                         .maxChars(),
-                args -> withOpenReviews(cycle.run(args), world));
+                args -> {
+                    // A code change: objectives reached before it must be reached again (ADR 0131).
+                    world.objectives().codeChanged();
+                    return withOpenReviews(cycle.run(args), world);
+                });
         registry.add("server_logs",
                 "Read the server log. mode=errors (default): warnings and errors, traces trimmed, repeats "
                         + "collapsed. mode=tail: last lines. mode=grep: regex matches. mode=triage: why it crashed or "
@@ -181,7 +185,7 @@ public final class LifecycleTools {
 
     /** A result, then the reviews still failing: a run that ends on dev_cycle sees them (ADR 0084). */
     static String withOpenReviews(String result, WorldService world) {
-        String open = world.reviews().line();
+        String open = world.openWork();
         // First, not last: a list after a long build log was read past (ADR 0105).
         return open.isEmpty() ? result : open + "\n" + result;
     }

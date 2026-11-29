@@ -25,7 +25,7 @@ class ArrayArgumentLinesTest {
     /** Every array argument of every tool, each with a test below. */
     private static final Set<String> COVERED = Set.of("player_test actions", "texture palette", "texture rows",
             "model_create textures", "plugins install", "world_create biomes", "world_create layers", "server_setup servers",
-            "msc_status plan");
+            "msc_status plan", "msc_status objectives");
 
     @TempDir
     Path workspace;
@@ -79,6 +79,15 @@ class ArrayArgumentLinesTest {
     void msc_statusTakesOnePlanLinePerLine() {
         assertThat(h.ok("msc_status", "plan", "smithy: by the ford\ninn: on the rise")).contains("(smithy, inn)");
         assertThat(h.ok("msc_status", "plan", List.of("a hamlet", "smithy: by the ford"))).contains("(smithy)");
+    }
+
+    @Test
+    void msc_statusTakesOneObjectivePerLine() {
+        assertThat(h.ok("msc_status", "objectives", "key: item tripwire_hook\nvault: region 0,1,0 4,3,4"))
+                .contains(": key, vault\n");
+        // A game is listed as not played through until a test player reaches each objective (ADR 0131).
+        assertThat(h.ok("msc_status")).contains("game objectives not played through (2;");
+        assertThat(h.ok("msc_status", "builds", true)).contains("- vault (region 0,1,0 4,3,4): never reached");
     }
 
     @Test
