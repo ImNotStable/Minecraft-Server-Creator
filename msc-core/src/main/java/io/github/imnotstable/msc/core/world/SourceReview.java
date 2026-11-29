@@ -54,6 +54,11 @@ public final class SourceReview {
     private static final Pattern LISTENER_REMOVED = Pattern.compile("removeListener\\(|removeChild\\(|HandlerList\\.unregisterAll\\(|\\.unregister\\(");
     private static final Pattern COMMAND_CLASS = Pattern.compile("class\\s+(\\w+)\\s+extends\\s+(?:[\\w.]+\\.)?Command\\b");
     private static final Pattern STDIN = Pattern.compile("\\bSystem\\.in\\b");
+    /** A method that runs once at startup, before any player has loaded a chunk. */
+    private static final Pattern STARTUP = Pattern.compile("^main$|(?i)create|setup|init|build|arena|map|world|lobby|course");
+    private static final Pattern CHUNK_LOADS = Pattern.compile("loadChunk\\(|loadOptionalChunk\\(|setChunkLoader\\(");
+    /** Minestom calls that fail on an unloaded chunk; setBlock only when auto chunk load is off, apply only on a block batch. */
+    private static final Pattern CHUNK_USE = Pattern.compile("\\.getBlock\\(\\s*[^)\\s]|\\.(?:unsafeApply|apply|setBlock)\\(");
     private static final Pattern STATE = Pattern.compile("(?:Map|Set)<\\s*(?:UUID|Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern PLAYER_KEY = Pattern.compile("(?:Map|Set)<\\s*(?:Player|ServerPlayer|ServerPlayerEntity)\\b[^;=]*?>\\s+(\\w+)\\s*(?:=|;)");
     private static final Pattern QUIT = Pattern.compile("PlayerQuitEvent|PlayerDisconnectEvent|PlayerLoggedOutEvent|\\.DISCONNECT\\b|\\bDisconnectEvent");
