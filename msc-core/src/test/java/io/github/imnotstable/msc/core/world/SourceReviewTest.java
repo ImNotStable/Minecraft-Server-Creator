@@ -359,6 +359,56 @@ class SourceReviewTest {
         assertThat(scan(minestom("public static void main(String[] args) {\n MinecraftServer.init().start(\"0.0.0.0\", 25565); }"))).isEmpty();
     }
 
+    private static final String BATCH_MAIN = "public static void main(String[] args) {\n var batch = new AbsoluteBlockBatch();\n"
+            + " batch.setBlock(0, 40, 0, Block.STONE);\n batch.apply(instance, () -> {});";
+
+    @Test
+    void minestomStartupBatchWithoutLoadingChunksIsFlagged() throws IOException {
+        var found = scan(minestom(BATCH_MAIN + " }"));
+        assertThat(checks(found)).containsExactly("unloaded-chunk");
+        assertThat(found.get(0).where()).endsWith(":5");
+        assertThat(found.get(0).problem()).contains("main");
+        assertThat(found.get(0).fix()).contains("loadChunk");
+    }
+
+    @Test
+    void startupGetBlockAndSetBlockWithAutoLoadOffAreFlagged() throws IOException {
+        assertThat(checks(scan(minestom("static Instance createWorld(InstanceManager m) {\n if (instance.getBlock(0, 40, 0).isAir()) {} }"))))
+                .containsExactly("unloaded-chunk");
+        assertThat(checks(scan(minestom("void buildArena() {\n instance.enableAutoChunkLoad(false);\n instance.setBlock(0, 40, 0, Block.STONE); }"))))
+                .containsExactly("unloaded-chunk");
+    }
+
+    @Test
+    void loadedChunksAutoLoadingSetBlockGeneratorsAndHandlersAreNotFlagged() throws IOException {
+        assertThat(scan(minestom(BATCH_MAIN.replace("var batch", "instance.loadChunk(0, 0).join();\n var batch") + " }"))).isEmpty();
+        assertThat(scan(minestom("public static void main(String[] args) {\n instance.setBlock(0, 40, 0, Block.STONE); }"))).isEmpty();
+        assertThat(scan(minestom("public static void main(String[] args) {\n instance.enableAutoChunkLoad(false);\n"
+                + " instance.setGenerator(unit -> unit.modifier().setBlock(0, 40, 0, Block.STONE)); }"))).isEmpty();
+        assertThat(scan(minestom("public static void main(String[] args) {\n var batch = new AbsoluteBlockBatch();\n"
+                + " handler.addListener(PlayerBlockBreakEvent.class, e -> {\n batch.apply(instance, null); }); }"))).isEmpty();
+        assertThat(scan(minestom("void onBreak(PlayerBlockBreakEvent e) {\n var b = new AbsoluteBlockBatch(); b.apply(instance, null); }"))).isEmpty();
+    }
+
+    @Test
+    void onlyApplyOnABatchIsFlaggedNotAFunctionApply() throws IOException {
+        var found = scan(minestom("public static void main(String[] args) {\n var config = parser.apply(args);\n"
+                + " var batch = new AbsoluteBlockBatch();\n batch.apply(instance, null); }"));
+        assertThat(checks(found)).containsExactly("unloaded-chunk");
+        assertThat(found.get(0).where()).endsWith(":5");
+        assertThat(checks(scan(minestom("void buildArena() {\n new AbsoluteBlockBatch().apply(instance, null); }"))))
+                .containsExactly("unloaded-chunk");
+        assertThat(scan(minestom("public static void main(String[] args) {\n var config = parser.apply(args);\n"
+                + " handler.addListener(PlayerBlockBreakEvent.class, e -> {\n var batch = new AbsoluteBlockBatch();\n"
+                + " batch.apply(instance, null); }); }"))).isEmpty();
+    }
+
+    @Test
+    void unloadedChunkHonoursTheOkMarkerAndIsMinestomOnly()throws IOException {
+        assertThat(scan("// msc-review-ok: unloaded-chunk, a player is always near spawn\n" + minestom(BATCH_MAIN + " }"))).isEmpty();
+        assertThat(scan(paper(BATCH_MAIN + " }"))).isEmpty();
+    }
+
     @Test
     void instanceMadeEveryRoundAndNeverRemovedIsFlagged() throws IOException {
         String start = "void startRound() {\n arena = MinecraftServer.getInstanceManager().createInstanceContainer(); }";

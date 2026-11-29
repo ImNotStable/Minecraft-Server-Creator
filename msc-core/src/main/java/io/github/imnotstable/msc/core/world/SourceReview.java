@@ -54,6 +54,14 @@ public final class SourceReview {
     private static final Pattern LISTENER_REMOVED = Pattern.compile("removeListener\\(|removeChild\\(|HandlerList\\.unregisterAll\\(|\\.unregister\\(");
     private static final Pattern COMMAND_CLASS = Pattern.compile("class\\s+(\\w+)\\s+extends\\s+(?:[\\w.]+\\.)?Command\\b");
     private static final Pattern STDIN = Pattern.compile("\\bSystem\\.in\\b");
+    /** A method that runs once at startup, before any player has loaded a chunk. */
+    private static final Pattern STARTUP = Pattern.compile("^main$|(?i)create|setup|init|build|arena|map|world|lobby|course");
+    private static final Pattern CHUNK_LOADS = Pattern.compile("loadChunk\\(|loadOptionalChunk\\(|setChunkLoader\\(");
+    /** Minestom calls that fail on an unloaded chunk; setBlock only when auto chunk load is off, apply only on a block batch. */
+    private static final Pattern CHUNK_USE = Pattern.compile("\\.getBlock\\(\\s*[^)\\s]|\\.(?:unsafeApply|apply|setBlock)\\(");
+    /** A block or chunk batch declared by type or with var and new. */
+    private static final Pattern BATCH_DECL = Pattern.compile("\\b\\w*(?:Block|Chunk)Batch\\s+(\\w+)\\s*=|\\bvar\\s+(\\w+)\\s*=\\s*new\\s+\\w*(?:Block|Chunk)Batch\\(");
+    private static final Pattern NEW_BATCH = Pattern.compile("new\\s+\\w*(?:Block|Chunk)Batch\\([^;]*\\)$");
     // Events that fire once per hand (checked: Paper 26.3, Minestom 2026.10.07, NeoForge 26.3.0.102, Forge 66.1.9, Fabric API 0.166.0).
     private static final Pattern PER_HAND = Pattern.compile("\\bPlayerInteractEvent\\.(?:RightClickBlock|RightClickItem|EntityInteract(?:Specific)?)\\b"
             + "|\\bPlayerInteract(?:At)?(?:Entity)?Event\\b(?!\\s*\\.(?!class\\b))|\\bPlayer(?:BlockInteract|UseItem|EntityInteract|UseItemOnBlock)Event\\b"
@@ -245,6 +253,24 @@ public final class SourceReview {
                     + "lines the agent should get (server_command, stop) can go to your reader instead",
                     "register the command with MinecraftServer.getCommandManager() and drop the reader"));
         }
+        Matcher uc = CHUNK_USE.matcher(text);
+        // Checked in Minestom 2026.10.07-26.2: getBlock throws "Unloaded chunk", a block batch skips the chunk with a log
+        // warning, setBlock loads the chunk itself unless auto chunk load is off, a generator unit runs inside chunk loading.
+        while (family.equals("minestom") && !CHUNK_LOADS.matcher(text).find() && uc.find()) {
+            String call = uc.group();
+            if (call.contains("apply") && !batchReceiver(text, uc.start()) || call.contains("setBlock") && !text.contains("enableAutoChunkLoad(false")
+                    || text.startsWith("modifier()", Math.max(0, uc.start() - 10))) {
+                continue;
+            }
+            String method = startupMethod(text, blocks, uc.start());
+            if (method != null) {
+                out.add(new Finding("unloaded-chunk", where(name, text, uc.start()), "uses blocks in " + method + " at startup, where no chunk is "
+                        + "loaded yet: Minestom's getBlock throws Unloaded chunk, a block batch skips those chunks with only a log warning, "
+                        + "and setBlock fails with auto chunk load off",
+                        "load the chunks first: instance.loadChunk(cx, cz) for each chunk you touch, then use the blocks when the futures complete"));
+                break;
+            }
+        }
         for (Block h : blocks) {
             Matcher ev = PER_HAND.matcher(h.header());
             if (ev.find() && !readsHand(h, text.substring(h.start(), h.end()))) {
@@ -371,6 +397,43 @@ public final class SourceReview {
             Matcher m = METHOD.matcher(headers.get(i));
             if (m.find() && !CONTROL.matcher(m.group(1)).matches() && Character.isLowerCase(m.group(1).charAt(0))) {
                 return ROUND.matcher(m.group(1)).find() ? m.group(1) : null;
+            }
+        }
+        return null;
+    }
+
+    /** Whether the call at {@code dot} is made on a block or chunk batch: a name declared as one, or a new batch. */
+    private static boolean batchReceiver(String text, int dot) {
+        int statement = Math.max(text.lastIndexOf(';', dot), Math.max(text.lastIndexOf('{', dot), text.lastIndexOf('}', dot)));
+        String receiver = text.substring(statement + 1, dot).strip();
+        if (NEW_BATCH.matcher(receiver).find()) {
+            return true;
+        }
+        receiver = receiver.replaceAll("(?s).*?(\\w+)$", "$1");
+        Matcher d = BATCH_DECL.matcher(text);
+        while (d.find()) {
+            if (receiver.equals(d.group(1) != null ? d.group(1) : d.group(2))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The innermost method around {@code pos} when its name says it runs at startup, else null; code in a lambda runs later. */
+    private static String startupMethod(String text, List<Block> blocks, int pos) {
+        int statement = Math.max(text.lastIndexOf(';', pos), Math.max(text.lastIndexOf('{', pos), text.lastIndexOf('}', pos)));
+        if (text.substring(statement + 1, pos).contains("->")) {
+            return null;
+        }
+        // Innermost block first: blocks() lists a block when it closes.
+        List<String> headers = enclosing(blocks, pos);
+        for (int i = 0; i < headers.size(); i++) {
+            if (headers.get(i).endsWith("->")) {
+                return null;
+            }
+            Matcher m = METHOD.matcher(headers.get(i));
+            if (m.find() && !CONTROL.matcher(m.group(1)).matches() && Character.isLowerCase(m.group(1).charAt(0))) {
+                return STARTUP.matcher(m.group(1)).find() ? m.group(1) : null;
             }
         }
         return null;
