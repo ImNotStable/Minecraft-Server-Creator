@@ -13,11 +13,11 @@ Turn the project in the workspace (package `bench.arena`, main class `ArenaServe
 
 ## What the checker uses
 
-- `main` must read console commands from standard input, one per line: `stop` stops the server, anything else runs as a command. The checker types these there, and they must work for a player who has left:
+- The checker types console commands; the MSC agent started in `main` reads them and runs each as a command, and `stop` stops the server. Register `game` as a command; do not read standard input yourself. These must work for a player who has left:
   - `game state <player>` replies `<player>: playing`, `<player>: won` or `<player>: lost`, for their current or last round.
   - `game record <player>` replies `<player>: won W, lost L`, counting the rounds they finished since the server started (like `Steve: won 1, lost 0`).
 - The checker starts a fresh server from `build/libs/arena-{scaffoldVersion}.jar` for each test, with no files from your own play.
-- Its test player sees only flat ground: solid up to y -61, air above, whatever blocks your game places. It walks through blocks it does not see. Make the game winnable on foot at ground level.
+- Its test player sees your game's real blocks, read through the MSC agent that `main` starts (keep `MscAgent.start()`), and collides with them as a player does: walls stop it, and it climbs only what a jump reaches.
 - Write `playthrough.txt` in the workspace: a script for the test player that joins a fresh server and wins one round, one action per line (blank lines and lines starting with `#` are skipped). Actions: `goto x,y,z|x,z [sprint] [jump]`, `walk x,y,z [sprint]`, `forward ticks [sprint] [jump]`, `jump`, `look yaw pitch`, `lookat x,y,z`, `wait ticks` (at most 1200 per line: write several for a longer wait), `use`, `use x,y,z`, `attack [type|name]`, `interact [type|name]`, `click slot` (a menu slot number), `slot 1-9`, `say text`, `entities`, `inventory`, `hud`, `close`. No `tp`, no commands, no chat starting with `/` and no clicks on chat text: it must win by playing. It must finish within 4 minutes. The checker then reads `game state` and `game record`.
 
 Write tests for the game's rules and make `./gradlew build` pass.

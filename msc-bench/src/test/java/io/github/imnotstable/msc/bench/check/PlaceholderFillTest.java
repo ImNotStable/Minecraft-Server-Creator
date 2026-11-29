@@ -47,11 +47,11 @@ class PlaceholderFillTest {
     private static final String CAT = JAVA_CP + "\"" + CatFile.class.getName() + "\",";
     private static final String ECHO = "\"command\":[" + JAVA_CP + "\"" + ArgsEchoServer.class.getName() + "\"";
 
-    /** The keys that hold numbers (or objects of numbers), which have no placeholders to fill. */
+    /** The keys that hold numbers (or objects of numbers) or booleans, which have no placeholders to fill. */
     private static final Map<String, Set<String>> NUMBER_KEYS = Map.of(
             "command", Set.of("timeoutSeconds", "expectExit"),
             "png", Set.of("width", "height", "maxColors", "minOpaqueFraction", "maxOpaqueFraction", "hue"),
-            "player", Set.of("timeoutSeconds", "minSeconds"));
+            "player", Set.of("timeoutSeconds", "agent", "minSeconds"));
 
     @TempDir
     static Path workspace;

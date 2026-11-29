@@ -12,6 +12,9 @@ public final class FakeServer {
     }
 
     public static void main(String[] args) throws IOException {
+        // Whether the check woke the game's MSC agent; the token's value is never printed.
+        System.out.println("agent env: " + (System.getenv("MSC_CORE_ADDRESS") != null) + ", "
+                + (System.getenv("MSC_TOKEN") != null));
         System.out.println("Done (0.1s)! Listening");
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         String line;
