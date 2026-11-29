@@ -1611,7 +1611,7 @@ class LifecycleToolsTest {
         // detached" and server_command typed into the console, while the world tools said "the server is stopping".
         java.util.Map<String, Object[]> table = new java.util.LinkedHashMap<>();
         table.put("world_slice", new Object[] {"region", "0,60,0 1,60,1"});
-        table.put("world_heightmap", new Object[] {"area", "0,0 1,1"});
+        table.put("world_heightmap", new Object[] {"region", "0,0 1,1"});
         table.put("world_render", new Object[] {"region", "0,60,0 1,60,1"});
         table.put("world_tour", new Object[] {"region", "0,60,0 1,60,1", "stops", 1});
         table.put("world_summary", new Object[] {"region", "0,60,0 1,61,1"});
