@@ -13,7 +13,7 @@ rule (ADR 0106): the bot measures what a player would see, the agent decides the
 1. `Hud.report()` ends with `HUD FINDING: <what>. Fix: <what to do>` lines (msc-bot `Hud`): a sidebar over 15 lines or
    a line over 40 characters wide; raw JSON text in any HUD text (section-sign codes are not a finding: the client
    draws them as colours; a colour-code owner behind a team prefix is how sidebar plugins name a line, so it is left
-   out); an action bar replaced by an unrelated text, or an earlier text coming back (A, B, A), within 1 s (repeats,
+   out); an action bar replaced by an unrelated text within 1 s (repeats,
    and one message whose digits or bar glyphs tick, such as a countdown, are fine); a title still on screen whose
    timings (fade in, stay, fade out) add up to over 200 ticks (a title sent without times counts as the default 100;
    one whose time has passed is gone); an empty boss bar title; a failed resource pack (the bot always accepts an offer, so a

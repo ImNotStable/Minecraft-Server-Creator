@@ -158,7 +158,7 @@ class HudTest {
     }
 
     @Test
-    void flagsAnEarlierActionBarComingBackWithinASecond() {
+    void flagsUnrelatedActionBarsGoingBackAndForthButNotALiveValueThatDips() {
         AtomicLong now = new AtomicLong();
         Hud h = new Hud(now::get);
         h.accept(bar("Ready"));
@@ -167,6 +167,11 @@ class HudTest {
         now.addAndGet(200_000_000L);
         h.accept(bar("Ready"));
         assertThat(h.report()).contains("replaced 2 times within 1 s (\"Go now\" -> \"Ready\")");
+        Hud hp = new Hud(now::get);
+        hp.accept(bar("HP 10"));
+        hp.accept(bar("HP 9"));
+        hp.accept(bar("HP 10")); // damage, then regen: one live message
+        assertThat(hp.report()).doesNotContain("action bar was replaced");
     }
 
     @Test

@@ -67,7 +67,6 @@ final class Hud {
     private String pack = "none offered";
     private final LongSupplier clock;
     private long actionBarAt;
-    private String actionBarBefore;
     private int actionBarFlicker;
     private String flickerFrom;
     private String flickerTo;
@@ -152,20 +151,18 @@ final class Hud {
     }
 
     /**
-     * An unrelated text, or an earlier one coming back (A, B, A), inside a second is gone before a player reads it.
+     * An unrelated text inside a second is gone before a player reads it.
      * The same message with a new value (a countdown, a bar) is one live bar and is fine.
      */
     private void actionBar(String text) {
         long now = clock.getAsLong();
         boolean quick = actionBar != null && (now - actionBarAt) / 1_000_000 < ACTIONBAR_MIN_MS;
-        if (quick && !actionBar.equals(text) && (text.equals(actionBarBefore)
-                || !LIVE_PART.matcher(actionBar).replaceAll("").equals(LIVE_PART.matcher(text).replaceAll("")))) {
+        if (quick && !actionBar.equals(text) && !LIVE_PART.matcher(actionBar).replaceAll("").equals(LIVE_PART.matcher(text).replaceAll(""))) {
             actionBarFlicker++;
             flickerFrom = actionBar;
             flickerTo = text;
         }
         if (!text.equals(actionBar)) {
-            actionBarBefore = actionBar;
             actionBarAt = now;
         }
         actionBar = text;
