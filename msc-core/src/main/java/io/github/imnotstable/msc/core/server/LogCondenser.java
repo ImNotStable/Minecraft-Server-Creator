@@ -283,10 +283,13 @@ public final class LogCondenser {
     private static final int DIFF_MIN = 120;
     private static final int DIFF_CONTEXT = 40;
     private static final int LINE_MAX = 300;
+    // javac and kotlinc diagnostics: the whole line is the message the fix needs.
+    private static final Pattern COMPILER_DIAGNOSTIC = Pattern.compile("\\.java:\\d+: (error|warning):|^[ew]: ");
 
     /**
      * A failed object assert prints both values whole: show them from their first difference instead, and cut any
-     * other overlong line in the middle, so one dump can't push the other failed tests out of the budget.
+     * other overlong line (compiler diagnostics aside) in the middle, so one dump can't push the other failed tests
+     * out of the budget.
      */
     private static List<String> shortenAsserts(List<String> lines) {
         List<String> out = new ArrayList<>();
@@ -296,7 +299,7 @@ public final class LogCondenser {
             if (j.matches() && j.group(2).length() + j.group(3).length() > DIFF_MIN) {
                 int at = firstDifference(j.group(2), j.group(3));
                 out.add(cutLong(j.group(1) + around(j.group(2), at) + "> but was: <" + around(j.group(3), at)
-                        + "> (first difference at char " + at + ")"));
+                        + "> " + where(j.group(2), j.group(3), at)));
                 continue;
             }
             Matcher e = ASSERTJ_EXPECTED.matcher(line);
@@ -304,7 +307,7 @@ public final class LogCondenser {
             if (e.matches() && a != null && a.matches() && e.group(2).length() + a.group(2).length() > DIFF_MIN) {
                 int at = firstDifference(e.group(2), a.group(2));
                 out.add(cutLong(e.group(1) + around(e.group(2), at)));
-                out.add(cutLong(a.group(1) + around(a.group(2), at) + " (first difference at char " + at + ")"));
+                out.add(cutLong(a.group(1) + around(a.group(2), at) + " " + where(e.group(2), a.group(2), at)));
                 i++;
                 continue;
             }
@@ -323,6 +326,11 @@ public final class LogCondenser {
         return n;
     }
 
+    private static String where(String expected, String actual, int at) {
+        return expected.equals(actual) ? "(no difference in the text: compare with equals or fields)"
+                : "(first difference at char " + at + ")";
+    }
+
     private static String around(String value, int at) {
         int from = Math.max(0, at - DIFF_CONTEXT);
         int to = Math.min(value.length(), at + DIFF_CONTEXT);
@@ -330,7 +338,7 @@ public final class LogCondenser {
     }
 
     private static String cutLong(String line) {
-        if (line.length() <= LINE_MAX) {
+        if (line.length() <= LINE_MAX || COMPILER_DIAGNOSTIC.matcher(line).find()) {
             return line;
         }
         int cut = line.length() - 150 - 80;

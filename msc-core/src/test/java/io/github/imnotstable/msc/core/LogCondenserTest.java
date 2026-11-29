@@ -529,4 +529,24 @@ class LogCondenserTest {
         assertThat(lines.get(1)).startsWith("java.lang.IllegalStateException: ").endsWith(" end of message")
                 .contains(" [" + (long1.length() - 230) + " chars cut] ").hasSizeLessThan(300);
     }
+
+    @Test
+    void longCompilerDiagnosticsStayWhole() {
+        String prefix = "/work/src/main/java/com/example/Foo.java:12: error: incompatible types: ";
+        String javac = prefix + "Map<String,List<Item>>".repeat((400 - prefix.length()) / 22 + 1);
+        String kotlinc = "e: file:///work/src/main/kotlin/Foo.kt:3:5 " + "z".repeat(400);
+        String out = LogCondenser.condenseBuild(javac + "\n" + kotlinc + "\n", 6000);
+        assertThat(javac).hasSizeGreaterThanOrEqualTo(400);
+        assertThat(out.lines().toList()).as("compiler diagnostics must not be cut in the middle")
+                .contains(javac, kotlinc);
+    }
+
+    @Test
+    void identicalTextSaysToCompareFields() {
+        String same = dump(900, "emb");
+        String out = LogCondenser.condenseBuild("ItemTest > keepsModel() FAILED\n"
+                + "    org.opentest4j.AssertionFailedError: expected: <" + same + "> but was: <" + same + ">\n", 6000);
+        assertThat(out).contains("(no difference in the text: compare with equals or fields)")
+                .doesNotContain("first difference at char");
+    }
 }
