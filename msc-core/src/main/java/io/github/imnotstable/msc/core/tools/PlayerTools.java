@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** A headless test player, so the AI can play what it built: walk, jump gaps, press buttons, fight, and read back. */
@@ -167,6 +168,9 @@ public final class PlayerTools implements AutoCloseable {
                 out.append(mode).append('\n');
             }
         }
+        // Block, item and score objectives already met count only if this run changes them (ADR 0132).
+        GameObjectives.Probe probe = proxy ? null : probe(bot, world);
+        Set<String> metBefore = proxy ? Set.of() : this.worlds.objectives().metBefore(probe);
         try {
             out.append(bot.run(actions, world));
         } catch (IllegalArgumentException e) {
@@ -187,7 +191,7 @@ public final class PlayerTools implements AutoCloseable {
                     .text(Budget.DEFAULT_CHARS - "error: ".length(), null, FEWER));
         }
         // Which declared objectives this run reached (ADR 0132); behind a proxy there is no agent to check with.
-        String goals = proxy ? "" : this.worlds.objectives().record(probe(bot, world));
+        String goals = proxy ? "" : this.worlds.objectives().record(probe, metBefore);
         if (!goals.isEmpty()) {
             out.append(goals).append('\n');
         }
@@ -260,6 +264,9 @@ public final class PlayerTools implements AutoCloseable {
             @Override
             public String walk(BlockPos spawn, Region goal) throws Exception {
                 Region area = around(goal.world(), spawn, goal.min(), goal.max());
+                if (area.volume() > WorldService.MAX_BULK_VOLUME) {
+                    throw new Walk.Unchecked(null); // too far apart to read in one go: no finding, nothing to say
+                }
                 return new Walk(worlds.readAll(area, WorldService.MAX_BULK_VOLUME, "objective walk")).reaches(spawn, goal);
             }
         };
