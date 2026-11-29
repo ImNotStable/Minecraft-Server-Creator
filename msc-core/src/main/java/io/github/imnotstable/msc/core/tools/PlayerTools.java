@@ -126,7 +126,8 @@ public final class PlayerTools implements AutoCloseable {
             }
             playtest = save == null ? null : new Playtest(actions);
             Tool.Output result = runActions(actions, args.strings("join"), args.str("name", DEFAULT_BOT),
-                    args.str("gamemode", null), args.bool("fresh", false), args.bool("leave", false), playtest);
+                    args.str("gamemode", null), args.bool("fresh", false), args.bool("leave", false),
+                    args.has("actions") || replay != null, playtest);
             if (playtest == null) {
                 return result;
             }
@@ -158,7 +159,7 @@ public final class PlayerTools implements AutoCloseable {
         try {
             List<String> actions = Playtest.read(file);
             playtest = new Playtest(actions);
-            runActions(actions, List.of(), DEFAULT_BOT, null, true, true, playtest);
+            runActions(actions, List.of(), DEFAULT_BOT, null, true, true, true, playtest);
             result = playtest.failure();
             if (result == null) {
                 result = "ok (" + actions.size() + (actions.size() == 1 ? " step, " : " steps, ")
@@ -173,7 +174,7 @@ public final class PlayerTools implements AutoCloseable {
     }
 
     private Tool.Output runActions(List<String> actions, List<String> join, String name, String gamemode,
-                                   boolean fresh, boolean leave, Playtest playtest) throws Exception {
+                                   boolean fresh, boolean leave, boolean actionsGiven, Playtest playtest) throws Exception {
         synchronized (slot) {
             if (closed) {
                 throw ToolException.workspaceClosed("player_test did not run");
@@ -189,7 +190,7 @@ public final class PlayerTools implements AutoCloseable {
                     : "the server is not running with the agent. Start it with server_start first.");
         }
         if (actions.isEmpty() && join.isEmpty()) {
-            throw new ToolException("actions is empty: give actions, or join to only join");
+            throw new ToolException("actions is empty" + (actionsGiven ? "" : ": give actions, or join to only join"));
         }
         for (String n : concat(List.of(name), join)) {
             if (!NAME.matcher(n).matches()) {
