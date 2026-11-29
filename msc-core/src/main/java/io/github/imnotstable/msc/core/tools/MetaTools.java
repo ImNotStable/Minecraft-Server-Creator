@@ -47,18 +47,40 @@ public final class MetaTools {
      * the last ends by naming the next.
      */
     static String guide(String topic, int page) {
+        return guide(topic, page, null);
+    }
+
+    /** A section's name: its heading up to the first " (" or colon, e.g. "DETAIL PASS" (ADR 0135). */
+    static String sectionName(String section) {
+        String head = section.lines().findFirst().orElse("");
+        return head.split(" \\(|:", 2)[0].strip();
+    }
+
+    /** One section of a guide by name (case-insensitive), or the names in one line when none matches. */
+    static String guide(String topic, int page, String name) {
         if (!GUIDES.contains(topic)) {
             throw new ToolException("guide is one of " + String.join(", ", GUIDES) + ", not \"" + topic + "\"");
         }
         String text;
         try (InputStream in = MetaTools.class.getResourceAsStream("/io/github/imnotstable/msc/core/guides/" + topic + ".md")) {
-            text = new String(Objects.requireNonNull(in, topic).readAllBytes(), StandardCharsets.UTF_8).strip();
+            text = new String(Objects.requireNonNull(in, topic).readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n").strip();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+        String[] sections = text.split("\n\n(?=[A-Z]{2}[A-Z ]*(?:[ (:][^\n]*)?\n)");
+        if (name != null) {
+            for (String section : sections) {
+                if (sectionName(section).equalsIgnoreCase(name.strip())) {
+                    return section;
+                }
+            }
+            throw new ToolException("no section \"" + name + "\" in the " + topic + " guide; sections: "
+                    + java.util.Arrays.stream(sections).map(MetaTools::sectionName)
+                            .collect(java.util.stream.Collectors.joining(", ")));
+        }
         List<String> pages = new java.util.ArrayList<>();
         StringBuilder current = new StringBuilder();
-        for (String section : text.split("\n\n(?=[A-Z]{2}[A-Z ]*(?:[ (:][^\n]*)?\n)")) {
+        for (String section : sections) {
             if (!current.isEmpty() && current.length() + 2 + section.length() > GUIDE_PAGE_CHARS) {
                 pages.add(current.toString());
                 current.setLength(0);
@@ -93,6 +115,7 @@ public final class MetaTools {
                 Schema.of().opt("stats", "boolean", "Show call stats")
                         .opt("guide", "string", String.join(", ", GUIDES))
                         .range("page", 1, 20, "Guide page")
+                        .opt("section", "string", "With guide: one section, by name")
                         .opt("plan", "strings", "Save the site plan before building: a line for the site, then one per "
                                 + "build, \"name: place, size, palette, roof, what sets it apart\". Kept in the build ledger")
                         .opt("builds", "boolean", "List the build ledger: plan, each reviewed build, planned ones not yet built")
@@ -124,10 +147,16 @@ public final class MetaTools {
                         return goals.isEmpty() ? ledger.list() : ledger.list() + "\n" + goals;
                     }
                     if (args.has("guide")) {
+                        if (args.has("section")) {
+                            if (args.has("page")) {
+                                throw new ToolException("give section or page, not both");
+                            }
+                            return guide(args.str("guide"), 1, args.str("section"));
+                        }
                         return guide(args.str("guide"), args.integer("page", 1));
                     }
-                    if (args.has("page")) {
-                        throw new ToolException("page is for guide; add guide= or leave it out");
+                    if (args.has("page") || args.has("section")) {
+                        throw new ToolException("page and section are for guide; add guide= or leave them out");
                     }
                     if (args.bool("stats", false)) {
                         return log.summary();

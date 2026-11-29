@@ -57,4 +57,22 @@ class GuidesTest {
         }
         assertThat(h.error("msc_status", "guide", "music")).contains("guide is one of build, textures, pack, ux, atmosphere, game, not \"music\"");
     }
+
+    @Test
+    void sectionReturnsOneSectionAndAnUnknownOneListsNames() {
+        String one = h.ok("msc_status", "guide", "build", "section", "detail pass");
+        assertThat(one).startsWith("DETAIL PASS").doesNotContain("PALETTE");
+        assertThat(h.error("msc_status", "guide", "build", "section", "NOPE"))
+                .contains("no section \"NOPE\"").contains("PALETTE, DETAIL PASS");
+    }
+
+    @Test
+    void everyFindingGuideSectionExists() {
+        for (String[] e : io.github.imnotstable.msc.core.world.BuildReview.guideSections()) {
+            String[] ref = e[1].split("/");
+            assertThat(h.ok("msc_status", "guide", ref[0], "section", ref[1])).startsWith(ref[1]);
+        }
+        assertThat(io.github.imnotstable.msc.core.world.BuildReview.withGuide("half doors: 1"))
+                .endsWith("(guide build/DETAIL PASS)");
+    }
 }
