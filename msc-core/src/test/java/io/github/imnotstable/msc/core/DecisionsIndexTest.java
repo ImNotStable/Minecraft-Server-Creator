@@ -27,28 +27,28 @@ import org.junit.jupiter.params.provider.ValueSource;
 class DecisionsIndexTest {
     /** Declared in msc-core/build.gradle.kts, which makes these files the repoChecks task's inputs too. */
     private static final String SET = "decisions";
-    private static final String PLAN = "msc-docs/docs/decisions.md";
+    private static final String DECISIONS = "msc-docs/docs/decisions.md";
     private static final Pattern ADR_FILE = Pattern.compile("msc-docs/docs/adr/(\\d{4})-[^/]+\\.md");
     private static final Pattern SUPERSEDES = Pattern.compile("\\bsupersedes\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern ADR_NUMBER = Pattern.compile("\\bADR (\\d{4})\\b");
 
     @Test
     void readsTheDecisionsFileAndEveryAdr() {
-        assertThat(RepoFiles.list(SET)).contains(PLAN, "msc-docs/docs/adr/0017-workspace-and-pack-lifetime.md",
+        assertThat(RepoFiles.list(SET)).contains(DECISIONS, "msc-docs/docs/adr/0017-workspace-and-pack-lifetime.md",
                 "msc-docs/docs/adr/0035-guard-tests-are-tripwires.md");
     }
 
     @Test
     void everyAdrHasARowOrMentionInTheDecisionsFile() throws IOException {
-        String plan = Files.readString(RepoFiles.path(SET, PLAN));
+        String plan = Files.readString(RepoFiles.path(SET, DECISIONS));
         List<String> missing = RepoFiles.list(SET).stream().filter(f -> !mentioned(plan, f)).toList();
-        assertThat(missing).as("ADRs with no row or mention in " + PLAN + ": add a row to its Decisions table that links "
+        assertThat(missing).as("ADRs with no row or mention in " + DECISIONS + ": add a row to its Decisions table that links "
                 + "adr/<file> (CLAUDE.md: the decisions are in that table and in msc-docs/docs/adr)").isEmpty();
     }
 
     @Test
     void everyDecisionsRowIsUniqueWithThreeCells() throws IOException {
-        assertThat(badRows(Files.readString(RepoFiles.path(SET, PLAN)))).as("rows of " + PLAN
+        assertThat(badRows(Files.readString(RepoFiles.path(SET, DECISIONS)))).as("rows of " + DECISIONS
                 + " that repeat or lack three cells (| Area | Decision | Record |)").isEmpty();
     }
 
@@ -160,7 +160,7 @@ class DecisionsIndexTest {
     void acceptsAMention(String plan) {
         assertThat(mentioned(plan, "msc-docs/docs/adr/0017-workspace-and-pack-lifetime.md")).isTrue();
         assertThat(mentioned("", "msc-docs/docs/adr/README.md")).isTrue();
-        assertThat(mentioned("", PLAN)).isTrue();
+        assertThat(mentioned("", DECISIONS)).isTrue();
     }
 
     /** Whether {@code plan} links or names the ADR in {@code file}; true for a file that is not an ADR. */
