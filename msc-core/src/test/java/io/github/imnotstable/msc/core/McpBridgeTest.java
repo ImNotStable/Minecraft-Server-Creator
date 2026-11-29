@@ -64,8 +64,9 @@ class McpBridgeTest {
                 // its formats in guide=pack; ADR 0082 by 350 for the block entity, entity, biome, feature and light steps;
                 // ADR 0083 by 200 for furnish and image; ADR 0090 by 400 for server_profile: the server's own run
                 // time had no tool at all; ADR 0091 by 400 for server_export: nothing shipped the server; ADR 0094 by
-                // 500 for world_tour: no tool saw a build as a visitor walking it does.
-                assertThat(listed.toString().length()).isLessThan(21500);
+                // 500 for world_tour: no tool saw a build as a visitor walking it does; ADR 0132 by 200 for objectives=:
+                // nothing recorded what a game must let a player do.
+                assertThat(listed.toString().length()).isLessThan(21700);
                 JsonObject batch = tools.get(names.indexOf("build_batch")).getAsJsonObject().getAsJsonObject("inputSchema");
                 assertThat(batch.getAsJsonArray("required").toString()).isEqualTo("[\"steps\"]");
                 // Every project template the jar ships (paper-server is only nested in others) is named in project_scaffold's schema, so none goes unseen.

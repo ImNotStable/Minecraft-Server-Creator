@@ -3,6 +3,8 @@ package io.github.imnotstable.msc.bot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.geysermc.mcprotocollib.network.packet.Packet;
@@ -184,6 +186,17 @@ final class Inventory {
 
     private static boolean empty(ItemStack item) {
         return item == null || item.getId() == 0 || item.getAmount() <= 0;
+    }
+
+    /** The ids of every item the player carries, crafting grid left out. */
+    synchronized Set<String> carried() {
+        Set<String> out = new TreeSet<>();
+        for (int i = 5; i < SIZE; i++) {
+            if (!empty(own[i])) {
+                out.add(items.name(own[i].getId()));
+            }
+        }
+        return out;
     }
 
     synchronized String report() {

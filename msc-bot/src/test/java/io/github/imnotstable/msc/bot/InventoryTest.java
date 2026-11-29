@@ -42,6 +42,7 @@ class InventoryTest {
                 worn: head polished_granite; offhand polished_diorite x2""");
         inv.select(0);
         assertThat(inv.report()).startsWith("holding slot 1: stone\n");
+        assertThat(inv.carried()).containsExactly("diorite", "granite", "polished_diorite", "polished_granite", "stone");
         assertThat(inv.accept(new ClientboundSetTitleTextPacket(Component.text("hi")))).isFalse();
     }
 
