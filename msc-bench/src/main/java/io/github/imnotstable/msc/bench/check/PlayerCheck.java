@@ -31,9 +31,10 @@ import java.util.stream.Stream;
  * in what the player saw plus the server's console output. The server runs in a fresh folder inside the workspace,
  * so nothing the agent left behind (saved progress, a world) changes the result.
  *
- * <p>The test player gets a flat world for its own physics (ground at y -61, as the minestom templates generate):
- * the script should walk on open ground. It speaks the server's Minecraft version when that is the current or the
- * previous one ({@code -Dmsc.bot.protocols}, set by the bench's Gradle run).
+ * <p>The test player sees the game's real blocks: the server jar carries the MSC agent, which the check points at a
+ * loopback listener of its own ({@link GameAgent}). When no agent connects, it falls back to {@link #FLAT}; the result
+ * says which ({@code blocks: agent} or {@code blocks: flat}). It speaks the server's Minecraft version when that is
+ * the current or the previous one ({@code -Dmsc.bot.protocols}, set by the bench's Gradle run).
  *
  * <p>{@code scriptFile} reads the script from a workspace file the agent wrote instead (the game task's own
  * playthrough, ADR 0144): blank lines and {@code #} comments are skipped, and a line that skips play ({@code tp}, a
@@ -134,12 +135,14 @@ record PlayerCheck(
         Process server = null;
         Path dir = workspace.resolve(SERVER_DIR);
         Path log = dir.resolve("console.log");
+        GameAgent agent = null;
         try {
             deleteTree(dir);
             Files.createDirectories(dir);
             Files.copy(builtJar, dir.resolve("server.jar"), StandardCopyOption.REPLACE_EXISTING);
             // The console is written and read as UTF-8 below; so must the server's Java speak (#478).
-            server = context.start(ServerJava.processBuilder(command)
+            agent = new GameAgent();
+            server = context.start(agent.environment(ServerJava.processBuilder(command))
                     .directory(dir.toFile())
                     .redirectErrorStream(true)
                     .redirectOutput(log.toFile()));
@@ -148,9 +151,15 @@ record PlayerCheck(
                 return CheckResult.fail(name, prefix + tail(read(log), CheckResult.MAX_DETAIL - prefix.length()));
             }
             StringBuilder seen = new StringBuilder();
+            String blocksNote = "";
             if (!script.isEmpty()) {
                 int p = Integer.parseInt(port.strip());
-                try (Bot bot = Bots.join(player, "127.0.0.1", p, FLAT, Duration.ofSeconds(30), protocols())) {
+                GameAgent.Blocks blocks = agent.blocks(
+                        Duration.ofNanos(Math.min(GameAgent.WAIT.toNanos(), deadline - System.nanoTime())), FLAT);
+                blocksNote = blocks.note();
+                seen.append(blocksNote).append('\n');
+                try (Bot bot = Bots.join(player, "127.0.0.1", p, blocks.source(), Duration.ofSeconds(30),
+                        protocols())) {
                     seen.append(bot.run(script, "world")).append('\n');
                 }
             }
@@ -171,7 +180,8 @@ record PlayerCheck(
                     return CheckResult.fail(name, noMatch(p, seen.toString(), afterReady(read(log))));
                 }
             }
-            return CheckResult.pass(name, expect.size() + " patterns found");
+            return CheckResult.pass(name, expect.size() + " patterns found"
+                    + (blocksNote.isEmpty() ? "" : "; " + blocksNote));
         } catch (IOException | RuntimeException e) {
             return CheckResult.fail(name, e.getMessage() == null ? e.toString() : e.getMessage());
         } catch (InterruptedException e) {
@@ -180,6 +190,9 @@ record PlayerCheck(
         } finally {
             if (server != null && server.isAlive()) {
                 ChildProcesses.killTree(server);
+            }
+            if (agent != null) {
+                agent.close();
             }
         }
     }
@@ -203,7 +216,7 @@ record PlayerCheck(
         return lines;
     }
 
-    /** Solid up to y -61, air above: the flat world of the minestom templates. */
+    /** Solid up to y -61, air above: the minestom templates' flat world, used when the game's agent does not connect. */
     static final BlockSource FLAT = (Region r) -> {
         int[] cells = new int[(int) r.volume()];
         for (int y = r.min().y(); y <= r.max().y(); y++) {
