@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -72,6 +73,24 @@ class BuildLedgerTest {
         assertThat(ledger.at(house)).contains("b1 house (edited since review");
         assertThat(ledger.at(box(20, 0, 20, 21, 1, 21))).isEmpty();
         assertThat(ledger.at(Region.of("msc:other", 0, 0, 0, 5, 5, 5))).isEmpty();
+    }
+
+    @Test
+    void failingAndEditedBuildsAreOpenForARestartedCoreUntilTheirWorldIsRemoved() {
+        BuildLedger ledger = ledger();
+        Region house = box(0, 0, 0, 5, 5, 5);
+        Region well = box(20, 0, 20, 22, 2, 22);
+        Region tower = Region.of("msc:peaks", 0, 0, 0, 4, 9, 4);
+        ledger.reviewed(house, FAIL, grid(house, "minecraft:stone"), "house", null);
+        ledger.reviewed(well, PASS, grid(well, "minecraft:stone"), "well", null);
+        ledger.reviewed(tower, FAIL, grid(tower, "minecraft:stone"), "tower", null);
+        ledger.edited(box(21, 0, 21, 21, 0, 21));
+        assertThat(ledger().open()).isEqualTo(Map.of(house, List.of("bare base", "empty rooms"),
+                well, List.of("edited since it passed"), tower, List.of("bare base", "empty rooms")));
+        ledger.worldRemoved("msc:peaks");
+        assertThat(ledger().open()).containsOnlyKeys(house, well);
+        assertThat(ledger.list()).contains("tower (world removed");
+        assertThat(BuildLedger.none().open()).isEmpty();
     }
 
     @Test

@@ -11,6 +11,7 @@ import io.github.imnotstable.msc.core.server.WorkspaceProjects;
 import io.github.imnotstable.msc.core.tool.Args;
 import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.ToolException;
+import io.github.imnotstable.msc.templates.Templates;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -83,6 +84,7 @@ final class DevCycle {
         if (restart) {
             checkStart(project, platform);
         }
+        boolean agentRefreshed = refreshMinestomAgent(project);
         long warmed = warmup.await(project);
         if (warmed >= 0) {
             time.add("waited for first build", warmed);
@@ -98,6 +100,9 @@ final class DevCycle {
         Check tests = check(project);
         long logMark = server.log().mark();
         Budget.Parts out = new Budget.Parts();
+        if (agentRefreshed) {
+            out.add("libs/" + Platform.MINESTOM.agentJar() + " replaced by this core's agent (it was older)\n");
+        }
         Deployed rest;
         ProjectBuilder.BuildResult checked;
         try {
@@ -248,6 +253,24 @@ final class DevCycle {
     private Platform platform(Path project) {
         List<Platform> runsOn = Platform.runsOn(project);
         return runsOn.isEmpty() ? server.platform() : Platform.serving(config, runsOn);
+    }
+
+    /**
+     * A Minestom project compiles in the agent shipped in its {@code libs/} at scaffold time (ADR 0010); no server_start
+     * refresh reaches it, so after a protocol change the core would reject it. Replaced before the build when the core's
+     * own copy differs (ADR 0130). False when the project has none or it is current.
+     */
+    static boolean refreshMinestomAgent(Path project) throws IOException {
+        Path jar = project.resolve("libs").resolve(Platform.MINESTOM.agentJar());
+        if (!Files.isRegularFile(jar)) {
+            return false;
+        }
+        byte[] current = Templates.file(Templates.MINESTOM_SERVER, "libs/" + Platform.MINESTOM.agentJar());
+        if (java.util.Arrays.equals(Files.readAllBytes(jar), current)) {
+            return false;
+        }
+        AtomicFile.write(jar, to -> Files.write(to, current));
+        return true;
     }
 
     static final String STOP_LEFTOVER = "stop a server an earlier session left holding the jar";

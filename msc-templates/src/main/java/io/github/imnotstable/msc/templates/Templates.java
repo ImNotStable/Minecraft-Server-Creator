@@ -257,6 +257,19 @@ public final class Templates {
         }
     }
 
+    /**
+     * The bytes of {@code path} in template {@code id} as shipped, not rendered: dev_cycle refreshes a Minestom project's
+     * {@code libs/msc-agent-minestom.jar} from it, so a project scaffolded before a protocol change keeps working.
+     *
+     * @throws IOException if the template has no such file
+     */
+    public static byte[] file(String id, String path) throws IOException {
+        requireKnown(id);
+        try (InputStream in = open(ROOT + id + "/files/" + path)) {
+            return in.readAllBytes();
+        }
+    }
+
     private static List<String> lines(String resource) {
         try (InputStream in = open(resource)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines()

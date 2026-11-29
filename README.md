@@ -23,6 +23,28 @@ The AI creates everything from scratch: every build, interior, landscape, textur
    The plugin's launcher starts the newest install every time, so you never re-register MSC after an update. Coming from an older install? Remove the old registration first: `claude mcp remove msc -s user`.
 3. Make an empty folder, start `claude` in it and ask for a server, for example: "Make a Paper lobby plugin with a /spawn command and build a small spawn platform." The AI scaffolds the project there (`project_scaffold`), downloads Paper and installs the agent (`server_setup`), then builds, deploys and restarts in one call (`dev_cycle`).
 
+### Codex, Gemini CLI and other MCP clients
+
+Install msc-core as in step 1, then register the plugin's launcher as an MCP server named `msc` (it needs `java` 17+ on PATH and picks the newest install, like the plugin). Use the full path to your checkout:
+
+- Codex, in `~/.codex/config.toml`:
+
+  ```toml
+  [mcp_servers.msc]
+  command = "java"
+  args = ["/path/to/Minecraft-Server-Creator/msc-plugin/launcher/io/github/imnotstable/msc/plugin/MscLauncher.java"]
+  ```
+
+- Gemini CLI, in `~/.gemini/settings.json` (or `.gemini/settings.json` in the project folder):
+
+  ```json
+  { "mcpServers": { "msc": { "command": "java", "args": ["/path/to/Minecraft-Server-Creator/msc-plugin/launcher/io/github/imnotstable/msc/plugin/MscLauncher.java"] } } }
+  ```
+
+Start the client in an empty folder, as in step 3. MSC's guidance reaches every client through the MCP server's instructions and `guide`, so no `AGENTS.md` or `GEMINI.md` is needed ([ADR 0068](msc-docs/docs/adr/0068-quality-bar-for-any-agent.md)). After `installMsc`, restart the client to pick up the new install.
+
+The resource pack is served on `127.0.0.1` by default, so only a game on the same machine downloads it. For friends on your network, set `MSC_PACK_HOST` to your machine's LAN address in the MCP server's environment.
+
 Every dev server except Minestom and the Velocity proxy (Paper, Purpur, Folia, Fabric, Quilt, NeoForge, Forge) needs your agreement to the Minecraft EULA (https://aka.ms/MinecraftEULA). Nothing accepts it by default. To turn on automatic acceptance for your machine, install with `./gradlew :msc-core:installMsc -Pmsc.acceptEula=true`, or say yes once when the AI asks (it passes `acceptEula=true`). Either one confirms that you read and accept Mojang's EULA, as set out in [TERMS.md](TERMS.md), and from then on MSC writes `eula=true` for every such dev server on that machine ([ADR 0020](msc-docs/docs/adr/0020-machine-eula.md)).
 
 Step-by-step guide: [Wiki](https://github.com/ImNotStable/Minecraft-Server-Creator/wiki) (source in `docs/wiki/`).

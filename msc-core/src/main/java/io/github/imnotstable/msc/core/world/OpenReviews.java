@@ -80,12 +80,13 @@ public final class OpenReviews {
     /**
      * The passed regions an edit in {@code box} touches whose blocks this session fingerprinted: the builder reads them
      * after the edit and keeps the pass of each whose blocks did not change ({@link #edited(Region, int, Set)}).
+     * {@code box} null: every passed region, for an edit MSC cannot locate (ADR 0130).
      */
     public synchronized List<Passed> touched(Region box) {
         List<Passed> out = new ArrayList<>();
         for (Region r : passed) {
             Seen s = seen.get(r);
-            if (s != null && overlaps(r, box)) {
+            if (s != null && (box == null || overlaps(r, box))) {
                 out.add(new Passed(r, s.print(), s.devFloor()));
             }
         }
@@ -240,13 +241,52 @@ public final class OpenReviews {
         if (blocks > 0) {
             unreviewed.put(area, blocks);
         }
+        reopen(box, same);
+    }
+
+    /**
+     * Passed regions in {@code box} (null: anywhere) that are not in {@code same} reopen as edited since they passed: a
+     * change MSC did not place itself (a console command, an undo, a backup restored) touched them (ADR 0130).
+     */
+    public synchronized void reopen(Region box, Set<Region> same) {
         for (java.util.Iterator<Region> it = passed.iterator(); it.hasNext(); ) {
             Region r = it.next();
-            if (overlaps(r, box) && !same.contains(r)) {
+            if ((box == null || overlaps(r, box)) && !same.contains(r)) {
                 it.remove();
                 open.put(r, List.of("edited since it passed"));
             }
         }
+    }
+
+    /**
+     * An undo or a restored backup changed {@code box} (null: anywhere): a failing region there is no longer what its
+     * review judged, so it says so and asks for a review again, which settles it (an emptied area passes) (ADR 0130).
+     */
+    public synchronized void undone(Region box) {
+        // A build never reviewed and now undone is gone, not waiting for a review.
+        unreviewed.keySet().removeIf(u -> box == null || u.world().equals(box.world()) && box.contains(u.min().x(),
+                u.min().y(), u.min().z()) && box.contains(u.max().x(), u.max().y(), u.max().z()));
+        open.replaceAll((r, fixes) -> box == null || overlaps(r, box)
+                ? List.of("changed by an undo or backup since it failed: review it again") : fixes);
+    }
+
+    /**
+     * Failing regions saved by an earlier session (the ledger, ADR 0113), open again so a restarted core keeps the
+     * gate and the failing count (ADR 0130). A region this session already reviewed keeps this session's result.
+     */
+    public synchronized void restore(Map<Region, List<String>> failing) {
+        failing.forEach((r, fixes) -> {
+            if (!passed.contains(r)) {
+                open.putIfAbsent(r, List.copyOf(fixes));
+            }
+        });
+    }
+
+    /** Drops every review of {@code world}: world_create removed it, so its failing reviews can never be fixed. */
+    public synchronized void forget(String world) {
+        open.keySet().removeIf(r -> r.world().equals(world));
+        passed.removeIf(r -> r.world().equals(world));
+        unreviewed.keySet().removeIf(r -> r.world().equals(world));
     }
 
     private boolean reviewed(Region box) {
@@ -303,22 +343,21 @@ public final class OpenReviews {
     /**
      * Why a build in {@code box} may not go ahead, or null: with {@link #GATE} or more reviews failing, only builds
      * that touch a failing region (fixing it) are allowed. Codex runs 13-18 read every failing review and moved on to
-     * new builds; Gemini runs fixed theirs (ADR 0108).
+     * new builds; Gemini runs fixed theirs (ADR 0108). {@code box} null: a change MSC cannot locate, which is refused
+     * while the gate holds (ADR 0130).
      */
     public synchronized String gate(Region box) {
         if (open.size() < GATE) {
             return null;
         }
         for (Region r : open.keySet()) {
-            if (r.world().equals(box.world()) && r.min().x() <= box.max().x() && box.min().x() <= r.max().x()
-                    && r.min().y() <= box.max().y() && box.min().y() <= r.max().y()
-                    && r.min().z() <= box.max().z() && box.min().z() <= r.max().z()) {
+            if (box != null && overlaps(r, box)) {
                 return null;
             }
         }
         return "nothing placed: " + open.size() + " reviews still fail, so no new build starts until they are fixed. "
-                + "build_batch inside a failing region works (that is the fix), then world_summary review=true on "
-                + "the same region:\n" + line().substring(line().indexOf('\n') + 1);
+                + "build_batch (or a server_command fill, setblock or clone at absolute coordinates) inside a failing "
+                + "region works (that is the fix), then world_summary review=true on the same region:\n" + line().substring(line().indexOf('\n') + 1);
     }
 
     /** One line per failing review, or empty when none is open. */
