@@ -372,8 +372,9 @@ public final class SourceReview {
         if (text.substring(statement + 1, pos).contains("->")) {
             return null;
         }
+        // Innermost block first: blocks() lists a block when it closes.
         List<String> headers = enclosing(blocks, pos);
-        for (int i = headers.size() - 1; i >= 0; i--) {
+        for (int i = 0; i < headers.size(); i++) {
             if (headers.get(i).endsWith("->")) {
                 return null;
             }
