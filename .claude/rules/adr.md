@@ -6,8 +6,9 @@ paths:
 
 # Decision records (ADR 0128)
 
-- New ADR: use the `adr` skill. It takes the next number not used on `main` or on any open branch, writes the file and
-  adds the decisions.md row.
+- New ADR: use the `adr` skill. Its `next-adr-number.sh` fetches gitea and takes the next number not used on `main` or
+  on any open branch; it writes the file and adds the decisions.md row. Two ADR files with one number fail
+  `DecisionsIndexTest`.
 - Shape: `# ADR NNNN: <decision as a short sentence>`, then one status paragraph, then `## Context`, `## Decision`,
   `## Consequences`. The status paragraph starts `Status: accepted, YYYY-MM-DD.` and says who decided ("Decided by
   Claude", "on Jeremiah's word") with his words quoted when they set the rule.
