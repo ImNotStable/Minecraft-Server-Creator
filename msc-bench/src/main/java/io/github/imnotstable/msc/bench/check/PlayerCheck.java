@@ -188,8 +188,7 @@ record PlayerCheck(
                     long start = System.nanoTime();
                     String report = bot.run(lines, "world");
                     playSeconds = playSeconds((System.nanoTime() - start) / 1e9, report);
-                    seen.append(report).append('
-');
+                    seen.append(report).append('\n');
                 } finally {
                     if (blocks != null) {
                         blocksNote = blocks.note();
