@@ -21,6 +21,44 @@ class PlayerToolsTest {
     Path workspace;
 
     @Test
+    void savesPassingActionsAsSentAndReplaysEdits() throws Exception {
+        Path project = Files.createDirectory(workspace.resolve("arena"));
+        Path saved = project.resolve("playtests/lanterns.txt");
+        List<String> ran = new ArrayList<>();
+        List<String> sent = List.of("  Ann: wait 1  ", "Bob: jump", "Ann: wait 2");
+        try (CoreHarness h = new CoreHarness(workspace).withAgent()) {
+            PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, ran));
+            assertThat(h.ok("player_test", "project", "arena", "save", "lanterns", "actions", sent))
+                    .contains("saved: playtests/lanterns.txt");
+            assertThat(Files.readAllLines(saved)).containsExactlyElementsOf(sent);
+            assertThat(ran).containsExactly("Ann: wait 1", "Bob: jump", "Ann: wait 2");
+
+            ran.clear();
+            Files.writeString(saved, "Bob: wait 3\nAnn: jump\n");
+            h.ok("player_test", "project", "arena", "replay", "lanterns", "leave", true);
+            assertThat(ran).containsExactly("Bob: wait 3", "Ann: jump");
+            assertThat(h.core.players().joined()).isFalse();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"fell: landed at y=58.0", "timed out after 60s", "error: no block view"},
+            delimiter = '|')
+    void aFailedRunKeepsTheLastPassingFile(String failure) throws Exception {
+        Path folder = Files.createDirectory(workspace.resolve("playtests"));
+        Path saved = Files.writeString(folder.resolve("lanterns.txt"), "wait 1\n");
+        try (CoreHarness h = new CoreHarness(workspace).withAgent()) {
+            PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>(), failure));
+            assertThat(h.ok("player_test", "save", "lanterns", "actions", List.of("jump", "goto 10,64,3")))
+                    .contains("playtest not saved: step 2 \"goto 10,64,3\": " + failure);
+            assertThat(Files.readAllLines(saved)).containsExactly("wait 1");
+            assertThat(h.error("player_test", "save", "new", "actions", List.of("jmup")))
+                    .contains("playtest not saved", "unknown action");
+            assertThat(folder.resolve("new.txt")).doesNotExist();
+        }
+    }
+
+    @Test
     void needsARunningServer() throws Exception {
         try (CoreHarness h = new CoreHarness(workspace)) {
             assertThat(h.error("player_test", "actions", List.of("jump"))).contains("server_start");

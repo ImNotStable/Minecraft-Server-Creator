@@ -324,6 +324,12 @@ public final class TestPlayer implements Bot {
 
     @Override
     public String run(List<String> lines, String world) throws InterruptedException {
+        return run(lines, world, ignored -> {});
+    }
+
+    @Override
+    public String run(List<String> lines, String world, java.util.function.Consumer<String> onResult)
+            throws InterruptedException {
         List<Script.Step> steps = new ArrayList<>();
         for (String line : lines) {
             steps.add(Script.parse(line));
@@ -350,6 +356,7 @@ public final class TestPlayer implements Bot {
             }
             begin(step);
             String result = await(step, Script.Step.WAIT);
+            onResult.accept(result);
             out.append(step.text()).append(": ").append(result).append('\n');
             drainEvents(out);
         }

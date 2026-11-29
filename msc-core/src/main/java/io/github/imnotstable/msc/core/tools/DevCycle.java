@@ -42,15 +42,17 @@ final class DevCycle {
     private final ServerRun run;
     private final BuildWarmup warmup;
     private final BackgroundWork background;
+    private final PlayerTools players;
 
     DevCycle(CoreConfig config, ServerManager server, ProjectBuilder builder, ServerRun run, BuildWarmup warmup,
-             BackgroundWork background) {
+             BackgroundWork background, PlayerTools players) {
         this.config = config;
         this.server = server;
         this.builder = builder;
         this.run = run;
         this.warmup = warmup;
         this.background = background;
+        this.players = players;
     }
 
     /** Phase timings, shown on one line at the end so a slow phase is easy to spot. */
@@ -78,6 +80,7 @@ final class DevCycle {
         // Checked first: the deploy would replace the jars under another live session's server (ADR 0037).
         server.checkNoOtherSession();
         boolean restart = args.bool("restart", true);
+        boolean playtests = args.bool("playtests", true);
         Timings time = new Timings();
         checkServed(project);
         Platform platform = platform(project);
@@ -125,7 +128,21 @@ final class DevCycle {
         // One budget (#473): the time line is kept last, the test output and the startup log share what is left.
         String results = checked.ok() ? null : testResults(project, checkStarted);
         boolean started = restart && !server.log().since(logMark).isEmpty();
-        return out.add(rest.parts()).text(maxChars, time.line(), hint(maxChars, results, started));
+        out.add(rest.parts());
+        if (rest.restarted() && playtests) {
+            replayPlaytests(project, out);
+        }
+        return out.text(maxChars, time.line(), hint(maxChars, results, started));
+    }
+
+    private void replayPlaytests(Path project, Budget.Parts out) throws InterruptedException {
+        try {
+            for (Path file : Playtest.files(project)) {
+                out.add("\n" + players.runSaved(file));
+            }
+        } catch (IOException | ToolException e) {
+            out.add("\nplaytests: " + Steps.reason(e));
+        }
     }
 
     /**
@@ -427,25 +444,26 @@ final class DevCycle {
         }
         if (!restart) {
             return new Deployed(new Budget.Parts().add(out.append(wasRunning
-                    ? "; server still running the old jar until restarted" + run.packIfChanged() : "").toString()), true);
+                    ? "; server still running the old jar until restarted" + run.packIfChanged() : "").toString()), true, false);
         }
         if (server.serverJar() == null && config.serverCommand() == null) {
             return new Deployed(new Budget.Parts().add(
                     out.append("\nserver not set up, so nothing was started. Run server_setup, then ")
-                            .append(WorkspaceProjects.devCycle(config, project)).append(".").toString()), true);
+                            .append(WorkspaceProjects.devCycle(config, project)).append(".").toString()), true, false);
         }
         ServerRun.Report report = run.startAndReport(steps, false, 180);
         time.add("start", report.result().millis());
         if (report.result().agentMillis() >= 0) {
             time.add("agent", report.result().agentMillis());
         }
-        return new Deployed(new Budget.Parts().add(out.append('\n').toString()).add(report.parts()), true);
+        return new Deployed(new Budget.Parts().add(out.append('\n').toString()).add(report.parts()),
+                true, report.result().ready());
     }
 
     /** What the deploy step says, and whether it deployed the built jar (not when there was none or it was unchanged). */
-    private record Deployed(Budget.Parts parts, boolean deployed) {
+    private record Deployed(Budget.Parts parts, boolean deployed, boolean restarted) {
         static Deployed not(Budget.Parts parts) {
-            return new Deployed(parts, false);
+            return new Deployed(parts, false, false);
         }
     }
 
