@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 class BuildReviewTest {
     /** An 11x11 floor of grass with a box of {@code wall} on it, 9 wide, 8 tall, hollow, flat-roofed. */
-    private static BlockGrid box(String wall) {
+    static BlockGrid box(String wall) {
         return box(wall, wall);
     }
 

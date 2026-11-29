@@ -2,6 +2,7 @@ package io.github.imnotstable.msc.core.tools;
 
 import io.github.imnotstable.msc.core.tool.Tool;
 import io.github.imnotstable.msc.core.tool.ToolException;
+import io.github.imnotstable.msc.core.world.Review;
 import io.github.imnotstable.msc.core.world.TourStops;
 import io.github.imnotstable.msc.protocol.world.BlockGrid;
 import io.github.imnotstable.msc.renderer.RenderOptions;
@@ -32,40 +33,25 @@ final class Tour {
     private Tour() {
     }
 
-    static Tool.Output walk(WorldRenderer renderer, BlockGrid grid, String review, int stops) {
-        List<TourStops.Stop> plan = TourStops.plan(grid, fixes(review), stops);
+    /** {@code text}: the review as the agent reads it, after the views; {@code review}: its fixes give stops. */
+    static Tool.Output walk(WorldRenderer renderer, BlockGrid grid, Review review, String text, int stops) {
+        List<TourStops.Stop> plan = TourStops.plan(grid, review.fixes(), stops);
         if (plan.isEmpty()) {
             throw new ToolException("nothing to look at in this region");
         }
         RenderOptions options = RenderOptions.defaults().withMaxSize(VIEW);
         List<BufferedImage> views = new ArrayList<>();
-        StringBuilder text = new StringBuilder("tour of " + plan.size() + " views (numbered left to right, top down):");
+        StringBuilder out = new StringBuilder("tour of " + plan.size() + " views (numbered left to right, top down):");
         for (int i = 0; i < plan.size(); i++) {
             TourStops.Stop s = plan.get(i);
             View view = View.Camera.lookingAt(s.ex(), s.ey(), s.ez(), s.tx(), s.ty(), s.tz(), 75);
             views.add(read(renderer.render(grid, view, options).png()));
-            text.append('\n').append(i + 1).append(") ").append(s.label()).append(" [").append(s.camera()).append(']');
+            out.append('\n').append(i + 1).append(") ").append(s.label()).append(" [").append(s.camera()).append(']');
         }
         byte[] png = sheet(views);
         int rows = (views.size() + COLUMNS - 1) / COLUMNS;
-        return new Tool.Output(text.append('\n').append(review).toString(), png,
+        return new Tool.Output(out.append('\n').append(text).toString(), png,
                 Math.max(1, Math.min(views.size(), COLUMNS) * VIEW * rows * VIEW / 750));
-    }
-
-    /** The review's fix lines, each with its "first at" when it has one. */
-    static List<String> fixes(String review) {
-        int at = review.indexOf("\nfix first: ");
-        List<String> out = new ArrayList<>();
-        if (at < 0) {
-            return out;
-        }
-        String body = review.substring(at + "\nfix first: ".length());
-        for (String part : body.split("(?:^|; )\\d+\\) ")) {
-            if (!part.isBlank()) {
-                out.add(part);
-            }
-        }
-        return out;
     }
 
     private static BufferedImage read(byte[] png) {

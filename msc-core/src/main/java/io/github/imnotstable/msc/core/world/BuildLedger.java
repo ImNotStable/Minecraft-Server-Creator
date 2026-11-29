@@ -80,7 +80,7 @@ public final class BuildLedger {
      * optional, and returns the lines to add to the review: the build's id, and for a planned build its plan line and
      * the block ids that line names but the build lacks. A ledger that cannot be written says so and the review stands.
      */
-    public synchronized String reviewed(Region region, String review, BlockGrid grid, String name, String why) {
+    public synchronized String reviewed(Region region, Review review, BlockGrid grid, String name, String why) {
         name = clean(name, MAX_NAME);
         why = clean(why, MAX_WHY);
         Path path = file.get();
@@ -93,7 +93,7 @@ public final class BuildLedger {
         } catch (IOException | JsonParseException | IllegalStateException e) {
             return "\nledger: not updated, " + path + " could not be read (" + e.getMessage() + ")";
         }
-        List<String> fixes = OpenReviews.fixes(review);
+        List<String> fixes = review.labels();
         String status = fixes.isEmpty() ? "passed" : "failing: " + String.join(", ", fixes);
         String today = today();
         int at = match(data.builds(), region, name);
