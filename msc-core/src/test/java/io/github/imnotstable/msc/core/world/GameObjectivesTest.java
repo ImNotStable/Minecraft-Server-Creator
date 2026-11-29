@@ -65,9 +65,29 @@ class GameObjectivesTest {
         }
     }
 
+    /** One bot's run. */
+    private static String record(GameObjectives o, GameObjectives.Probe probe, Set<String> metBefore) {
+        return o.record(List.of(probe), metBefore);
+    }
+
+    private static Set<String> metBefore(GameObjectives o, GameObjectives.Probe probe) {
+        return o.metBefore(List.of(probe));
+    }
+
     @FunctionalInterface
     private interface Walker {
         String walk(BlockPos spawn, Region goal) throws Exception;
+    }
+
+    @Test
+    void aBotsNameFitsOnlyChecksThatDependOnTheBot() {
+        assertThat(GameObjectives.parse("Ann: region 1,1,1 2,2,2", "world")).isInstanceOf(GameObjectives.ByBot.class);
+        assertThat(GameObjectives.parse("Ann: score wins @bot >=1", "world").base())
+                .isInstanceOf(GameObjectives.Score.class);
+        assertThatThrownBy(() -> objectives().declare("lit: Ann: block 1,1,1 lever"))
+                .hasMessageContaining("a bot's name fits region, item and score @bot checks");
+        assertThatThrownBy(() -> objectives().declare("x: Ann: score wins Bob >=1")).hasMessageContaining("bot's name");
+        assertThatThrownBy(() -> objectives().declare("x: Ann: Bob: item stone")).hasMessageContaining("bot's name");
     }
 
     @Test
@@ -80,7 +100,7 @@ class GameObjectivesTest {
 
         Game nothing = new Game(Set.of("world 0 1 0"), Set.of(), "minecraft:lever[face=floor,powered=false]",
                 "Can't get value of wins for MscTester; none is set", null);
-        assertThat(o.record(nothing, Set.of())).isEqualTo("""
+        assertThat(record(o, nothing, Set.of())).isEqualTo("""
                 objectives reached: none
                 objectives not reached: reach the vault (the bot never stood in it this run); find the key (the bot \
                 does not carry tripwire_hook); open the gate (5,1,5 is lever[face=floor,powered=false]); win (no wins \
@@ -89,7 +109,7 @@ class GameObjectivesTest {
 
         Game all = new Game(Set.of("world 0 1 0", "world 11 2 11"), Set.of("tripwire_hook", "stone"),
                 "minecraft:lever[powered=true,face=floor]", "MscTester has 1 [wins]", null);
-        assertThat(o.record(all, Set.of())).isEqualTo("objectives reached: reach the vault, find the key, open the gate, win");
+        assertThat(record(o, all, Set.of())).isEqualTo("objectives reached: reach the vault, find the key, open the gate, win");
         assertThat(o.line()).isEmpty();
         assertThat(o.list()).contains("- win (score wins @bot >=1): reached 2026-11-29");
 
@@ -106,12 +126,12 @@ class GameObjectivesTest {
         GameObjectives o = objectives();
         o.declare("spawn: 0,1,0\nreach the vault: region 10,1,10 12,3,12");
         // Reached by a teleport, but no walk leads there: listed, not gated.
-        String out = o.record(new Game(Set.of("world 11 1 11"), Set.of(), null, null,
+        String out = record(o, new Game(Set.of("world 11 1 11"), Set.of(), null, null,
                 "not reachable from 0,1,0 to 11,1,11. Closest: 2,1,0\ngap to the east: 5 blocks"), Set.of());
         assertThat(out).endsWith("reach the vault: no walkable path from spawn 0,1,0: not reachable from 0,1,0 to "
                 + "11,1,11. Closest: 2,1,0 gap to the east: 5 blocks");
         assertThat(o.line()).contains("- reach the vault: reached; no walkable path from spawn");
-        o.record(new Game(Set.of("world 11 1 11"), Set.of(), null, null, null), Set.of());
+        record(o, new Game(Set.of("world 11 1 11"), Set.of(), null, null, null), Set.of());
         assertThat(o.line()).isEmpty();
     }
 
@@ -142,13 +162,13 @@ class GameObjectivesTest {
         o.declare("open the gate: block 5,1,5 lever[powered=true]\nfind the key: item tripwire_hook");
         Game open = new Game(Set.of(), Set.of("tripwire_hook"), "minecraft:lever[powered=true]", null, null);
         // Already met before the run (left by an earlier run, build_batch or server_command): not this run's doing.
-        assertThat(o.metBefore(open)).containsExactlyInAnyOrder("open the gate", "find the key");
-        assertThat(o.record(open, o.metBefore(open))).startsWith("objectives reached: none")
+        assertThat(metBefore(o, open)).containsExactlyInAnyOrder("open the gate", "find the key");
+        assertThat(record(o, open, metBefore(o, open))).startsWith("objectives reached: none")
                 .contains("open the gate (already met before this run");
         assertThat(o.list()).contains("open the gate (block 5,1,5 lever[powered=true]): never reached");
         // Not met before, met after: reached.
         Game closed = new Game(Set.of(), Set.of(), "minecraft:lever[powered=false]", null, null);
-        assertThat(o.record(open, o.metBefore(closed)))
+        assertThat(record(o, open, metBefore(o, closed)))
                 .isEqualTo("objectives reached: open the gate, find the key");
     }
 
@@ -157,20 +177,20 @@ class GameObjectivesTest {
         GameObjectives o = objectives();
         o.declare("spawn: 0,0,0\nvault: region 10,1,10 12,3,12");
         Set<String> there = Set.of("world 11 1 11");
-        o.record(new Game(there, Set.of(), null, null, "not reachable"), Set.of());
+        record(o, new Game(there, Set.of(), null, null, "not reachable"), Set.of());
         // A spawn nobody can stand at is said, not passed; the last finding stays.
-        String out = o.record(new Game(there, Set.of(), null, null, (s, g) -> {
+        String out = record(o, new Game(there, Set.of(), null, null, (s, g) -> {
             throw new IllegalStateException("nobody can stand at 0,0,0 (stone)");
         }, new ArrayList<>()), Set.of());
         assertThat(out).endsWith("vault: walk not checked: nobody can stand at 0,0,0 (stone)");
         assertThat(o.line()).contains("no walkable path from spawn: not reachable");
         // An area too large is said and clears the finding; too far to read at all is silent.
-        out = o.record(new Game(there, Set.of(), null, null, (s, g) -> {
+        out = record(o, new Game(there, Set.of(), null, null, (s, g) -> {
             throw new Walk.Unchecked("area too large: edge");
         }, new ArrayList<>()), Set.of());
         assertThat(out).endsWith("vault: walk not checked: area too large: edge");
         assertThat(o.line()).isEmpty();
-        out = o.record(new Game(there, Set.of(), null, null, (s, g) -> {
+        out = record(o, new Game(there, Set.of(), null, null, (s, g) -> {
             throw new Walk.Unchecked(null);
         }, new ArrayList<>()), Set.of());
         assertThat(out).isEqualTo("objectives reached: vault");
@@ -182,12 +202,12 @@ class GameObjectivesTest {
         String vault = "\nvault: region 10,1,10 12,3,12";
         Set<String> there = Set.of("world 11 1 11");
         o.declare("spawn: 0,1,0" + vault);
-        o.record(new Game(there, Set.of(), null, null, "not reachable"), Set.of());
+        record(o, new Game(there, Set.of(), null, null, "not reachable"), Set.of());
         o.declare("spawn: 0,1,0" + vault);
         assertThat(o.line()).contains("no walkable path");
         o.declare("spawn: 5,1,5" + vault);
         assertThat(o.line()).isEmpty();
-        o.record(new Game(there, Set.of(), null, null, "not reachable"), Set.of());
+        record(o, new Game(there, Set.of(), null, null, "not reachable"), Set.of());
         o.declare(vault.strip());
         assertThat(o.line()).isEmpty();
     }
@@ -199,7 +219,7 @@ class GameObjectivesTest {
         Game game = new Game(Set.of("the_nether 11 1 11"), Set.of(), null, null, (s, g) -> {
             throw new AssertionError("walked from another world");
         }, new ArrayList<>());
-        assertThat(o.record(game, Set.of())).isEqualTo("objectives reached: hell");
+        assertThat(record(o, game, Set.of())).isEqualTo("objectives reached: hell");
     }
 
     @Test
@@ -211,7 +231,7 @@ class GameObjectivesTest {
             o.declare("spawn: 5,1,5\nvault: region 10,1,10 12,3,12\nkey: item stone");
             return "not reachable";
         }, new ArrayList<>());
-        assertThat(o.record(game, Set.of())).startsWith("objectives reached: vault, key");
+        assertThat(record(o, game, Set.of())).startsWith("objectives reached: vault, key");
         assertThat(o.list()).contains("(spawn 5,1,5)").contains("vault (region 10,1,10 12,3,12): reached")
                 .doesNotContain("no walkable path");
     }
