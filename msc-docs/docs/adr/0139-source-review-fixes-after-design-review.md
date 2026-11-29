@@ -32,6 +32,20 @@ have, the guide promising a way to keep a finding that did not exist, and `famil
 7. **`player-key`** (added later): a `Map` or `Set` field keyed by `Player`, `ServerPlayer` or `ServerPlayerEntity`
    (a `WeakHashMap` too), in a project with a join or quit handler, is listed: a rejoining player is a new object, so
    the state is lost and the old object leaks. The fix names the platform's UUID getter.
+8. **`round-timer`** (added later): a repeating task (the `task-leak` pattern) started in a round-scope method, in a
+   file with no cancel, is listed: each restart adds another timer. A round-scope method is the innermost enclosing
+   one whose name has restart, round, reset, countdown, wave, beginRound/beginGame, newGame or startGame; bare
+   `start` and `game` are left out, since `startScoreboard()` or `updateGameBoard()` run once for the server's life.
+   Constructors and `"...".repeat(` are skipped.
+9. **`command-usage`** (added later, Minestom only): a class extending `Command` that calls `addSyntax(` and never
+   `setDefaultExecutor(` is listed. Minestom's `CommandParserImpl` runs the default executor for input no syntax
+   matches (checked in 2026.10.07-26.2), so without one a typo gets no answer. Paper's `onCommand` returning false
+   already prints the `plugin.yml` usage.
+10. **`round-instance`, `round-listener`** (added later): in a round-scope method (item 8), a new instance or world
+    (`createInstanceContainer(`, `createSharedInstance(`, `createWorld(`, `new WorldCreator(`) in a project with no
+    `unregisterInstance(` or `unloadWorld(`, or a listener registration (the `listener-leak` pattern) in a project with
+    no `removeListener(`, `removeChild(`, `HandlerList.unregisterAll(` or `.unregister(`, is listed: each restart keeps
+    another world ticking, or handles every event once more.
 
 ## Consequences
 

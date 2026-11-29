@@ -43,7 +43,7 @@ class SourceReviewTest {
         assertThat(scan(paper("void load() { Files.readString(null); }"))).isEmpty();
     }
 
-    @Test
+    @Test // also: a server-lifetime start() timer is not a round timer
     void blockingInASyncRepeatingTaskIsFlagged() throws IOException {
         assertThat(checks(scan(paper("void start() { getServer().getScheduler().runTaskTimer(this, () -> {\n"
                 + " new URL(\"x\").openStream(); }, 0, 20); }")))).containsExactly("blocking");
@@ -278,6 +278,95 @@ class SourceReviewTest {
         String fabric = "package demo; import net.fabricmc.api.*; class M { void init() { ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> { }); }\n";
         assertThat(scan(fabric + " Map<ServerPlayerEntity, Integer> lives = new HashMap<>(); }").get(0).fix()).contains("getUuid()");
         assertThat(scan(fabric + " Map<ServerPlayer, Integer> lives = new HashMap<>(); }").get(0).fix()).contains("getUUID()");
+    }
+
+    private static String minestom(String body) {
+        return "package demo; import net.minestom.server.*; class Game { Task task;\n" + body + "\n}";
+    }
+
+    @Test
+    void repeatingTimerInARoundStartWithNoCancelIsFlagged() throws IOException {
+        var found = scan(minestom("void startRound() {\n task = MinecraftServer.getSchedulerManager().buildTask(() -> tick())\n"
+                + "  .repeat(TaskSchedule.seconds(1)).schedule(); }"));
+        assertThat(checks(found)).containsExactly("round-timer");
+        assertThat(found.get(0).where()).isEqualTo("demo/Main.java:4");
+        assertThat(found.get(0).problem()).contains("startRound");
+    }
+
+    @Test
+    void roundTimerWithACancelInTheFileIsNotFlagged() throws IOException {
+        assertThat(scan(minestom("void startRound() {\n if (task != null) task.cancel();\n"
+                + " task = scheduler.buildTask(() -> tick()).repeat(TaskSchedule.seconds(1)).schedule(); }"))).isEmpty();
+    }
+
+    @Test
+    void repeatOutsideARoundMethodOrOnAStringIsNotFlagged() throws IOException {
+        assertThat(scan(minestom("void spawnParticles() {\n scheduler.buildTask(() -> puff()).repeat(TaskSchedule.tick(5)).schedule(); }"))).isEmpty();
+        assertThat(scan(minestom("void startGame() {\n broadcast(\"-\".repeat(30)); }"))).isEmpty();
+    }
+
+    @Test
+    void roundTimerHonoursTheOkMarker() throws IOException {
+        assertThat(scan(minestom("// msc-review-ok: round-timer, one timer for the whole server\n"
+                + "void startRound() {\n scheduler.buildTask(() -> tick()).repeat(TaskSchedule.seconds(1)).schedule(); }"))).isEmpty();
+    }
+
+    @Test
+    void bukkitRunTaskTimerInARestartIsFlagged() throws IOException {
+        var found = scan(paper("public void restartGame() {\n Bukkit.getScheduler().runTaskTimer(this, () -> countdown--, 0, 20); }"));
+        assertThat(checks(found)).containsExactly("round-timer");
+    }
+
+    private static final String GAME_COMMAND = "package demo; import net.minestom.server.command.builder.Command;\n"
+            + "class GameCommand extends Command { GameCommand() { super(\"game\");\n";
+
+    @Test
+    void minestomCommandWithSyntaxesAndNoDefaultExecutorIsFlagged() throws IOException {
+        var found = scan(GAME_COMMAND + " addSyntax((s, c) -> restart(), ArgumentType.Literal(\"restart\")); } }");
+        assertThat(checks(found)).containsExactly("command-usage");
+        assertThat(found.get(0).problem()).contains("GameCommand");
+        assertThat(found.get(0).fix()).contains("setDefaultExecutor");
+    }
+
+    @Test
+    void commandWithADefaultExecutorOrOnPaperIsNotFlagged() throws IOException {
+        assertThat(scan(GAME_COMMAND + " setDefaultExecutor((s, c) -> s.sendMessage(\"/game restart\"));\n"
+                + " addSyntax((s, c) -> restart(), ArgumentType.Literal(\"restart\")); } }")).isEmpty();
+        assertThat(scan(paper("class GameCommand extends Command { GameCommand() { addSyntax((s, c) -> {}); } }"))).isEmpty();
+    }
+
+    @Test
+    void commandUsageHonoursTheOkMarker() throws IOException {
+        assertThat(scan("// msc-review-ok: command-usage, usage comes from the parent command\n"
+                + GAME_COMMAND + " addSyntax((s, c) -> restart(), ArgumentType.Literal(\"restart\")); } }")).isEmpty();
+    }
+
+    @Test
+    void instanceMadeEveryRoundAndNeverRemovedIsFlagged() throws IOException {
+        String start = "void startRound() {\n arena = MinecraftServer.getInstanceManager().createInstanceContainer(); }";
+        assertThat(checks(scan(minestom(start)))).containsExactly("round-instance");
+        assertThat(scan(minestom(start + "\n void endRound() { MinecraftServer.getInstanceManager().unregisterInstance(arena); }"))).isEmpty();
+        assertThat(checks(scan(paper("public void resetArena() {\n arena = Bukkit.createWorld(new WorldCreator(\"arena\")); }"))))
+                .containsExactly("round-instance");
+    }
+
+    @Test
+    void listenerRegisteredEveryRoundAndNeverRemovedIsFlagged() throws IOException {
+        String add = "MinecraftServer.getGlobalEventHandler().addListener(PlayerDeathEvent.class, e -> score++);";
+        var found = scan(minestom("void newRound() {\n " + add + " }"));
+        assertThat(checks(found)).containsExactly("round-listener");
+        assertThat(found.get(0).problem()).contains("newRound");
+        assertThat(scan(minestom("public static void main(String[] args) {\n " + add + " }"))).isEmpty();
+        assertThat(scan(paper("public void onEnable() { getServer().getPluginManager().registerEvents(this, this); }"))).isEmpty();
+        assertThat(scan(minestom("void newRound() {\n " + add + " }\n void endRound() { handler.removeListener(listener); }"))).isEmpty();
+    }
+
+    @Test
+    void roundInstanceAndListenerHonourTheOkMarkers() throws IOException {
+        assertThat(scan(minestom("// msc-review-ok: round-instance, one arena per match by design\n"
+                + "// msc-review-ok: round-listener, the node dies with the instance\n"
+                + "void startRound() {\n arena = MinecraftServer.getInstanceManager().createInstanceContainer();\n"
+                + " MinecraftServer.getGlobalEventHandler().addListener(PlayerDeathEvent.class, e -> {}); }"))).isEmpty();
     }
 
     @Test
