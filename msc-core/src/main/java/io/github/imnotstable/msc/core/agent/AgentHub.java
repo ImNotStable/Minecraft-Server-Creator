@@ -289,6 +289,28 @@ public final class AgentHub implements AutoCloseable {
         }
     }
 
+    /**
+     * Wait until no agent is connected. The agent of a server that just exited drops a moment later, when its socket's
+     * close is read, so a check right after a stop can still see it.
+     */
+    public boolean awaitGone(Duration timeout) throws InterruptedException {
+        long nanos = timeout.toNanos();
+        lock.lock();
+        try {
+            while (current() != null) {
+                if (nanos <= 0) {
+                    return false;
+                }
+                // Polled too: current() also turns null when the connection closes, which signals nothing.
+                long slept = Math.min(nanos, Duration.ofMillis(50).toNanos());
+                nanos -= slept - changed.awaitNanos(slept);
+            }
+            return true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
     /** Number of {@code server.ready} events seen so far; pass to {@link #awaitReady}. */
     public long readyCount() {
         lock.lock();

@@ -453,11 +453,17 @@ class PackLifecycleOrderTest {
     /** {@code MSC_PACK_PORT} in every session of the test, or 0 for none (the remembered or a free port). */
     private int packPort;
 
+    /**
+     * Ports handed out in this JVM. Cases run concurrently and their first builds hash alike, so two cases on one port
+     * would see each other's host serve their pack: never hand a port out twice.
+     */
+    private static final java.util.Set<Integer> PACK_PORTS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     /** A port free now in the range a pack port is picked from, and none MSC uses otherwise. */
     private static int freePackPort() throws IOException {
         for (int i = 0; i < 100; i++) {
             int port = 20000 + java.util.concurrent.ThreadLocalRandom.current().nextInt(12000);
-            if (List.of(25565, 25575, 25577).contains(port)) {
+            if (List.of(25565, 25575, 25577).contains(port) || !PACK_PORTS.add(port)) {
                 continue;
             }
             try (java.net.ServerSocket s = new java.net.ServerSocket(port, 50,

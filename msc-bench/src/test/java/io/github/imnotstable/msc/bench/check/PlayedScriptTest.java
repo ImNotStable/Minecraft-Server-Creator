@@ -2,6 +2,7 @@ package io.github.imnotstable.msc.bench.check;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import com.google.gson.JsonParser;
 import io.github.imnotstable.msc.bench.UserJson;
@@ -88,5 +89,34 @@ class PlayedScriptTest {
         assertThat(result.passed()).isFalse();
         assertThat(result.detail()).contains("skips play");
         assertThat(dir.resolve(PlayerCheck.SERVER_DIR)).doesNotExist();
+    }
+
+    @Test
+    void aQuickWinFailsTheMinimumPlayTimeEvenPaddedWithWaits() {
+        String quick = "forward 100: moved 21.60 blocks\nuntil chat Score: you win: seen at tick 4 (0.2s)\n";
+        String padded = "wait 1200: waited 60.0s\nwait 1200: waited 60.0s\n" + quick;
+
+        assertThat(PlayerCheck.tooShort(PlayerCheck.playSeconds(5.3, quick), 30))
+                .isEqualTo("the playthrough wins in 5 s of play (wait and until time not counted); the brief asks for"
+                        + " a round of at least 30 s of play");
+        assertThat(PlayerCheck.playSeconds(125.3, padded)).isCloseTo(5.1, within(0.01));
+        assertThat(PlayerCheck.tooShort(PlayerCheck.playSeconds(125.3, padded), 30)).contains("wins in 5 s");
+    }
+
+    @Test
+    void aLongEnoughWalkPassesAndAMissedUntilStillCountsAsIdle() {
+        String walk = "forward 800: moved 172.80 blocks\nuntil chat won max 200: not seen in 200 ticks; heard nothing\n";
+
+        assertThat(PlayerCheck.playSeconds(50.2, walk)).isCloseTo(40.2, within(0.01));
+        assertThat(PlayerCheck.tooShort(PlayerCheck.playSeconds(50.2, walk), 30)).isNull();
+    }
+
+    @Test
+    void minSecondsNeedsAScriptFile() {
+        String json = """
+                {"type":"player","jar":"a.jar","script":["wait 1"],"minSeconds":30,"expect":["x"]}""";
+
+        assertThatThrownBy(() -> Checks.parse(UserJson.of(JsonParser.parseString(json).getAsJsonObject(), "check.",
+                Checks.KEYS), dir)).hasMessageContaining("\"minSeconds\" needs \"scriptFile\"");
     }
 }

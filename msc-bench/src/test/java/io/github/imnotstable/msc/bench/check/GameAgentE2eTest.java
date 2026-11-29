@@ -140,7 +140,7 @@ class GameAgentE2eTest {
                 List.of(Pattern.compile("blocked: no progress"), Pattern.compile("(?m)Steve: playing\\s*$"),
                         Pattern.compile("(?m)Steve: won 0, lost 0\\s*$"),
                         Pattern.compile("Steve: mode ADVENTURE, op 4")),
-                240, true);
+                240, true, 0);
         CheckResult result = check.run(new CheckContext() {
             @Override
             public Path workspace() {

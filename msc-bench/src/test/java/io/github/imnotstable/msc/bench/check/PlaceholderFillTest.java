@@ -51,7 +51,7 @@ class PlaceholderFillTest {
     private static final Map<String, Set<String>> NUMBER_KEYS = Map.of(
             "command", Set.of("timeoutSeconds", "expectExit"),
             "png", Set.of("width", "height", "maxColors", "minOpaqueFraction", "maxOpaqueFraction", "hue"),
-            "player", Set.of("timeoutSeconds", "agent"));
+            "player", Set.of("timeoutSeconds", "agent", "minSeconds"));
 
     @TempDir
     static Path workspace;

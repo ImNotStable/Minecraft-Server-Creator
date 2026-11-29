@@ -43,6 +43,26 @@ class AgentHubTest {
     }
 
     @Test
+    void awaitGoneWaitsForAnAgentThatIsLeavingAndNotForOneThatStays() throws Exception {
+        // A rollback right after server_stop saw the stopped server's agent, still connected, as another's.
+        try (AgentHub hub = new AgentHub(0, "t")) {
+            AgentClient.Session agent = new FakeAgent().connect(hub.address(), hub.token());
+            assertThat(hub.require()).isNotNull();
+            assertThat(hub.awaitGone(Duration.ofMillis(100))).isFalse();
+            Thread.ofVirtual().start(() -> {
+                try {
+                    Thread.sleep(200);
+                    agent.connection().close();
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+            });
+            assertThat(hub.awaitGone(Duration.ofSeconds(20))).isTrue();
+            assertThat(hub.current()).isNull();
+        }
+    }
+
+    @Test
     void anAgentThatSaidItsServerIsStoppingIsNotWaitedFor() throws Exception {
         // #703: with an agent expected (an attached server), a call after the agent left waited the whole 30 s.
         try (AgentHub hub = new AgentHub(0, "t")) {

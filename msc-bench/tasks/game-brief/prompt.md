@@ -8,6 +8,7 @@ Turn the project in the workspace (package `bench.arena`, main class `ArenaServe
 - **A fail state.** A round can be lost. A player who joins and does nothing at all (stands where they spawned, never moves, never clicks) must lose their round within 60 seconds.
 - **A HUD.** While a player is in a round, the game shows its state on their screen with a sidebar, a boss bar or the action bar, from the moment they join. It must read well on a real client.
 - **A restart.** `/game restart`, typed by a player, ends their round if one is running and starts a new one, as if they had just joined. Any player may use it.
+- A round takes at least 30 seconds of real play to win (moving, fighting, building or choosing, not waiting).
 - A round that ends stays won or lost until the player restarts. Leaving the server does not end a round or change the record.
 
 ## What the checker uses
