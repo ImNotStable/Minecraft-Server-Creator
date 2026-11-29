@@ -39,8 +39,8 @@ import java.util.stream.Stream;
  * <p>{@code scriptFile} reads the script from a workspace file the agent wrote instead (the game task's own
  * playthrough, ADR 0144): blank lines and {@code #} comments are skipped, and a line that skips play ({@code tp}, a
  * command, a chat line that is a command, a click on chat text, which can run one) fails the check, so the replay
- * proves the game can be played. {\code minSeconds} (only with {\code scriptFile}) also asks for that much play
- * before the win: the script's run time minus the time its {\code wait} and {\code until} lines idled, so a trivial
+ * proves the game can be played. {@code minSeconds} (only with {@code scriptFile}) also asks for that much play
+ * before the win: the script's run time minus the time its {@code wait} and {@code until} lines idled, so a trivial
  * win fails and padding does not hide it.
  */
 record PlayerCheck(
@@ -224,7 +224,7 @@ record PlayerCheck(
         return lines;
     }
 
-    /** The script's play time: its run time minus the time its wait and until lines idled ({\link #IDLED}). */
+    /** The script's play time: its run time minus the time its wait and until lines idled ({@link #IDLED}). */
     static double playSeconds(double runSeconds, String report) {
         double idled = 0;
         Matcher m = IDLED.matcher(report);
@@ -235,7 +235,7 @@ record PlayerCheck(
         return Math.max(0, runSeconds - idled);
     }
 
-    /** Why a win after {\code playSeconds} of play comes too soon for {\code minSeconds}, or null when it does not. */
+    /** Why a win after {@code playSeconds} of play comes too soon for {@code minSeconds}, or null when it does not. */
     static String tooShort(double playSeconds, int minSeconds) {
         if (playSeconds >= minSeconds) {
             return null;

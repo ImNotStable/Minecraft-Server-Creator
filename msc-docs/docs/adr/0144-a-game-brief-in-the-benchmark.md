@@ -63,4 +63,4 @@ time, measured around the bot's run, minus the time its `wait` and `until` lines
 padding a quick win with waits does not pass; a win with less play fails with "the playthrough wins in 5 s of play
 ...; the brief asks for a round of at least 30 s of play". Decision item 2 and the Consequences bullet on trivial games
 are addressed by it. The same change makes the check replay the `scriptFile` lines: it ran the empty `script` before,
-so the bot never joined for the playthrough.
+so the bot never joined for the playthrough. Known gap: play time is the whole script, so play after the win also counts; the checker reads the game state only at the end, and the blind looks judge remains the check on that.
