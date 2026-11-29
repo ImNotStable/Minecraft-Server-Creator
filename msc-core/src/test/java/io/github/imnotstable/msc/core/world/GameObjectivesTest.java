@@ -85,7 +85,7 @@ class GameObjectivesTest {
         assertThat(GameObjectives.parse("Ann: score wins @bot >=1", "world").base())
                 .isInstanceOf(GameObjectives.Score.class);
         assertThatThrownBy(() -> objectives().declare("lit: Ann: block 1,1,1 lever"))
-                .hasMessageContaining("a bot's name fits region, item and score @bot checks");
+                .hasMessageContaining("a bot's name fits region, item, seen and score @bot checks");
         assertThatThrownBy(() -> objectives().declare("x: Ann: score wins Bob >=1")).hasMessageContaining("bot's name");
         assertThatThrownBy(() -> objectives().declare("x: Ann: Bob: item stone")).hasMessageContaining("bot's name");
     }
