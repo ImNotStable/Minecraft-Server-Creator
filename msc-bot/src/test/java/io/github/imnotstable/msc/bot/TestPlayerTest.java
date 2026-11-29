@@ -481,21 +481,18 @@ class TestPlayerTest {
         p.receive(new ClientboundPlayerCombatKillPacket(7, net.kyori.adventure.text.Component.text("fell")));
         now[0] += 2_000_000_000L;
         p.receive(new ClientboundSetTimePacket(6_048, Map.of()));
-        assertThat(p.timeLine(1_000_000_000L, 5_000, true)).isEqualTo("
-time: 52.4 s wall-clock, 1048 server ticks "
+        assertThat(p.timeLine(1_000_000_000L, 5_000, true)).isEqualTo("\ntime: 52.4 s wall-clock, 1048 server ticks "
                 + "in this call; after join: title 0.4 s (\"Arena\"); deaths at 50.4 s");
         // The next call: the join is told once, the deaths were the last call's, a call with no steps says nothing.
         assertThat(p.run(List.of(), "w")).doesNotContain("time:");
-        assertThat(p.timeLine(now[0], 6_048, true)).isEqualTo("
-time: 0.0 s wall-clock, 0 server ticks in this call");
+        assertThat(p.timeLine(now[0], 6_048, true)).isEqualTo("\ntime: 0.0 s wall-clock, 0 server ticks in this call");
     }
 
     @Test
     void timeLineSaysTheTicksAreUnknownWithoutAWorldTimePacket() {
         TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
         p.clock = () -> 0L;
-        String unknown = "
-time: 0.0 s wall-clock, server ticks unknown (no world-time packet came before the call) "
+        String unknown = "\ntime: 0.0 s wall-clock, server ticks unknown (no world-time packet came before the call) "
                 + "in this call";
         assertThat(p.timeLine(0L, -1, true)).isEqualTo(unknown);
         p.receive(new ClientboundSetTimePacket(40, Map.of())); // the first one came during the call: still no start
