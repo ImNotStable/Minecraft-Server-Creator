@@ -4,6 +4,7 @@ CORE LOOP
 - Write the loop in one sentence before any code: what the player does again and again, what it earns, and what that earning lets them do next. If a step gives nothing back, cut it or make it pay.
 - One loop, finished and fun, beats three half built. Add a mechanic only when it changes a decision the player makes.
 - Every mechanic answers: what does the player see, what can they do about it, and how do they know it worked.
+- On Minestom, check that each mechanic your loop needs exists (damage, drops, pickup, hunger, mob AI): the project's CLAUDE.md lists what Minestom does not do for you.
 
 WIN AND LOSE
 - Say how a round ends: the win condition, the lose condition, and what happens when neither comes (a time limit, sudden death, a draw). A game that cannot end is a sandbox.
