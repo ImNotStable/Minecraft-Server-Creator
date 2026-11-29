@@ -103,6 +103,8 @@ class MinestomEndToEndTest {
                 new String[] {"tp 0.5,-60,0.5", "wait 10", "goto 2,-60,2", "say hello from e2e", "entities"},
                 "name", "MscE2e", "leave", false);
         assertThat(played.text()).contains("joined as MscE2e");
+        // server_export drops exactly the names player_test recorded (ADR 0136).
+        assertThat(workspace.resolve(".msc/test-bots.txt")).content().isEqualTo("MscE2e\n");
 
         assertThat(ok(core, "world_entities", SHORT, "region", "-16,-64,-16 16,-40,16").text()).contains("MscE2e");
         // #626: the joined player's gamemode goes to a server with no gamemode command, and the result says so.

@@ -651,6 +651,41 @@ public final class BuildReview {
         return name != null && !matches(name, DETAIL) && !matches(name, PLANTS);
     }
 
+    /** Finding prefix to the guide section that teaches the fix (ADR 0135); the first match wins, none is DONE MEANS. */
+    private static final String[][] GUIDE_SECTIONS = {
+        {"speckled walls", "build/PALETTE"}, {"only ", "build/PALETTE"},
+        {"box hull", "build/BOATS AND HARBOURS"}, {"floating hull", "build/BOATS AND HARBOURS"},
+        {"bare mast", "build/BOATS AND HARBOURS"}, {"stump mast", "build/BOATS AND HARBOURS"},
+        {"flat sails", "build/BOATS AND HARBOURS"}, {"sheer banks", "build/BOATS AND HARBOURS"},
+        {"square basin", "build/BOATS AND HARBOURS"},
+        {"flat land", "build/LAND FIRST"}, {"speckled ground", "build/LAND FIRST"},
+        {"land on the dev world", "build/LAND FIRST"}, {"floating:", "build/LAND FIRST"},
+        {"still:", "atmosphere/MOVEMENT"}, {"one light", "atmosphere/LIGHT AND MOOD"},
+        {"flat walls", "build/DETAIL PASS"}, {"speckled roof", "build/DETAIL PASS"},
+        {"few shaped", "build/DETAIL PASS"}, {"flat roofs", "build/DETAIL PASS"},
+        {"plain wall tops", "build/DETAIL PASS"}, {"bare base", "build/DETAIL PASS"},
+        {"empty rooms", "build/DETAIL PASS"}, {"dark ", "build/DETAIL PASS"},
+        {"broken ladders", "build/DETAIL PASS"}, {"no plants", "build/DETAIL PASS"},
+        {"no lights", "build/DETAIL PASS"}, {"half doors", "build/DETAIL PASS"},
+        {"blocked doors", "build/DETAIL PASS"}, {"open holes", "build/DETAIL PASS"},
+        {"leaves in walls", "build/DETAIL PASS"}, {"stacked leaves", "build/DETAIL PASS"},
+        {"hanging wool", "build/DETAIL PASS"}, {"trapdoor clumps", "build/DETAIL PASS"},
+    };
+
+    public static String[][] guideSections() {
+        return GUIDE_SECTIONS.clone();
+    }
+
+    /** A finding with the guide section that teaches its fix, e.g. "(guide build/DETAIL PASS)" (list only, ADR 0135). */
+    public static String withGuide(String fix) {
+        for (String[] e : GUIDE_SECTIONS) {
+            if (fix.startsWith(e[0])) {
+                return fix + " (guide " + e[1] + ")";
+            }
+        }
+        return fix + " (guide build/DONE MEANS)";
+    }
+
     /** The build's text, the land's numbers on their own line, then every fix, or the pass line when there is none. */
     private static String withLand(String text, LandReview.Result land, List<String> buildFixes, boolean built) {
         StringBuilder out = new StringBuilder(text);
@@ -668,7 +703,7 @@ public final class BuildReview {
                 .append(" below the bar");
         out.append("\nfix first:");
         for (int i = 0; i < fixes.size(); i++) {
-            out.append(i == 0 ? " " : "; ").append(i + 1).append(") ").append(fixes.get(i));
+            out.append(i == 0 ? " " : "; ").append(i + 1).append(") ").append(withGuide(fixes.get(i)));
         }
         return out.append("; then review this region again").toString();
     }

@@ -32,10 +32,10 @@ class GameObjectivesTest {
     }
 
     /** A game as the test player saw it after one run. */
-    private record Game(Set<String> visited, Set<String> carried, String block, String score, String walk,
+    private record Game(Set<String> visited, Set<String> carried, String block, String score, Walker walker,
                         List<String> commands) implements GameObjectives.Probe {
         Game(Set<String> visited, Set<String> carried, String block, String score, String walk) {
-            this(visited, carried, block, score, walk, new ArrayList<>());
+            this(visited, carried, block, score, (s, g) -> walk, new ArrayList<>());
         }
 
         @Override
@@ -60,9 +60,14 @@ class GameObjectivesTest {
         }
 
         @Override
-        public String walk(BlockPos spawn, Region goal) {
-            return walk;
+        public String walk(BlockPos spawn, Region goal) throws Exception {
+            return walker.walk(spawn, goal);
         }
+    }
+
+    @FunctionalInterface
+    private interface Walker {
+        String walk(BlockPos spawn, Region goal) throws Exception;
     }
 
     @Test
@@ -75,7 +80,7 @@ class GameObjectivesTest {
 
         Game nothing = new Game(Set.of("world 0 1 0"), Set.of(), "minecraft:lever[face=floor,powered=false]",
                 "Can't get value of wins for MscTester; none is set", null);
-        assertThat(o.record(nothing)).isEqualTo("""
+        assertThat(o.record(nothing, Set.of())).isEqualTo("""
                 objectives reached: none
                 objectives not reached: reach the vault (the bot never stood in it this run); find the key (the bot \
                 does not carry tripwire_hook); open the gate (5,1,5 is lever[face=floor,powered=false]); win (no wins \
@@ -84,7 +89,7 @@ class GameObjectivesTest {
 
         Game all = new Game(Set.of("world 0 1 0", "world 11 2 11"), Set.of("tripwire_hook", "stone"),
                 "minecraft:lever[powered=true,face=floor]", "MscTester has 1 [wins]", null);
-        assertThat(o.record(all)).isEqualTo("objectives reached: reach the vault, find the key, open the gate, win");
+        assertThat(o.record(all, Set.of())).isEqualTo("objectives reached: reach the vault, find the key, open the gate, win");
         assertThat(o.line()).isEmpty();
         assertThat(o.list()).contains("- win (score wins @bot >=1): reached 2026-11-29");
 
@@ -102,11 +107,11 @@ class GameObjectivesTest {
         o.declare("spawn: 0,1,0\nreach the vault: region 10,1,10 12,3,12");
         // Reached by a teleport, but no walk leads there: listed, not gated.
         String out = o.record(new Game(Set.of("world 11 1 11"), Set.of(), null, null,
-                "not reachable from 0,1,0 to 11,1,11. Closest: 2,1,0\ngap to the east: 5 blocks"));
+                "not reachable from 0,1,0 to 11,1,11. Closest: 2,1,0\ngap to the east: 5 blocks"), Set.of());
         assertThat(out).endsWith("reach the vault: no walkable path from spawn 0,1,0: not reachable from 0,1,0 to "
                 + "11,1,11. Closest: 2,1,0 gap to the east: 5 blocks");
         assertThat(o.line()).contains("- reach the vault: reached; no walkable path from spawn");
-        o.record(new Game(Set.of("world 11 1 11"), Set.of(), null, null, null));
+        o.record(new Game(Set.of("world 11 1 11"), Set.of(), null, null, null), Set.of());
         assertThat(o.line()).isEmpty();
     }
 
@@ -119,5 +124,95 @@ class GameObjectivesTest {
         assertThatThrownBy(() -> o.declare("spawn: 0,1,0")).hasMessageContaining("no objectives");
         assertThat(o.declare("key: item tripwire_hook")).contains("add \"spawn: x,y,z\"");
         assertThat(GameObjectives.none().line()).isEmpty();
+        assertThatThrownBy(() -> o.declare("spawn: 0,1,0 world extra\nkey: item stone"))
+                .hasMessageContaining("spawn: x,y,z [world]");
+    }
+
+    @Test
+    void readsScoreLinesWithoutSpaces() {
+        assertThat(GameObjectives.parse("score wins @bot>=3", "world"))
+                .isEqualTo(new GameObjectives.Score("wins", "@bot", ">=", 3));
+        assertThat(GameObjectives.parse("score wins Alex<2", "world"))
+                .isEqualTo(new GameObjectives.Score("wins", "Alex", "<", 2));
+    }
+
+    @Test
+    void countsABlockItemOrScoreOnlyWhenThisRunChangedIt() {
+        GameObjectives o = objectives();
+        o.declare("open the gate: block 5,1,5 lever[powered=true]\nfind the key: item tripwire_hook");
+        Game open = new Game(Set.of(), Set.of("tripwire_hook"), "minecraft:lever[powered=true]", null, null);
+        // Already met before the run (left by an earlier run, build_batch or server_command): not this run's doing.
+        assertThat(o.metBefore(open)).containsExactlyInAnyOrder("open the gate", "find the key");
+        assertThat(o.record(open, o.metBefore(open))).startsWith("objectives reached: none")
+                .contains("open the gate (already met before this run");
+        assertThat(o.list()).contains("open the gate (block 5,1,5 lever[powered=true]): never reached");
+        // Not met before, met after: reached.
+        Game closed = new Game(Set.of(), Set.of(), "minecraft:lever[powered=false]", null, null);
+        assertThat(o.record(open, o.metBefore(closed)))
+                .isEqualTo("objectives reached: open the gate, find the key");
+    }
+
+    @Test
+    void saysWhyAWalkWasNotCheckedAndKeepsTheLastFinding() {
+        GameObjectives o = objectives();
+        o.declare("spawn: 0,0,0\nvault: region 10,1,10 12,3,12");
+        Set<String> there = Set.of("world 11 1 11");
+        o.record(new Game(there, Set.of(), null, null, "not reachable"), Set.of());
+        // A spawn nobody can stand at is said, not passed; the last finding stays.
+        String out = o.record(new Game(there, Set.of(), null, null, (s, g) -> {
+            throw new IllegalStateException("nobody can stand at 0,0,0 (stone)");
+        }, new ArrayList<>()), Set.of());
+        assertThat(out).endsWith("vault: walk not checked: nobody can stand at 0,0,0 (stone)");
+        assertThat(o.line()).contains("no walkable path from spawn: not reachable");
+        // An area too large is said and clears the finding; too far to read at all is silent.
+        out = o.record(new Game(there, Set.of(), null, null, (s, g) -> {
+            throw new Walk.Unchecked("area too large: edge");
+        }, new ArrayList<>()), Set.of());
+        assertThat(out).endsWith("vault: walk not checked: area too large: edge");
+        assertThat(o.line()).isEmpty();
+        out = o.record(new Game(there, Set.of(), null, null, (s, g) -> {
+            throw new Walk.Unchecked(null);
+        }, new ArrayList<>()), Set.of());
+        assertThat(out).isEqualTo("objectives reached: vault");
+    }
+
+    @Test
+    void aChangedOrRemovedSpawnDropsTheWalkFinding() {
+        GameObjectives o = objectives();
+        String vault = "\nvault: region 10,1,10 12,3,12";
+        Set<String> there = Set.of("world 11 1 11");
+        o.declare("spawn: 0,1,0" + vault);
+        o.record(new Game(there, Set.of(), null, null, "not reachable"), Set.of());
+        o.declare("spawn: 0,1,0" + vault);
+        assertThat(o.line()).contains("no walkable path");
+        o.declare("spawn: 5,1,5" + vault);
+        assertThat(o.line()).isEmpty();
+        o.record(new Game(there, Set.of(), null, null, "not reachable"), Set.of());
+        o.declare(vault.strip());
+        assertThat(o.line()).isEmpty();
+    }
+
+    @Test
+    void walksOnlyRegionsInTheSpawnsWorld() {
+        GameObjectives o = objectives();
+        o.declare("spawn: 0,1,0 world\nhell: region 10,1,10 12,3,12 the_nether");
+        Game game = new Game(Set.of("the_nether 11 1 11"), Set.of(), null, null, (s, g) -> {
+            throw new AssertionError("walked from another world");
+        }, new ArrayList<>());
+        assertThat(o.record(game, Set.of())).isEqualTo("objectives reached: hell");
+    }
+
+    @Test
+    void aRunKeepsWhatWasDeclaredWhileItProbed() {
+        GameObjectives o = objectives();
+        o.declare("spawn: 0,1,0\nvault: region 10,1,10 12,3,12\nkey: item stone");
+        // The spawn moves while the run walks: its finding was measured from the old spawn and is not written.
+        Game game = new Game(Set.of("world 11 1 11"), Set.of("stone"), null, null, (s, g) -> {
+            o.declare("spawn: 5,1,5\nvault: region 10,1,10 12,3,12\nkey: item stone");
+            return "not reachable";
+        }, new ArrayList<>());
+        assertThat(o.record(game, Set.of())).startsWith("objectives reached: vault, key");
+        assertThat(o.list()).contains("(spawn 5,1,5)").contains("vault (region 10,1,10 12,3,12): reached")
+                .doesNotContain("no walkable path");
     }
 }
