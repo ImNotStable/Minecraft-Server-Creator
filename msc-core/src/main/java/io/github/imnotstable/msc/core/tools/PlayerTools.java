@@ -269,8 +269,15 @@ public final class PlayerTools implements AutoCloseable {
             Bot bot = b.getValue();
             drop(bot);
             b.setValue(joining.join(bot.name(), gamemode));
-            if (move && !console("tp " + bot.name() + " " + spawn.replace(',', ' '))) {
-                where = "not moved: the server has no tp command (the agent registers one on dev servers)";
+            if (move) {
+                Ops.CommandResult tp = hub.call(Ops.SERVER_COMMAND,
+                        new Ops.CommandParams("tp " + bot.name() + " " + spawn.replace(',', ' ')));
+                if (unknownCommand(tp)) {
+                    where = "not moved: the server has no tp command (the agent registers one on dev servers)";
+                } else if (!tp.success()) {
+                    // A game's own tp with another syntax answers its own error (DevTeleport yields to it).
+                    where = "not moved: tp failed: " + (tp.output().isEmpty() ? "no reply" : tp.output().getFirst());
+                }
             }
         }
         return "fresh: rejoined " + String.join(", ", playing.values().stream().map(Bot::name).toList())

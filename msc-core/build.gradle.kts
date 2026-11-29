@@ -285,6 +285,8 @@ tasks.register<Test>("e2eTest") {
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform { includeTags("e2e") }
+    // -Pmsc.e2e.fresh=true also runs the live fresh=true check (PR #145), off by default.
+    systemProperty("msc.e2e.fresh", providers.gradleProperty("msc.e2e.fresh").getOrElse("false"))
     dependsOn(installDist)
     val install = installDist.map { it.destinationDir.absolutePath }
     val report = layout.buildDirectory.dir("e2e").map { it.asFile.absolutePath }

@@ -191,6 +191,22 @@ class MultiBotTest {
     }
 
     @Test
+    void freshOnMinestomSaysWhenTheGamesOwnTpRefusesTheMove() throws Exception {
+        io.github.imnotstable.msc.core.server.Platform.remember(h.core.config(),
+                io.github.imnotstable.msc.core.server.Platform.MINESTOM);
+        h.ok("msc_status", "objectives", "spawn: 0,41,0
+win: item diamond");
+        adopt("Ann");
+        PlayerToolsAccess.rejoin(h.core.players(), FakeBot::new);
+        // The game registered its own tp with another syntax: an error that is not "unknown command".
+        h.agent.reply = c -> c.startsWith("tp ") ? new io.github.imnotstable.msc.protocol.op.Ops.CommandResult(false,
+                List.of("Usage: /tp <arena>", "arenas: red, blue")) : null;
+        assertThat(h.ok("player_test", "actions", "Ann: jump", "fresh", true)).startsWith("fresh: rejoined Ann (a new "
+                + "Minestom player: items, effects, health; not moved: tp failed: Usage: /tp <arena>)
+");
+    }
+
+    @Test
     void freshOnMinestomWithoutASpawnLineRunsNoCommand() throws Exception {
         io.github.imnotstable.msc.core.server.Platform.remember(h.core.config(),
                 io.github.imnotstable.msc.core.server.Platform.MINESTOM);

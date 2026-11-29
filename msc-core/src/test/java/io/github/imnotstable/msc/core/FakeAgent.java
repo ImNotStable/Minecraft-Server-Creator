@@ -37,6 +37,8 @@ public final class FakeAgent {
 
     final Map<BlockPos, String> blocks = new HashMap<>();
     final List<String> commands = new ArrayList<>();
+    /** A test's own answer to a console command, else null for the default "ran ..." reply. */
+    volatile java.util.function.Function<String, Ops.CommandResult> reply = c -> null;
     final List<Ops.PackParams> packs = new ArrayList<>();
     final List<Region> reads = new ArrayList<>();
     final List<Ops.EntityInfo> entities = new ArrayList<>();
@@ -82,6 +84,10 @@ public final class FakeAgent {
                 .on(Ops.SERVER_COMMAND, p -> {
                     synchronized (this) {
                         commands.add(p.command());
+                    }
+                    Ops.CommandResult own = reply.apply(p.command());
+                    if (own != null) {
+                        return own;
                     }
                     if (p.command().equals("save-off") || p.command().equals("save-on")) {
                         boolean off = p.command().equals("save-off");
