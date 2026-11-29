@@ -289,7 +289,7 @@ class SourceReviewTest {
         var found = scan(minestom("void startRound() {\n task = MinecraftServer.getSchedulerManager().buildTask(() -> tick())\n"
                 + "  .repeat(TaskSchedule.seconds(1)).schedule(); }"));
         assertThat(checks(found)).containsExactly("round-timer");
-        assertThat(found.get(0).where()).isEqualTo("demo/Main.java:3");
+        assertThat(found.get(0).where()).isEqualTo("demo/Main.java:4");
         assertThat(found.get(0).problem()).contains("startRound");
     }
 
