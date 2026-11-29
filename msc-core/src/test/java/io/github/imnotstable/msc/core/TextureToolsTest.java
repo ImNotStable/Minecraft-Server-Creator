@@ -279,6 +279,22 @@ class TextureToolsTest {
     }
 
     @Test
+    void blockModelIsNamedWithTheBlockstateCondition() {
+        List<String> palette = List.of("r=#d4263a");
+        assertThat(h.ok("texture", "name", "block/ruby_ore", "model", "block", "palette", palette, "rows", List.of("r")))
+                .as("model=block names both models and says placed blocks need a blockstate")
+                .startsWith("wrote msc:block/ruby_ore 1x1; block model msc:block/ruby_ore (cube_all); item_model msc:ruby_ore"
+                        + "\nplaced blocks show it only where a blockstate points at this model"
+                        + " (pack_asset blockstates/...); the item shows it now");
+        assertThat(h.ok("texture", "name", "item/gem", "palette", palette, "rows", List.of("r")))
+                .contains("item_model msc:gem").doesNotContain("block model").doesNotContain("blockstate");
+        assertThat(h.ok("texture", "name", "minecraft:block/stone", "model", "block", "palette", palette,
+                "rows", List.of("r")))
+                .as("a vanilla blockstate already uses minecraft: textures: no blockstate line")
+                .contains("block model minecraft:block/stone (cube_all)").doesNotContain("blockstate");
+    }
+
+    @Test
     void retexturingAVanillaTextureKeepsVanillasModels() {
         assertThat(h.ok("texture", "name", "minecraft:block/crimson_stem", "palette", Drawings.palette("#4a1530"), "rows", Drawings.rows()))
                 .startsWith("wrote minecraft:block/crimson_stem").doesNotContain("item_model");

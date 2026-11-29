@@ -406,8 +406,20 @@ public final class TextureTools {
             } else {
                 out.append("wrote ").append(id).append(": ").append(Stats.of(t));
             }
+            boolean block = itemModel != null && finalModel.equals("block");
+            ResourceId item = itemModel == null ? null : ResourceId.parse(itemModel);
+            if (block) {
+                // PackSource.writeTextureModel puts the cube_all model at block/<item path>.
+                out.append("; block model ").append(item.namespace()).append(":block/").append(item.path())
+                        .append(" (cube_all)");
+            }
             if (itemModel != null) {
                 out.append("; item_model ").append(itemModel);
+            }
+            if (block && !item.namespace().equals("minecraft")) {
+                // A pack model alone changes no placed block; vanilla blockstates already name minecraft: textures.
+                out.append("\nplaced blocks show it only where a blockstate points at this model"
+                        + " (pack_asset blockstates/...); the item shows it now");
             }
             for (String warning : warnings) {
                 out.append("\nwarning: ").append(warning);
