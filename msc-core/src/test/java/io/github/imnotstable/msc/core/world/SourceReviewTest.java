@@ -275,6 +275,9 @@ class SourceReviewTest {
                 + " void init() { handler.addListener(PlayerDisconnectEvent.class, e -> lives.remove(e.getPlayer())); } }");
         assertThat(checks(found)).containsExactly("player-key");
         assertThat(found.get(0).fix()).contains("getUuid()");
+        String fabric = "package demo; import net.fabricmc.api.*; class M { void init() { ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> { }); }\n";
+        assertThat(scan(fabric + " Map<ServerPlayerEntity, Integer> lives = new HashMap<>(); }").get(0).fix()).contains("getUuid()");
+        assertThat(scan(fabric + " Map<ServerPlayer, Integer> lives = new HashMap<>(); }").get(0).fix()).contains("getUUID()");
     }
 
     @Test

@@ -191,11 +191,11 @@ public final class SourceReview {
         if (joinOrQuit && k.find()) {
             out.add(new Finding("player-key", where(name, text, k.start()), "per-player state (" + k.group(1) + ") is keyed by the Player object: "
                     + "a player who rejoins is a new object, so their state is lost and the old one is kept in memory",
-                    "key it by the player's UUID (" + switch (family) {
+                    "key it by the player's UUID (" + (k.group().contains("ServerPlayerEntity") ? "getUuid()" : switch (family) {
                         case "minestom" -> "getUuid()";
                         case "fabric", "neoforge", "forge" -> "getUUID()";
                         default -> "getUniqueId()";
-                    }
+                    })
                     + "); remove entries in the quit handler only for state that should end when they leave"));
         }
         Matcher p = POOL.matcher(text);
