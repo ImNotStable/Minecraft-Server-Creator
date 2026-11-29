@@ -37,7 +37,8 @@ class ModelTexturesTest {
         Scenes s = new Scenes(0, 0, 0, 0, 0, 0).set(0, 0, 0, block);
         RenderResult result = new WorldRenderer(textures).render(s.grid(), View.parse("top"),
                 new RenderOptions(64, false, false, false, false));
-        return Scenes.decode(result).getRGB(32, 32);
+        BufferedImage image = Scenes.decode(result);
+        return image.getRGB(image.getWidth() / 2, image.getHeight() / 2);
     }
 
     @Test
