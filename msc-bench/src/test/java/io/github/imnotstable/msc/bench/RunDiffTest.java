@@ -49,19 +49,31 @@ class RunDiffTest {
     }
 
     @Test
-    void anImprovementAndAnUnmatchedTaskAreNoRegression() {
+    void anImprovementAndATaskOnlyAfterAreNoRegressionButDifferentModelsAreNamed() {
         RunDiff diff = RunDiff.compare(
-                List.of(attempt("build-hut", "opus", false, 10, 1), attempt("old-task", "opus", true, 5, 0)),
+                List.of(attempt("build-hut", "opus", false, 10, 1)),
                 List.of(attempt("build-hut", "sonnet", true, 10, 1), attempt("new-task", "sonnet", true, 5, 0)));
 
         assertThat(diff.regressions()).isZero();
         assertThat(diff.markdown())
-                .contains("Before: 2 attempts, opus. After: 2 attempts, sonnet.")
+                .startsWith("# Run comparison\n\nBefore: 1 attempts, opus. After: 2 attempts, sonnet. Regressions: 0.\n\n"
+                        + "Models differ: before opus, after sonnet; a change may be the model, not your edit.")
                 .contains("## Regressions\n\nNone.")
                 .contains("- build-hut (toolset): pass rate 0/1 → 1/1")
-                .contains("- new-task (toolset): only after", "- old-task (toolset): only before")
-                .contains("## Tool calls per attempt\n\nTools whose calls per attempt changed, biggest change first: "
-                        + "where the effort moved.\n\nNo change.");
+                .contains("## Only in the after run\n\n- new-task (toolset): only after")
+                .contains("where the effort moved.\n\nNo change.");
+    }
+
+    @Test
+    void aTaskMissingAfterIsARegression() {
+        // An after run stopped by a usage limit records only its first attempts: it must not pass.
+        RunDiff diff = RunDiff.compare(
+                List.of(attempt("build-hut", "opus", true, 10, 1), attempt("old-task", "opus", true, 5, 0)),
+                List.of(attempt("build-hut", "opus", true, 10, 1)));
+
+        assertThat(diff.regressions()).isEqualTo(1);
+        assertThat(diff.markdown()).doesNotContain("Models differ")
+                .contains("- old-task (toolset): ran before, missing after (the after run stopped early or left it out)");
     }
 
     @Test

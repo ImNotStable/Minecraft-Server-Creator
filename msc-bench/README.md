@@ -55,7 +55,7 @@ Text the agent or a child process wrote is read the same way by every check (a `
 
 Each `run` makes a new folder of its own, `<ts>`, named by the second it started (`20261115-081230`); when a folder or file by that name already exists, as for runs started side by side in the same second, it takes the next free `-2`, `-3`... (`20261115-081230-2`). A run never writes into a folder it did not create, so its `results.jsonl` and `report.md` hold only its own attempts. Each line of `results.jsonl` is appended under a lock on the file, so even two writers that meet in one file, in one process or two, never lose or mix a line.
 
-`--model` replaces the model `agent.command` pins (or adds `--model`), for a cheap smoke run; results from different models do not compare. The smallest useful selection is one task and one repeat: `game-sky-sprint` (Minestom: no EULA, the whole game, a Gradle build) or `texture-ruby-item` (no server and no build).
+`--model` replaces the model `agent.command` pins (or adds `--model`), for a cheap smoke run; results from different models do not compare (`diff` warns when they differ). The smallest useful selection is one task and one repeat: `game-sky-sprint` (Minestom: no EULA, the whole game, a Gradle build) or `texture-ruby-item` (no server and no build).
 
 ### On Linux, headless
 
@@ -124,10 +124,12 @@ The agent reads its prompt on stdin, from the attempt's `prompt.md`, as `claude 
 `diff <beforeRunDir> <afterRunDir>` reads both folders' `results.jsonl` (each folder as `report` takes it) and prints a
 Markdown comparison (ADR 0143): pass rate per model on each side; per task and mode, pass rate, checks passed and
 before → after medians of turns, tool calls and time with the change, and cost; then Regressions, Improvements, tasks
-only one run attempted, and the tools whose calls per attempt changed, biggest change first (a run that stopped
+only one run attempted, and the tools whose calls per started attempt changed, biggest change first (a run that stopped
 calling `world_render` shows there). Attempts match by task and mode, so two models' runs of the same tasks compare
-too. A regression is a task and mode both runs attempted whose pass rate fell, or a check that passed in every before
-attempt and failed in an after attempt; with any, `diff` exits 3, so a script can stop on it. It writes no file:
+too, with a warning line when the models differ. A regression is a task and mode both runs attempted whose pass rate
+fell, a check that passed in every before attempt and failed in an after attempt, or a task and mode the before run
+attempted and the after run did not (such as an after run stopped by a usage limit); with any, `diff` exits 3, so a
+script can stop on it. It writes no file:
 redirect the output to keep it.
 
 ## Config

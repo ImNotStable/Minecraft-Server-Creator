@@ -21,8 +21,10 @@ import java.util.function.ToLongFunction;
  * less than the first, "before", and where its effort went instead (turns, tool calls per tool, time, cost).
  *
  * <p>Attempts are matched by task and mode, so two models' runs of the same tasks compare too; the model each side
- * used is shown per model and per row. A <b>regression</b> is a task and mode both runs attempted whose pass rate fell,
- * or a check that passed in every before attempt and failed in an after attempt. Figures use the same rules as
+ * used is shown per model, with a warning line when the two sides' models differ. A <b>regression</b> is a task and
+ * mode both runs attempted whose pass rate fell, a check that passed in every before attempt and failed in an after
+ * attempt, or a task and mode the before run attempted and the after run did not (an after run cut short by a usage
+ * limit must not pass). Figures use the same rules as
  * {@link ReportWriter}: medians over the attempts that measured them, {@code -} when none did.
  *
  * @param markdown    the comparison, as Markdown
@@ -39,10 +41,7 @@ public record RunDiff(String markdown, int regressions) {
         Set<String> keys = new TreeSet<>(a.keySet());
         keys.addAll(b.keySet());
 
-        StringBuilder md = new StringBuilder("# Run comparison\n\n");
-        md.append("Before: ").append(before.size()).append(" attempts, ").append(models(before))
-                .append(". After: ").append(after.size()).append(" attempts, ").append(models(after)).append(".\n\n");
-
+        StringBuilder md = new StringBuilder();
         md.append("## By model\n\n| Side | Model | Pass rate |\n| --- | --- | --- |\n");
         byModel(md, "before", before);
         byModel(md, "after", after);
@@ -60,7 +59,12 @@ public record RunDiff(String markdown, int regressions) {
             RunRecord any = x.isEmpty() ? y.getFirst() : x.getFirst();
             String name = Markdown.text(any.task()) + " (" + Markdown.text(any.mode()) + ")";
             if (x.isEmpty() || y.isEmpty()) {
-                unmatched.add("- " + name + ": only " + (x.isEmpty() ? "after" : "before"));
+                if (y.isEmpty()) {
+                    regressions.add("- " + name + ": ran before, missing after (the after run stopped early or left "
+                            + "it out)");
+                } else {
+                    unmatched.add("- " + name + ": only after");
+                }
                 continue;
             }
             md.append("| ").append(Markdown.text(any.task())).append(" | ").append(Markdown.text(any.mode()))
@@ -90,12 +94,18 @@ public record RunDiff(String markdown, int regressions) {
         section(md, "Regressions", regressions, "None.");
         section(md, "Improvements", improvements, "None.");
         if (!unmatched.isEmpty()) {
-            section(md, "Not in both runs", unmatched, "");
+            section(md, "Only in the after run", unmatched, "");
         }
         md.append("\n## Tool calls per attempt\n\nTools whose calls per attempt changed, biggest change first: "
                 + "where the effort moved.\n\n");
         md.append(tools.isEmpty() ? "No change.\n" : tools);
-        return new RunDiff(md.toString(), regressions.size());
+        String head = "# Run comparison\n\nBefore: " + before.size() + " attempts, " + models(before) + ". After: "
+                + after.size() + " attempts, " + models(after) + ". Regressions: " + regressions.size() + ".\n\n";
+        if (!modelSet(before).equals(modelSet(after))) {
+            head += "Models differ: before " + models(before) + ", after " + models(after)
+                    + "; a change may be the model, not your edit.\n\n";
+        }
+        return new RunDiff(head + md, regressions.size());
     }
 
     private static String key(RunRecord r) {
@@ -112,6 +122,13 @@ public record RunDiff(String markdown, int regressions) {
 
     private static String model(RunRecord r) {
         return r.agent().model().isBlank() ? NOT_REPORTED : r.agent().model();
+    }
+
+    /** The models the agents reported; attempts that reported none do not count. */
+    private static Set<String> modelSet(List<RunRecord> runs) {
+        Set<String> names = new TreeSet<>();
+        runs.stream().map(r -> r.agent().model()).filter(m -> !m.isBlank()).forEach(names::add);
+        return names;
     }
 
     private static String models(List<RunRecord> runs) {
@@ -171,7 +188,13 @@ public record RunDiff(String markdown, int regressions) {
         return out;
     }
 
-    private static void toolChanges(StringBuilder md, String name, List<RunRecord> x, List<RunRecord> y) {
+    /** Calls per attempt that started the agent, as the Tool calls column counts them. */
+    private static void toolChanges(StringBuilder md, String name, List<RunRecord> before, List<RunRecord> after) {
+        List<RunRecord> x = ReportWriter.started(before);
+        List<RunRecord> y = ReportWriter.started(after);
+        if (x.isEmpty() || y.isEmpty()) {
+            return;
+        }
         Map<String, ToolStats.PerTool> tx = ToolStats.sumPerTool(x.stream().map(RunRecord::tools).toList());
         Map<String, ToolStats.PerTool> ty = ToolStats.sumPerTool(y.stream().map(RunRecord::tools).toList());
         Set<String> tools = new TreeSet<>(tx.keySet());
