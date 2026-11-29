@@ -2,11 +2,13 @@ package io.github.imnotstable.msc.bot;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
@@ -54,6 +56,12 @@ final class Hud {
     private record Team(String prefix, String suffix) {
     }
 
+    /**
+     * Texts the game showed this call as "channel text" (title, subtitle, chat, actionbar, sidebar, bossbar), the
+     * newest {@link #MAX_SEEN}. Chat is system chat only: a player's line, a bot's own say included, is no game text.
+     */
+    private final Set<String> seen = new LinkedHashSet<>();
+    static final int MAX_SEEN = 5_000;
     private final Map<UUID, Bar> bars = new LinkedHashMap<>();
     private final Map<String, String> objectives = new HashMap<>();
     private final Map<String, Map<String, Score>> scores = new HashMap<>();
@@ -85,6 +93,15 @@ final class Hud {
 
     /** Take in a packet; false when it is not about the screen. */
     synchronized boolean accept(Packet packet) {
+        boolean screen = screen(packet);
+        if (sidebar != null && (packet instanceof ClientboundSetScorePacket
+                || packet instanceof ClientboundSetPlayerTeamPacket || packet instanceof ClientboundSetDisplayObjectivePacket)) {
+            sidebarRows().forEach(l -> see("sidebar", l));
+        }
+        return screen;
+    }
+
+    private boolean screen(Packet packet) {
         switch (packet) {
             case ClientboundBossEventPacket p -> boss(p);
             case ClientboundSetObjectivePacket p -> {
@@ -113,6 +130,7 @@ final class Hud {
             case ClientboundSetActionBarTextPacket p -> actionBar(Text.plain(p.getText()));
             case ClientboundSystemChatPacket p -> {
                 if (!p.isOverlay()) {
+                    see("chat", Text.plain(p.getContent()));
                     return false;
                 }
                 actionBar(Text.plain(p.getContent()));
@@ -124,6 +142,7 @@ final class Hud {
             // Like the client, a title keeps the subtitle: servers send the subtitle first (Adventure, /title).
             case ClientboundSetTitleTextPacket p -> {
                 title = Text.plain(p.getText());
+                see("title", title);
                 // Times apply to the one title that follows them; a title sent without any runs on the default.
                 if (!titleTimed) {
                     titleTicks = TITLE_DEFAULT_TICKS;
@@ -131,7 +150,10 @@ final class Hud {
                 titleTimed = false;
                 titleAt = clock.getAsLong();
             }
-            case ClientboundSetSubtitleTextPacket p -> subtitle = Text.plain(p.getText());
+            case ClientboundSetSubtitleTextPacket p -> {
+                subtitle = Text.plain(p.getText());
+                see("subtitle", subtitle);
+            }
             // The last title stays reported; its subtitle is gone, so the next title shows without it.
             case ClientboundClearTitlesPacket p -> {
                 subtitle = null;
@@ -155,6 +177,7 @@ final class Hud {
      * The same message with a new value (a countdown, a bar) is one live bar and is fine.
      */
     private void actionBar(String text) {
+        see("actionbar", text);
         long now = clock.getAsLong();
         boolean quick = actionBar != null && (now - actionBarAt) / 1_000_000 < ACTIONBAR_MIN_MS;
         if (quick && !actionBar.equals(text) && !LIVE_PART.matcher(actionBar).replaceAll("").equals(LIVE_PART.matcher(text).replaceAll(""))) {
@@ -168,6 +191,28 @@ final class Hud {
         actionBar = text;
     }
 
+    private void see(String channel, String text) {
+        if (text == null || text.isBlank()) {
+            return;
+        }
+        String entry = channel + " " + LEGACY_CODES.matcher(text).replaceAll("").strip();
+        seen.remove(entry); // seen again: now among the newest
+        if (seen.size() >= MAX_SEEN) {
+            seen.remove(seen.iterator().next()); // a ticking countdown must not crowd out the final title
+        }
+        seen.add(entry);
+    }
+
+    /** What {@link #seen} holds, for objective checks (ADR 0132). */
+    synchronized Set<String> seen() {
+        return Set.copyOf(seen);
+    }
+
+    /** A new player_test call: what earlier calls showed no longer counts. */
+    synchronized void clearSeen() {
+        seen.clear();
+    }
+
     synchronized void pack(String state) {
         pack = state;
     }
@@ -176,7 +221,10 @@ final class Hud {
         UUID id = p.getUuid();
         Bar old = bars.get(id);
         switch (p.getAction()) {
-            case ADD -> bars.put(id, new Bar(Text.plain(p.getTitle()), p.getHealth(), p.getColor()));
+            case ADD -> {
+                bars.put(id, new Bar(Text.plain(p.getTitle()), p.getHealth(), p.getColor()));
+                see("bossbar", Text.plain(p.getTitle()));
+            }
             case REMOVE -> bars.remove(id);
             case UPDATE_HEALTH -> {
                 if (old != null) {
@@ -186,6 +234,7 @@ final class Hud {
             case UPDATE_TITLE -> {
                 if (old != null) {
                     bars.put(id, new Bar(Text.plain(p.getTitle()), old.health(), old.color()));
+                    see("bossbar", Text.plain(p.getTitle()));
                 }
             }
             case UPDATE_STYLE -> {

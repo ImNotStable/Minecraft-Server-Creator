@@ -618,6 +618,16 @@ public final class TestPlayer implements Bot {
     }
 
     @Override
+    public Set<String> seen() {
+        return hud.seen();
+    }
+
+    @Override
+    public void clearSeen() {
+        hud.clearSeen();
+    }
+
+    @Override
     public Set<String> carried() {
         return inventory.carried();
     }

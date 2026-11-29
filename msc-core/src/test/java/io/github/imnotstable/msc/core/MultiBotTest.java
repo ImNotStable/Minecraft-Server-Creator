@@ -105,6 +105,24 @@ class MultiBotTest {
     }
 
     @Test
+    void aSeenObjectiveCountsWhatEachBotWasShownThisRunEveryRun() {
+        h.ok("msc_status", "objectives", "win: Bob: seen title \"You win\"\nwave 3: seen sidebar \"Wave 3\"");
+        FakeBot ann = adopt("Ann");
+        FakeBot bob = adopt("Bob");
+        ann.shows = Set.of("sidebar Wave 3 7", "title You win");
+        assertThat(h.ok("player_test", "actions", "Ann: jump"))
+                .contains("objectives reached: wave 3\nobjectives not reached: win (Bob did not play this run)");
+        bob.shows = Set.of("title §6You win!");
+        assertThat(h.ok("player_test", "actions", "Bob: jump")).contains("objectives reached: win");
+        // Never met before a run: the next run that shows it again counts again.
+        assertThat(h.ok("player_test", "actions", "Bob: jump")).contains("objectives reached: win")
+                .doesNotContain("already met");
+        // What an earlier call showed does not count in this one.
+        bob.shows = Set.of();
+        assertThat(h.ok("player_test", "actions", "Bob: jump")).contains("win (the bot was not shown title");
+    }
+
+    @Test
     void anActionWithAColonIsATypoNotABot() {
         assertThat(h.error("player_test", "actions", List.of("wait: 5")))
                 .isEqualTo("error: \"wait: 5\": wait is an action, not a bot; did you mean \"wait 5\"?");
@@ -161,6 +179,8 @@ class MultiBotTest {
         final List<List<String>> runs = new ArrayList<>();
         Set<String> gets = Set.of();
         Set<String> carried = Set.of();
+        Set<String> shows = Set.of();
+        Set<String> seen = Set.of();
         String worldSpawn;
         boolean kickOnRun;
         boolean kicked;
@@ -189,6 +209,8 @@ class MultiBotTest {
         public String run(List<String> lines, String world) {
             runs.add(List.copyOf(lines));
             carried = gets;
+            seen = new java.util.HashSet<>(seen);
+            seen.addAll(shows); // kept until clearSeen, as a real bot keeps what it saw
             kicked = kickOnRun;
             return "  [chat] <Ann> hi\n" + name + " ran " + lines.size() + "\n";
         }
@@ -196,6 +218,16 @@ class MultiBotTest {
         @Override
         public Set<String> carried() {
             return carried;
+        }
+
+        @Override
+        public Set<String> seen() {
+            return seen;
+        }
+
+        @Override
+        public void clearSeen() {
+            seen = Set.of();
         }
 
         @Override

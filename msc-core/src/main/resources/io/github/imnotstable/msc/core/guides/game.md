@@ -39,6 +39,7 @@ DECLARE OBJECTIVES FIRST
   - block x,y,z id[props] [world]: a block is in that state after the run (lever[powered=true], a door opened, an altar lit).
   - item id: the bot carries the item after the run (the key, the quest reward).
   - score objective holder >=N (or <=, =, >, <): a scoreboard value after the run; holder @bot is the test player (wins, coins, round reached).
+  - seen title|subtitle|chat|actionbar|sidebar|bossbar "text": the bot was shown that text there during the run (part of it, case-sensitive, colour codes ignored). Declare what the player is shown when they win or progress, in your game's words; it needs no scoreboard, works on Minestom and is never met before a run, so it needs no reset.
   - Start a check with a bot's name when one player must do it: "red wins: Ann: score wins @bot >=1". Without a name any bot of the run counts.
 - Cover the whole loop: the first goal, each stage or level, the win, and the reward. A game with stages gets an objective per stage.
 - msc_status builds=true lists every objective with its state.

@@ -183,11 +183,15 @@ public final class PlayerTools implements AutoCloseable {
             Bot bot = live.get(b.getKey());
             if (bot == null) {
                 bot = join(b.getValue(), proxy, gamemode, out);
-            } else if (gamemode != null && !proxy) {
-                // Already joined: said only when the mode was not set, so the actions are not read as in that mode (#626).
-                String mode = gamemode(gamemode, bot.name());
-                if (!mode.equals(gamemode)) {
-                    out.append(bot.name()).append(": ").append(mode).append('\n');
+            } else {
+                bot.clearSeen(); // seen objectives count this call's screens, a new bot's join included
+                if (gamemode != null && !proxy) {
+                    // Already joined: said only when the mode was not set, so the actions are not read as in that
+                    // mode (#626).
+                    String mode = gamemode(gamemode, bot.name());
+                    if (!mode.equals(gamemode)) {
+                        out.append(bot.name()).append(": ").append(mode).append('\n');
+                    }
                 }
             }
             playing.put(b.getKey(), bot);
@@ -447,6 +451,11 @@ public final class PlayerTools implements AutoCloseable {
             @Override
             public java.util.Set<String> visited() {
                 return bot.visited();
+            }
+
+            @Override
+            public java.util.Set<String> seen() {
+                return bot.seen();
             }
 
             @Override

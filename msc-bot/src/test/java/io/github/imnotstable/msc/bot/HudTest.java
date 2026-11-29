@@ -3,10 +3,12 @@ package io.github.imnotstable.msc.bot;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.List;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.geysermc.mcprotocollib.protocol.data.game.BossBarColor;
 import org.geysermc.mcprotocollib.protocol.data.game.BossBarDivision;
+import org.geysermc.mcprotocollib.protocol.data.game.chat.ChatFilterType;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.CollisionRule;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.NameTagVisibility;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.ObjectiveAction;
@@ -14,6 +16,7 @@ import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.ScoreType;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.ScoreboardPosition;
 import org.geysermc.mcprotocollib.protocol.data.game.scoreboard.TeamColor;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundBossEventPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundPlayerChatPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundTabListPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.scoreboard.ClientboundResetScorePacket;
@@ -35,6 +38,43 @@ class HudTest {
     void startsWithOnlyThePackLine() {
         assertThat(hud.report()).isEqualTo("pack: none offered");
         assertThat(hud.accept(new ClientboundSystemChatPacket(Component.text("hello"), false))).isFalse();
+    }
+
+    @Test
+    void keepsEveryTextShownThisRunUntilCleared() {
+        hud.accept(new ClientboundSetTitleTextPacket(Component.text("§6You win")));
+        hud.accept(new ClientboundSetSubtitleTextPacket(Component.text("Round 2")));
+        hud.accept(new ClientboundSetActionBarTextPacket(Component.text("Checkpoint 2/5")));
+        hud.accept(new ClientboundSystemChatPacket(Component.text("Wave 3 begins"), false));
+        hud.accept(new ClientboundBossEventPacket(UUID.randomUUID(), Component.text("Boss"), 1f, BossBarColor.RED,
+                BossBarDivision.NONE, false, false, false));
+        hud.accept(new ClientboundSetObjectivePacket("side", ObjectiveAction.ADD, Component.text("Game"),
+                ScoreType.INTEGER, null));
+        hud.accept(new ClientboundSetDisplayObjectivePacket(ScoreboardPosition.SIDEBAR, "side"));
+        hud.accept(new ClientboundSetScorePacket("Kills", "side", 3));
+        hud.accept(new ClientboundSetTitleTextPacket(Component.text("Next")));
+        assertThat(hud.seen()).contains("title You win", "title Next", "subtitle Round 2", "actionbar Checkpoint 2/5",
+                "chat Wave 3 begins", "bossbar Boss", "sidebar Kills 3");
+        hud.clearSeen();
+        assertThat(hud.seen()).isEmpty();
+    }
+
+    @Test
+    void aPlayersChatLineIsNoGameText() {
+        // A bot that says the objective's text must not meet it: only what the game sends counts.
+        hud.accept(new ClientboundPlayerChatPacket(0, UUID.randomUUID(), 0, null, "You win", 0L, 0L, List.of(), null,
+                ChatFilterType.PASS_THROUGH, null, Component.text("Ann"), null));
+        assertThat(hud.seen()).isEmpty();
+    }
+
+    @Test
+    void keepsTheNewestTextsWhenACountdownFillsTheCap() {
+        for (int i = 0; i < Hud.MAX_SEEN + 10; i++) {
+            hud.accept(new ClientboundSetActionBarTextPacket(Component.text("Time " + i)));
+        }
+        hud.accept(new ClientboundSetTitleTextPacket(Component.text("You win")));
+        assertThat(hud.seen()).hasSize(Hud.MAX_SEEN).contains("title You win", "actionbar Time " + (Hud.MAX_SEEN + 9))
+                .doesNotContain("actionbar Time 0");
     }
 
     @Test

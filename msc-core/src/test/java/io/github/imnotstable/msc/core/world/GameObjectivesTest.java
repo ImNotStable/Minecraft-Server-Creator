@@ -85,7 +85,7 @@ class GameObjectivesTest {
         assertThat(GameObjectives.parse("Ann: score wins @bot >=1", "world").base())
                 .isInstanceOf(GameObjectives.Score.class);
         assertThatThrownBy(() -> objectives().declare("lit: Ann: block 1,1,1 lever"))
-                .hasMessageContaining("a bot's name fits region, item and score @bot checks");
+                .hasMessageContaining("a bot's name fits region, item, seen and score @bot checks");
         assertThatThrownBy(() -> objectives().declare("x: Ann: score wins Bob >=1")).hasMessageContaining("bot's name");
         assertThatThrownBy(() -> objectives().declare("x: Ann: Bob: item stone")).hasMessageContaining("bot's name");
     }
@@ -146,6 +146,66 @@ class GameObjectivesTest {
         assertThat(GameObjectives.none().line()).isEmpty();
         assertThatThrownBy(() -> o.declare("spawn: 0,1,0 world extra\nkey: item stone"))
                 .hasMessageContaining("spawn: x,y,z [world]");
+    }
+
+    /** A bot that was shown {@code seen} this run, as "channel text". */
+    private record Shown(String player, Set<String> seen) implements GameObjectives.Probe {
+        @Override
+        public String world() {
+            return "world";
+        }
+
+        @Override
+        public Set<String> visited() {
+            return Set.of();
+        }
+
+        @Override
+        public Set<String> carried() {
+            return Set.of();
+        }
+
+        @Override
+        public String block(String world, BlockPos pos) {
+            return null;
+        }
+
+        @Override
+        public String command(String line) {
+            return "";
+        }
+
+        @Override
+        public String walk(BlockPos spawn, Region goal) {
+            return null;
+        }
+    }
+
+    @Test
+    void readsSeenChecksAndRefusesAnUnknownChannel() {
+        assertThat(GameObjectives.parse("seen title \"You win\"", "world"))
+                .isEqualTo(new GameObjectives.Seen("title", "You win"));
+        assertThat(GameObjectives.parse("Ann: seen chat \"a: b\"", "world").base())
+                .isEqualTo(new GameObjectives.Seen("chat", "a: b"));
+        assertThatThrownBy(() -> GameObjectives.parse("seen tablist \"x\"", "world")).hasMessageContaining("seen title|");
+        assertThatThrownBy(() -> GameObjectives.parse("seen title You win", "world")).hasMessageContaining("one of");
+        assertThatThrownBy(() -> GameObjectives.parse("seen title \" \"", "world")).hasMessageContaining("one of");
+    }
+
+    @Test
+    void aSeenCheckIsMetByTextShownThisRunAndNeverBefore() {
+        GameObjectives o = objectives();
+        o.declare("win: seen title \"You win\"\nwave: Ann: seen sidebar \"§eWave 3\"");
+        Shown ann = new Shown("Ann", Set.of("title §6You win!", "sidebar Wave 3 7"));
+        Shown bob = new Shown("Bob", Set.of("chat You win", "sidebar Wave 3 7"));
+        assertThat(o.metBefore(List.of(ann, bob))).isEmpty();
+        assertThat(o.record(List.of(bob), Set.of())).isEqualTo("""
+                objectives reached: none
+                objectives not reached: win (the bot was not shown title "You win" this run); wave (Ann did not \
+                play this run)""");
+        assertThat(o.record(List.of(bob, ann), Set.of())).isEqualTo("objectives reached: win, wave");
+        assertThat(o.record(List.of(new Shown("Ann", Set.of("title you win"))), Set.of()))
+                .contains("win (the bot was not shown title");
     }
 
     @Test
