@@ -216,9 +216,11 @@ final class ServerRun {
         List<String> ids = applied.ids();
         String edits = ids.size() <= 3 ? String.join(", ", ids)
                 : ids.getFirst() + " to " + ids.getLast() + " (" + ids.size() + " edits)";
+        BlockPos min = applied.box().min();
         return String.format(java.util.Locale.ROOT, "Minestom keeps no world: the %,d blocks build tools set this run "
-                + "(edits %s, region %s) are gone after this stop; structure_save them to a .schem and place it in "
-                + "main with Structures.place", applied.blocks(), edits, Coords.show(applied.box()));
+                + "(edits %s, region %s) are gone after this stop; structure_save that region to a .schem and place "
+                + "it in main with Structures.place at its min corner %d,%d,%d", applied.blocks(), edits,
+                Coords.show(applied.box()), min.x(), min.y(), min.z());
     }
 
     String stop(Args args) throws InterruptedException {

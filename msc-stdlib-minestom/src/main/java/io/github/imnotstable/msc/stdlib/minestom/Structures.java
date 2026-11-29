@@ -19,9 +19,11 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Builds saved with {@code structure_save} (Sponge schematics, {@code .schem}) set into an instance. Minestom keeps no
  * world: what build tools set is gone after a restart, so the server's main places its saved builds on every start
- * (ADR 0150). Reads Sponge versions 2 and 3: blocks, air included, and block entity data; not entities.
+ * (ADR 0150). Reads Sponge versions 2 and 3: blocks, air included, and block entity data; not entities. A .schem
+ * keeps no position: place it at the min corner (lowest x, y and z) of the region {@code structure_save} was given.
  *
  * <pre>{@code
+ * // structure_save region=-20,-60,-20 10,-50,10 file=arena.schem
  * Structures.place(world, Path.of("arena.schem"), new Vec(-20, -60, -20)).join();
  * }</pre>
  */
@@ -38,7 +40,8 @@ public final class Structures {
     }
 
     /**
-     * Sets the schematic in {@code file} with its lowest corner at {@code origin}, once every chunk it covers is
+     * Sets the schematic in {@code file} with its lowest corner at {@code origin} (the min corner of the region it
+     * was saved from, to put it back where it was), once every chunk it covers is
      * loaded. The future completes when the blocks are set.
      */
     public static CompletableFuture<Void> place(Instance instance, Path file, Point origin) throws IOException {

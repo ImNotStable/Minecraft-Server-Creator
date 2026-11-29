@@ -20,10 +20,12 @@ format reader for the agent's own files, not content. Extends the stdlib adapter
    naming what is wrong.
 2. When `dev_cycle` (restart) or `server_stop` stops a Minestom server whose run still has build edits applied, the
    result says so in one line: `Minestom keeps no world: the N blocks build tools set this run (edits ..., region ...)
-   are gone after this stop; structure_save them to a .schem and place it in main with Structures.place`. On
+   are gone after this stop; structure_save that region to a .schem and place it in main with Structures.place at its
+   min corner x,y,z`: a .schem keeps no position, so the line gives the corner to place it at. On
    `server_stop` it joins the stop line, so its result keeps its one documented line. Other platforms save their world
    and get nothing.
-3. The template's CLAUDE.md says the same in its layout line on the world.
+3. The template's CLAUDE.md says the same in its layout line on the world. `Structures` documents that the origin is
+   the min corner of the region `structure_save` was given.
 
 ## Consequences
 

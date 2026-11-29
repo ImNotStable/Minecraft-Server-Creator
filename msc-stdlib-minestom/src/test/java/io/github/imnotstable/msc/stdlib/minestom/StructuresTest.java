@@ -70,6 +70,35 @@ class StructuresTest {
         assertThat(world.getBlock(17, 51, 1).compare(Block.AIR)).isTrue();
     }
 
+    /** Version 3, as WorldEdit writes it: everything under Schematic, blocks under Blocks, entity data under Data. */
+    @Test
+    void placesVersionThree(Env env) throws Exception {
+        CompoundBinaryTag chest = CompoundBinaryTag.builder().putIntArray("Pos", new int[] {1, 0, 0})
+                .putString("Id", "minecraft:chest")
+                .put("Data", CompoundBinaryTag.builder().putString("Lock", "v3").build()).build();
+        CompoundBinaryTag blocks = CompoundBinaryTag.builder()
+                .put("Palette", CompoundBinaryTag.builder().putInt("minecraft:stone", 0).putInt(CHEST, 1).build())
+                .putByteArray("Data", new byte[] {0, 1}).put("BlockEntities", ListBinaryTag.from(List.of(chest)))
+                .build();
+        CompoundBinaryTag schematic = CompoundBinaryTag.builder().putInt("Version", 3).putInt("DataVersion", 5023)
+                .putShort("Width", (short) 2).putShort("Height", (short) 1).putShort("Length", (short) 1)
+                .put("Blocks", blocks).build();
+        Path file = dir.resolve("v3.schem");
+        BinaryTagIO.writer().write(CompoundBinaryTag.builder().put("Schematic", schematic).build(), file,
+                BinaryTagIO.Compression.GZIP);
+        assertThat(Structures.size(file)).isEqualTo(new Vec(2, 1, 1));
+        Instance world = env.createFlatInstance();
+        CompletableFuture<Void> placed = Structures.place(world, file, new Vec(0, 50, 0));
+        for (int i = 0; i < 500 && !placed.isDone(); i++) {
+            env.tick();
+            Thread.sleep(5);
+        }
+        placed.join();
+        assertThat(world.getBlock(0, 50, 0).compare(Block.STONE)).isTrue();
+        assertThat(world.getBlock(1, 50, 0).stateId()).isEqualTo(Block.fromState(CHEST).stateId());
+        assertThat(world.getBlock(1, 50, 0).nbt().getString("Lock")).isEqualTo("v3");
+    }
+
     @Test
     void refusesBrokenBlockData() throws IOException {
         // 11 bytes for 12 cells; then 12 bytes whose last varint never ends.
