@@ -13,10 +13,10 @@ install and workspace. `server_command` was called 81 times, mostly to poll game
 
 Triaged against main on 2026-11-29; every other item below is Fixed or Dropped.
 
-- In flight, not re-checked here: texture round 8 (magma render, proposal 46), texture round 10 (`ItemStack` dumps,
-  proposal 47).
 - Hollowroot 10 (rest): `goto` keeps walking after a server teleport and reports it as a fall; `tp` is sent as a
   vanilla command, which Minestom does not have.
+
+Next playtest: Lanternfall (proposal 50).
 
 ## Where the time went
 
