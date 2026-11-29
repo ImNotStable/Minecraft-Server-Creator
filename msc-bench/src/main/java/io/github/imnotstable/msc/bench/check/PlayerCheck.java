@@ -20,6 +20,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -38,7 +39,9 @@ import java.util.stream.Stream;
  * <p>{@code scriptFile} reads the script from a workspace file the agent wrote instead (the game task's own
  * playthrough, ADR 0144): blank lines and {@code #} comments are skipped, and a line that skips play ({@code tp}, a
  * command, a chat line that is a command, a click on chat text, which can run one) fails the check, so the replay
- * proves the game can be played.
+ * proves the game can be played. {@code minSeconds} (only with {@code scriptFile}) also asks for that much play
+ * before the win: the script's run time minus the time its {@code wait} and {@code until} lines idled, so a trivial
+ * win fails and padding does not hide it.
  */
 record PlayerCheck(
         String name,
@@ -51,13 +54,18 @@ record PlayerCheck(
         List<String> console,
         Pattern ready,
         List<Pattern> expect,
-        int timeoutSeconds) implements Check {
+        int timeoutSeconds,
+        int minSeconds) implements Check {
 
     /** What a server prints once it is ready, when the check names no {@code ready} regex. */
     private static final Pattern DEFAULT_READY = Pattern.compile("Done \\(");
 
     /** Script lines a played-through file may not hold: they move the player or change the game without playing. */
     private static final Pattern SKIPS_PLAY = Pattern.compile("(?i)^(?:tp\\b|/|say\\s*/|click\\s+(?!\\d+$))");
+
+    /** Idle time of a wait or until line ("waited 60.0s", "seen at tick 40", "not seen in 40 ticks"). */
+    private static final Pattern IDLED = Pattern.compile(
+            "(?im)^(?:wait|until)\\b[^\\n]*?: (?:waited ([\\d.]+)s|seen at tick (\\d+)|not seen in (\\d+) ticks)");
 
     /** Folder in the workspace the check's server runs in. */
     static final String SERVER_DIR = ".bench-player-check";
@@ -69,6 +77,10 @@ record PlayerCheck(
         expect = List.copyOf(expect);
         if (scriptFile != null && !script.isEmpty()) {
             throw new IllegalArgumentException("player check takes \"script\" or \"scriptFile\", not both");
+        }
+        if (minSeconds > 0 && scriptFile == null) {
+            throw new IllegalArgumentException("player check's \"minSeconds\" needs \"scriptFile\": it measures the"
+                    + " agent's own playthrough");
         }
         if (expect.isEmpty()) {
             throw new IllegalArgumentException("player check needs at least one \"expect\" pattern");
@@ -90,7 +102,8 @@ record PlayerCheck(
                 json.exactStrings("console"),
                 ready == null ? DEFAULT_READY : ready,
                 expect,
-                json.wholeNumber("timeoutSeconds", JsonNumbers.SECONDS, 180));
+                json.wholeNumber("timeoutSeconds", JsonNumbers.SECONDS, 180),
+                json.wholeNumber("minSeconds", JsonNumbers.SECONDS, 0));
     }
 
     /**
@@ -148,10 +161,14 @@ record PlayerCheck(
                 return CheckResult.fail(name, prefix + tail(read(log), CheckResult.MAX_DETAIL - prefix.length()));
             }
             StringBuilder seen = new StringBuilder();
-            if (!script.isEmpty()) {
+            double playSeconds = 0;
+            if (!lines.isEmpty()) {
                 int p = Integer.parseInt(port.strip());
                 try (Bot bot = Bots.join(player, "127.0.0.1", p, FLAT, Duration.ofSeconds(30), protocols())) {
-                    seen.append(bot.run(script, "world")).append('\n');
+                    long start = System.nanoTime();
+                    String report = bot.run(lines, "world");
+                    playSeconds = playSeconds((System.nanoTime() - start) / 1e9, report);
+                    seen.append(report).append('\n');
                 }
             }
             OutputStream in = server.getOutputStream();
@@ -170,6 +187,10 @@ record PlayerCheck(
                 if (!p.matcher(text).find()) {
                     return CheckResult.fail(name, noMatch(p, seen.toString(), afterReady(read(log))));
                 }
+            }
+            String tooShort = tooShort(playSeconds, minSeconds);
+            if (tooShort != null) {
+                return CheckResult.fail(name, tooShort);
             }
             return CheckResult.pass(name, expect.size() + " patterns found");
         } catch (IOException | RuntimeException e) {
@@ -201,6 +222,26 @@ record PlayerCheck(
             throw new IllegalArgumentException("script file " + file.getFileName() + " has no actions");
         }
         return lines;
+    }
+
+    /** The script's play time: its run time minus the time its wait and until lines idled ({@link #IDLED}). */
+    static double playSeconds(double runSeconds, String report) {
+        double idled = 0;
+        Matcher m = IDLED.matcher(report);
+        while (m.find()) {
+            idled += m.group(1) != null ? Double.parseDouble(m.group(1))
+                    : Long.parseLong(m.group(2) != null ? m.group(2) : m.group(3)) / 20.0;
+        }
+        return Math.max(0, runSeconds - idled);
+    }
+
+    /** Why a win after {@code playSeconds} of play comes too soon for {@code minSeconds}, or null when it does not. */
+    static String tooShort(double playSeconds, int minSeconds) {
+        if (playSeconds >= minSeconds) {
+            return null;
+        }
+        return String.format(Locale.ROOT, "the playthrough wins in %.0f s of play (wait and until time not counted);"
+                + " the brief asks for a round of at least %d s of play", Math.floor(playSeconds), minSeconds);
     }
 
     /** Solid up to y -61, air above: the flat world of the minestom templates. */

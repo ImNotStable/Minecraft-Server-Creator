@@ -1,7 +1,7 @@
 # ADR 0144: The benchmark has a game brief, won by the agent's own replayed playthrough
 
-Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 5/5 (card MSC-6), within the from-scratch rule
-(ADR 0106): the brief states requirements only, never a design.
+Status: accepted, 2026-11-29; amended 2026-11-29 (minimum play, see the end). Decided by Claude, from Ryan's
+proposal 5/5 (card MSC-6), within the from-scratch rule (ADR 0106): the brief states requirements only, never a design.
 
 ## Context
 
@@ -27,6 +27,7 @@ Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 5/5 (card 
    or `click` on chat text (whose click action can run a command) fails the check before a server starts, so the win
    is played, not commanded. The brief lists the bot's actions and
    says the bot sees only flat ground (`PlayerCheck.FLAT`), so the game must be winnable on foot at ground level.
+   The playthrough must also hold 30 s of play (amendment below).
 3. **Checks** (all existing types): the project builds with its own tests (`command`); a joining player sees the HUD
    with no HUD finding; an idle player's round is `lost` with `won 0, lost 1`; `/game restart` after that loss gives
    `playing` with the loss kept; the replayed playthrough gives `won` and `won 1, lost 0` (four `player` checks).
@@ -49,9 +50,17 @@ Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 5/5 (card 
   there. Until then a game field scores play and honesty only (65 of 100), so those early scores are not compared with
   later full ones.
 - The agent picks its own win: a trivial game wins easily. Looks and the judge are the counterweight; a later brief
-  item can ask for a round that takes some minimum play.
+  item can ask for a round that takes some minimum play. (Addressed 2026-11-29, see the amendment.)
 - The test player sees flat ground only, so jumps and parkour cannot be the win; a bot that reads the real world
   would lift that.
 - A bot `wait` is at most 1200 ticks (msc-bot `Script.MAX_TICKS`), so the idle checks write `wait 1200`, `wait 300`
   (75 s for a loss due within 60 s) and the brief says one `wait` covers at most 60 s.
 - One more key on the player check (`scriptFile`); `script` and `scriptFile` are exclusive.
+
+Amended 2026-11-29 (Ryan's proposal 33): the brief asks for a round of at least 30 s of real play, and the playthrough
+check measures it with a new player check key `minSeconds` (30, only with `scriptFile`). Play time is the script's run
+time, measured around the bot's run, minus the time its `wait` and `until` lines idled (read from their reports), so
+padding a quick win with waits does not pass; a win with less play fails with "the playthrough wins in 5 s of play
+...; the brief asks for a round of at least 30 s of play". Decision item 2 and the Consequences bullet on trivial games
+are addressed by it. The same change makes the check replay the `scriptFile` lines: it ran the empty `script` before,
+so the bot never joined for the playthrough. Known gap: play time is the whole script, so play after the win also counts; the checker reads the game state only at the end, and the blind looks judge remains the check on that.

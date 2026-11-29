@@ -27,6 +27,7 @@
     {"type": "player", "name": "the game's own playthrough wins a round",
       "jar": "build/libs/arena-{scaffoldVersion}.jar",
       "scriptFile": "playthrough.txt",
+      "minSeconds": 30,
       "console": ["game state Steve", "game record Steve"],
       "expect": ["Steve: won\\s*$", "Steve: won 1, lost 0\\s*$"],
       "timeoutSeconds": 330}
