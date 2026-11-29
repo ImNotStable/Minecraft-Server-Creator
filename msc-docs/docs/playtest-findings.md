@@ -14,7 +14,9 @@ install and workspace. `server_command` was called 81 times, mostly to poll game
 Triaged against main on 2026-11-29; every other item below is Fixed or Dropped.
 
 - In flight, not re-checked here: texture round 8 (magma render, proposal 46), texture round 10 (`ItemStack` dumps,
-  proposal 47), Hollowroot 10 (`player_test` details, #155), Hollowroot 11 (Minestom test template, #154).
+  proposal 47).
+- Hollowroot 10 (rest): `goto` keeps walking after a server teleport and reports it as a fall; `tp` is sent as a
+  vanilla command, which Minestom does not have.
 
 ## Where the time went
 
@@ -177,12 +179,13 @@ downloaded with a matching SHA-1. 32 calls, 4,645 result tokens in total; the te
    `GameConfigTest` had to become an `@EnvTest`. Dropped (the game templates are gone: bare templates, ADR 0073, b2c557a3). Was: give `Kit` a `custom(material, model,
    name)` helper and make `GameConfigTest` an `@EnvTest` from the start.
 8. **`world_render` drew vanilla colours for retextured magma.** The pack overrides `minecraft:block/magma`, the
-   client's name for the magma block texture; the renderer probably looks up `block/magma_block`. Open, for the
-   renderer.
+   client's name for the magma block texture; the renderer looked up `block/magma_block`. Fixed: blockstate and
+   model from the pack and the client jar (MSC_CLIENT_JAR), else name rules incl. `<x>_block` -> `<x>` (proposal 46).
 9. **`dev_cycle` said "no agent connected"** once on a fast restart although the agent connected a moment later
    (the next `pack` call reached it). Fixed (#53: the start waits a little for an expected agent, `ServerManager.java:387`).
 10. **The `dev_cycle` failure output printed whole `ItemStack` dumps** (3,239 characters for two failed asserts).
-    Open, for R9.
+    Fixed (proposal 47): a failed object assert shows both values from their first difference and says where, and
+    any other line over 300 characters is cut in the middle, so every failed test's name stays in the budget.
 
 Not checked: how the pack looks in a real client (needs the owner's client).
 
@@ -235,10 +238,11 @@ three times, and progress was lost on every reconnect.
 8. **`api_class` misses constants from package-private interfaces.** `Attribute.MAX_HEALTH` lives in the
    package-private `Attributes`, so neither `api_class Attribute` nor `api_class Attributes` shows it. Fixed (c75c07f3, ADR 0065: members of a package-private supertype show on its public subtype; not re-run live).
 9. **`build_batch line ... w=2` is one block wide on a diagonal.** Fixed (f9c87169, #304: the line sweeps a round brush, 2x2x2 at w=2); fills were used instead.
-10. **`player_test` details.** Open, small: `inventory` right after joining shows an empty hotbar (the kit arrives a
-    tick later); `goto` keeps walking after the server teleports the player and reports a server teleport as a fall;
-    `tp` is sent as a vanilla command, which Minestom does not have; death messages show translation keys
-    (`death.attack.mob`); health can read -1.0.
+10. **`player_test` details.** Open, small: `goto` keeps walking after the server teleports the player and reports a
+    server teleport as a fall; `tp` is sent as a vanilla command, which Minestom does not have. Fixed (proposal 43):
+    `inventory` and `hud` right after a join wait up to 20 ticks for the kit (else `inventory: none sent yet`); death
+    and other translations read from the user's own client jar (`MSC_CLIENT_JAR`), else the key and its arguments;
+    health reads `not sent yet` before the server sends any, and a negative one is marked as the server's.
 11. **Template still open from Emberwright, confirmed:** `GameConfigTest` fails with "Should have been bound" as soon
     as the kit has a custom item; it had to become an `@EnvTest` with an `Env` parameter. Addressed by guidance: the
     Minestom template's `CLAUDE.md` has a Tests section (plain JUnit for rules, `@EnvTest` for Minestom objects).

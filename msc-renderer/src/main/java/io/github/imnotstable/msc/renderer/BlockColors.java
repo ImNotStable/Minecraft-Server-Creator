@@ -132,6 +132,10 @@ public final class BlockColors {
 
     private static void collect(String name, Set<String> out, int depth) {
         out.add(name);
+        // The texture is often named without "_block": magma_block uses magma, snow_block uses snow.
+        if (name.endsWith("_block") && name.length() > "_block".length()) {
+            out.add(name.substring(0, name.length() - "_block".length()));
+        }
         // Wall-mounted forms look like the standing one: wall_torch, creeper_wall_head, tube_coral_wall_fan.
         if (depth < 3 && name.startsWith("wall_")) {
             collect(name.substring("wall_".length()), out, depth + 1);

@@ -141,6 +141,8 @@ public final class TestPlayer implements Bot {
     private final Map<java.util.UUID, String> profiles = new ConcurrentHashMap<>();
     /** The newest clickable chat parts, newest last. */
     static final int MAX_CLICKABLES = 30;
+    /** How long after a join inventory and hud wait for the server's first inventory contents (the join kit). */
+    static final int KIT_TICKS = 20;
     private final java.util.ArrayDeque<Clickable> clickables = new java.util.ArrayDeque<>();
     /** The pack the server served, once downloaded; what the player sees and hears is checked against it. */
     private volatile PackContents served;
@@ -198,6 +200,8 @@ public final class TestPlayer implements Bot {
     float yaw;
     float pitch;
     private float health = 20;
+    /** Whether a health packet came yet: before one the health above is only the client's default. */
+    private boolean healthSent;
     private int food = 20;
     private Physics.Input lastInput = Physics.Input.NONE;
     private boolean sprinting;
@@ -216,6 +220,8 @@ public final class TestPlayer implements Bot {
     private volatile long gameTime = -1;
     /** When the player first came into the world; the first call after it reports what showed how soon. */
     private Long joinedAt;
+    /** The tick of the first login, -1 before it: inventory and hud wait up to {@link #KIT_TICKS} after it. */
+    private long joinTick = -1;
     private boolean joinReported;
     private volatile String worldSpawn;
     private long serverMoves;
@@ -544,9 +550,22 @@ public final class TestPlayer implements Bot {
     }
 
     String status() {
-        return String.format("%s at %.2f,%.2f,%.2f yaw %.0f pitch %.0f%s, health %.1f, food %d%s", name, body.x,
-                body.y, body.z, yaw, pitch, body.onGround ? " on ground" : " in air", health, food,
+        return String.format("%s at %.2f,%.2f,%.2f yaw %.0f pitch %.0f%s, %s, food %d%s", name, body.x,
+                body.y, body.z, yaw, pitch, body.onGround ? " on ground" : " in air", healthText(), food,
                 life.dead() ? ", dead" : "");
+    }
+
+    /** The health as the server last sent it; a negative value is reported, not hidden, as the server's own. */
+    synchronized String healthText() {
+        if (!healthSent) {
+            return "health not sent yet";
+        }
+        return String.format(java.util.Locale.ROOT, "health %.1f%s", health, health < 0 ? " (below 0: the server sent it)" : "");
+    }
+
+    /** True while the join kit may still be on its way: no inventory contents yet, under KIT_TICKS after the join. */
+    synchronized boolean awaitingKit() {
+        return joinTick >= 0 && !inventory.contentsSeen() && ticks - joinTick < KIT_TICKS;
     }
 
     void drainEvents(StringBuilder out) {
@@ -828,7 +847,10 @@ public final class TestPlayer implements Bot {
         inventory.select(slot);
     }
 
-    String inventoryReport() {
+    synchronized String inventoryReport() {
+        if (joinTick >= 0 && !inventory.contentsSeen()) {
+            return "inventory: none sent yet (" + KIT_TICKS + " ticks after join)";
+        }
         return inventory.report();
     }
 
@@ -1030,6 +1052,7 @@ public final class TestPlayer implements Bot {
                     entityId = p.getEntityId();
                     if (joinedAt == null) {
                         joinedAt = clock.getAsLong();
+                        joinTick = ticks;
                     }
                     life.immediateRespawn(!p.isEnableRespawnScreen());
                     entities.clear();
@@ -1235,7 +1258,9 @@ public final class TestPlayer implements Bot {
 
     private void health(float now, int newFood) {
         synchronized (this) {
-            if (now < health - 0.01f) {
+            boolean first = !healthSent; // the first packet is the starting health, not damage
+            healthSent = true;
+            if (!first && now < health - 0.01f) {
                 event(String.format("[damage] health %.1f -> %.1f", health, now));
             } else if (now > health + 0.01f && now >= 20 && health < 20) {
                 event("[healed] health 20.0");

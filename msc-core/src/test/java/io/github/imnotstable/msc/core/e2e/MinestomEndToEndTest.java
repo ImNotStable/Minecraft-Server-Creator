@@ -58,6 +58,17 @@ class MinestomEndToEndTest {
         drive(workspace, this::view);
     }
 
+    /**
+     * Proposal 43: inventory as the first action after a join lists the join kit, and a death by a zombie reads as the
+     * client shows it when MSC_CLIENT_JAR names the user's client jar. Off by default (a live check):
+     * {@code ./gradlew :msc-core:e2eTest -Pmsc.e2e.joinDeath=true --tests '*MinestomEndToEndTest.joinKit*'}.
+     */
+    @Test
+    @EnabledIfSystemProperty(named = "msc.e2e.joinDeath", matches = "true")
+    void joinKitAndZombieDeathReadAsThePlayerSeesThem(@TempDir Path workspace) throws Exception {
+        drive(workspace, this::joinDeath);
+    }
+
     private interface Body {
         void run(McpStdioClient core, Path workspace) throws Exception;
     }
@@ -159,6 +170,48 @@ class MinestomEndToEndTest {
 
         // The server's own output, as the AI reads it; the edit's line is in it.
         assertThat(ok(core, "server_logs", SHORT, "mode", "tail", "lines", 20, "all", true).text()).contains("e2e edit loaded");
+        assertThat(ok(core, "server_stop", SHORT).text()).contains("stopped");
+    }
+
+    /** A game whose join handler gives a compass; "zombie" in chat has a zombie kill the player. */
+    private void joinDeath(McpStdioClient core, Path workspace) throws Exception {
+        core.initialize();
+        ok(core, "project_scaffold", SHORT, "name", "E2eDeath", "dir", "game", "template", "minestom-server");
+        ok(core, "server_setup", SHORT, "platform", "minestom");
+        Path main = workspace.resolve("game/src/main/java/com/example/e2edeath/E2eDeathServer.java");
+        Files.writeString(main, Files.readString(main).replace("        // Minecraft Server Creator's agent", """
+                        var events = MinecraftServer.getGlobalEventHandler();
+                        events.addListener(net.minestom.server.event.player.PlayerSpawnEvent.class, e -> {
+                            if (e.isFirstSpawn()) {
+                                e.getPlayer().getInventory().addItemStack(net.minestom.server.item.ItemStack.of(
+                                        net.minestom.server.item.Material.COMPASS));
+                            }
+                        });
+                        events.addListener(net.minestom.server.event.player.PlayerChatEvent.class, e -> {
+                            if (e.getRawMessage().equals("zombie")) {
+                                var player = e.getPlayer();
+                                var zombie = new net.minestom.server.entity.EntityCreature(
+                                        net.minestom.server.entity.EntityType.ZOMBIE);
+                                zombie.setInstance(player.getInstance(), player.getPosition().add(2, 0, 0));
+                                player.damage(new net.minestom.server.entity.damage.EntityDamage(zombie, 1000));
+                            }
+                        });
+
+                        // Minecraft Server Creator's agent"""));
+        assertThat(ok(core, "dev_cycle", BUILD, "project", "game").text()).contains("server ready");
+        String played = ok(core, "player_test", Duration.ofMinutes(2), "actions",
+                new String[] {"inventory", "say zombie", "wait 40"}, "name", "MscDeath", "leave", false).text();
+        // Minestom sends the kill message a tick after the health that ended the wait: the next call reports it.
+        played += ok(core, "player_test", Duration.ofMinutes(2), "actions", new String[] {"wait 20"},
+                "name", "MscDeath").text();
+        assertThat(played).as("inventory as the first action should list the join kit").contains("compass")
+                .contains("[death] ");
+        if (System.getenv("MSC_CLIENT_JAR") != null) {
+            // Minestom's own Damage.buildDeathMessage passes only the player's name, one argument short of the
+            // template: the client then shows the template unchanged, and so does the report.
+            assertThat(played).as("the death message as the client shows it from the client jar's language file")
+                    .contains("[chat] %1$s was slain by %2$s").doesNotContain("death.attack.mob");
+        }
         assertThat(ok(core, "server_stop", SHORT).text()).contains("stopped");
     }
 
