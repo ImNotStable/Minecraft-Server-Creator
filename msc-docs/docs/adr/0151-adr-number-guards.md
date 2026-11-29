@@ -1,7 +1,7 @@
 # ADR 0151: ADR numbers are taken across open Gitea branches, and a repo check fails on two ADRs with one number
 
-Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 28. Extends [ADR 0128](0128-claude-code-rules-skills-and-checks.md)
-and [ADR 0138](0138-decisions-file.md).
+Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 28. Extends
+[ADR 0128](0128-claude-code-rules-skills-and-checks.md) and [ADR 0138](0138-decisions-file.md).
 
 ## Context
 
