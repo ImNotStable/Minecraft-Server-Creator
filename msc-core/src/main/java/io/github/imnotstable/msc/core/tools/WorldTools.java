@@ -139,8 +139,8 @@ public final class WorldTools {
                             r.png(), r.estimatedTokens());
                 });
         registry.addImage("world_tour",
-                "A build seen walking it: eye-height views of flagged spots, each door (out, in) and the outside, "
-                        + "with its review. Use before calling a build done.",
+                "A build seen walking it: eye-height views of flagged spots, doors (out, in), streets and the "
+                        + "outside, with its review. Use before calling a build done.",
                 Schema.of().req("region", "string", REGION).opt("world", "string", WORLD)
                         .range("stops", 1, Tour.MAX_STOPS, "Views. Default " + Tour.DEFAULT_STOPS),
                 args -> {
