@@ -41,6 +41,15 @@ class TestPlayerTest {
     }
 
     @Test
+    void theBotSendsTheVanillaOfflineUuidForItsName() {
+        java.util.UUID alex = java.util.UUID.nameUUIDFromBytes(
+                "OfflinePlayer:Alex".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(TestPlayer.protocol("Alex").getProfile().getId()).isEqualTo(alex);
+        assertThat(TestPlayer.protocol("Alex").getProfile().getName()).isEqualTo("Alex");
+        assertThat(TestPlayer.protocol("Steve").getProfile().getId()).isNotEqualTo(alex);
+    }
+
+    @Test
     void aTeleportEndsAWalkButACorrectionDoesNot() {
         TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
         Script.Step walk = Script.parse("goto 40.5,1,0.5");

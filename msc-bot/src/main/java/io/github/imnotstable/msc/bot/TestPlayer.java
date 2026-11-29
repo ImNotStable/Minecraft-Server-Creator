@@ -253,13 +253,23 @@ public final class TestPlayer implements Bot {
     }
 
     /**
+     * The protocol for {@code name}, with the vanilla offline UUID a real client sends, so a game keyed by UUID sees
+     * the same player again after a rejoin (MinecraftProtocol(String) would send a random one; Minestom trusts it).
+     */
+    static MinecraftProtocol protocol(String name) {
+        java.util.UUID id = java.util.UUID.nameUUIDFromBytes(
+                ("OfflinePlayer:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return new MinecraftProtocol(new org.geysermc.mcprotocollib.auth.GameProfile(id, name), null);
+    }
+
+    /**
      * Join the server and wait until the player is in the world. The planner serves the walk action and the locator
      * says which world the player is in (see {@link Bots}); either may be null.
      */
     public static TestPlayer join(String name, String host, int port, BlockSource blocks, RoutePlanner planner,
                                   WorldLocator locator, Duration timeout) throws InterruptedException {
         ClientSession session = ClientNetworkSessionFactory.factory().setAddress(host, port)
-                .setProtocol(new MinecraftProtocol(name)).create();
+                .setProtocol(protocol(name)).create();
         TestPlayer p = new TestPlayer(name, blocks, planner, locator, session, session::send,
                 () -> session.getPacketProtocol().getOutboundState());
         p.session.addListener(p.new Listener());
