@@ -1,7 +1,7 @@
 # ADR 0075: Land tools and generated worlds
 
 Status: accepted, 2026-11-22. Decided by Claude. Jeremiah asked for an analysis of Antigravity's third build of "The
-Shattered Meridian" (ADR 0068, 0071) and for MSC changes so future agents do better, deciding without decision cards.
+Shattered Meridian" (ADR 0068, 0071) and for MSC changes so future agents do better, deciding without decision cards. Partly superseded by [ADR 0106](0106-from-scratch.md): the terrain styles are gone.
 
 ## What the agent did
 

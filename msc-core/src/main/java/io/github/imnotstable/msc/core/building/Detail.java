@@ -18,166 +18,18 @@ final class Detail {
     private Detail() {
     }
 
-    // ---------------------------------------------------------------- roof
-
-    /** The y of the roof's rows; filled by {@link #roof}. */
-    static void roof(Canvas c, Step.Roof r) throws InterruptedException {
-        Region b = r.bounds();
-        Canvas.Mask mask = c.mask(b, r.replace());
-        int o = r.overhang();
-        int x0 = r.box().min().x() - o;
-        int x1 = r.box().max().x() + o;
-        int z0 = r.box().min().z() - o;
-        int z1 = r.box().max().z() + o;
-        int eave = r.box().min().y();
-        int cap = r.box().max().y() > eave ? r.box().max().y() : Integer.MAX_VALUE;
-        boolean slabs = Joins.id(r.block().at(x0, eave, z0)).endsWith("_slab");
-        boolean shaped = slabs || Joins.stairs(Joins.id(r.block().at(x0, eave, z0)));
-        Map<Long, Integer> lowest = new HashMap<>(); // column -> lowest roof y, for gable ends
-        for (int z = z0; z <= z1; z++) {
-            for (int x = x0; x <= x1; x++) {
-                // How far in from the eave this column is, and which way its slope rises.
-                int in;
-                int up; // direction index the high side lies toward
-                int dn = z - z0;
-                int ds = z1 - z;
-                int dw = x - x0;
-                int de = x1 - x;
-                switch (r.style()) {
-                    case "hip" -> {
-                        in = Math.min(Math.min(dn, ds), Math.min(dw, de));
-                        up = in == dn ? 2 : in == ds ? 0 : in == dw ? 1 : 3;
-                    }
-                    case "shed" -> {
-                        int high = r.high();
-                        in = switch (high) {
-                            case 0 -> ds; // rises toward the north: low at the south
-                            case 1 -> dw;
-                            case 2 -> dn;
-                            default -> de;
-                        };
-                        up = high;
-                    }
-                    default -> {
-                        boolean alongX = r.axis() == 0;
-                        int a = alongX ? dn : dw;
-                        int d = alongX ? ds : de;
-                        in = Math.min(a, d);
-                        up = alongX ? (a <= d ? 2 : 0) : (a <= d ? 1 : 3);
-                    }
-                }
-                boolean ridge = !r.style().equals("shed") && isRidge(r, dn, ds, dw, de);
-                int pitch = slabs ? 1 : r.pitch();
-                int y = slabs ? eave + in / 2 : eave + in * pitch;
-                List<int[]> cells = new ArrayList<>();
-                if (ridge) {
-                    cells.add(new int[] {y, 2});
-                } else if (slabs) {
-                    cells.add(new int[] {y, in % 2 == 0 ? 0 : 1});
-                } else {
-                    for (int k = 0; k < pitch; k++) {
-                        cells.add(new int[] {y + k, 3});
-                    }
-                }
-                for (int[] cell : cells) {
-                    int cy = cell[0];
-                    String state;
-                    if (cy >= cap) {
-                        cy = cap;
-                        state = r.ridge().at(x, cy, z);
-                    } else if (cell[1] == 2) {
-                        state = r.ridge().at(x, cy, z);
-                    } else if (cell[1] == 3 && shaped) {
-                        state = Joins.with(r.block().at(x, cy, z), "facing", Joins.DIRS[up]);
-                        state = Joins.has(state, "half") ? state : Joins.with(state, "half", "bottom");
-                    } else if (slabs) {
-                        state = Joins.with(r.block().at(x, cy, z), "type", cell[1] == 0 ? "bottom" : "top");
-                    } else {
-                        state = r.block().at(x, cy, z);
-                    }
-                    if (mask.allows(x, cy, z)) {
-                        c.set(x, cy, z, state);
-                    }
-                    lowest.merge(((long) x << 32) ^ (z & 0xffffffffL), cy, Math::min);
-                }
-            }
-        }
-        if (r.gable() != null && !r.style().equals("hip")) {
-            // Close the ends under the roof, in the walls' own planes.
-            List<int[]> ends = new ArrayList<>();
-            BlockPos lo = r.box().min();
-            BlockPos hi = r.box().max();
-            if (r.style().equals("shed")) {
-                for (int x = lo.x(); x <= hi.x(); x++) {
-                    ends.add(new int[] {x, lo.z()});
-                    ends.add(new int[] {x, hi.z()});
-                }
-                for (int z = lo.z(); z <= hi.z(); z++) {
-                    ends.add(new int[] {lo.x(), z});
-                    ends.add(new int[] {hi.x(), z});
-                }
-            } else if (r.axis() == 0) {
-                for (int z = lo.z(); z <= hi.z(); z++) {
-                    ends.add(new int[] {lo.x(), z});
-                    ends.add(new int[] {hi.x(), z});
-                }
-            } else {
-                for (int x = lo.x(); x <= hi.x(); x++) {
-                    ends.add(new int[] {x, lo.z()});
-                    ends.add(new int[] {x, hi.z()});
-                }
-            }
-            for (int[] e : ends) {
-                Integer top = lowest.get(((long) e[0] << 32) ^ (e[1] & 0xffffffffL));
-                for (int y = eave; top != null && y < top; y++) {
-                    if (mask.allows(e[0], y, e[1])) {
-                        c.set(e[0], y, e[1], r.gable().at(e[0], y, e[1]));
-                    }
-                }
-            }
-        }
-    }
-
-    /** The middle row where two slopes meet on an odd span, which takes the ridge block. */
-    private static boolean isRidge(Step.Roof r, int dn, int ds, int dw, int de) {
-        if (r.style().equals("hip")) {
-            int in = Math.min(Math.min(dn, ds), Math.min(dw, de));
-            boolean ns = dn == ds && dn == in;
-            boolean ew = dw == de && dw == in;
-            return ns || ew;
-        }
-        return r.axis() == 0 ? dn == ds : dw == de;
-    }
-
-    /** The roof's top above its eave, for its bounds. */
-    static int roofHeight(Step.Roof r) {
-        int o = r.overhang();
-        int across = r.style().equals("shed")
-                ? (r.high() % 2 == 0 ? r.box().sizeZ() : r.box().sizeX()) + 2 * o
-                : (r.style().equals("hip") ? Math.min(r.box().sizeX(), r.box().sizeZ())
-                : r.axis() == 0 ? r.box().sizeZ() : r.box().sizeX()) + 2 * o;
-        int rows = r.style().equals("shed") ? across : (across + 1) / 2;
-        return Math.max(1, rows * Math.max(1, r.pitch()));
-    }
-
-    /** The slab a stair's ridge defaults to: {@code oak_stairs} gives {@code oak_slab}; any other block is itself. */
-    static BlockPattern ridgeFor(BlockPattern block) {
-        String first = block.at(0, 0, 0);
-        String id = Joins.id(first);
-        if (id.endsWith("_stairs")) {
-            return BlockPattern.single(id.substring(0, id.length() - "_stairs".length()) + "_slab");
-        }
-        return block;
-    }
-
     // ---------------------------------------------------------------- trim
 
     /** Where a trim goes; see {@link Step.Trim}. */
     static void trim(Canvas c, Step.Trim t) throws InterruptedException {
         Region box = t.box();
         Region b = t.bounds();
-        Canvas.Lookup at = c.current(grow(b, 1));
-        Canvas.Mask mask = c.mask(b, t.replace());
+        boolean base = t.at().equals("base");
+        // A base on a slope reaches down to the ground on the low side (ADR 0109): the box may stop above it.
+        Region reach = base ? Region.of(b.world(), b.min().x(), b.min().y() - BASE_DROP, b.min().z(), b.max().x(),
+                b.max().y(), b.max().z()) : b;
+        Canvas.Lookup at = c.current(grow(reach, 1));
+        Canvas.Mask mask = c.mask(reach, t.replace());
         double cx = (box.min().x() + box.max().x()) / 2.0;
         double cz = (box.min().z() + box.max().z()) / 2.0;
         List<Object[]> puts = new ArrayList<>(); // x, y, z, state, replaceSolid
@@ -194,7 +46,7 @@ final class Detail {
                             }
                             boolean row = switch (t.at()) {
                                 case "top" -> !Joins.solid(at.at(x, y + 1, z)) && opening(at, x, y + 1, z, cx, cz) < 0; // not a sill
-                                case "base" -> y == lowestWall(at, x, y, z, lo.y());
+                                case "base" -> y == lowestWall(at, x, y, z, lo.y(), cx, cz);
                                 default -> y == t.level();
                             };
                             if (!row) {
@@ -282,6 +134,12 @@ final class Detail {
             int y = (int) p[1];
             int z = (int) p[2];
             boolean replaceSolid = (boolean) p[4];
+            // Sonnet 5.5 boxed its hillside houses from the uphill ground, so their plinths hung in the air on the
+            // downhill side and bare base kept failing; a base piece drops along its wall until it rests on something.
+            while (base && !replaceSolid && y - 1 >= reach.min().y() && open(at.at(x, y - 1, z))
+                    && beside(at, x, y - 1, z)) {
+                y--;
+            }
             String now = at.at(x, y, z);
             boolean open = BlockNames.isAir(now) || !Joins.solid(now) && Surface.plant(now);
             if ((replaceSolid ? Joins.solid(now) : open) && mask.allows(x, y, z)) {
@@ -290,9 +148,32 @@ final class Detail {
         }
     }
 
-    private static int lowestWall(Canvas.Lookup at, int x, int y, int z, int floor) {
+    /** How far below its box a base piece may drop to reach the ground beside a wall on a slope. */
+    static final int BASE_DROP = 16;
+
+    /** Whether a wall block stands next to this spot, so a piece dropping here still follows a wall down. */
+    private static boolean beside(Canvas.Lookup at, int x, int y, int z) {
+        for (int[] s : Joins.STEP) {
+            if (Joins.solid(at.at(x + s[0], y, z + s[1]))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean open(String block) {
+        return BlockNames.isAir(block) || !Joins.solid(block) && Surface.plant(block);
+    }
+
+    /**
+     * The lowest block of a wall column that still shows outside. A wall set one block into the ground (floor flush
+     * with the grass) has its true bottom buried: the plinth belongs on the first course above the ground, or it lands
+     * in the soil and places nothing (Sonnet 5.5 trimmed one inn six times without changing it, ADR 0118).
+     */
+    private static int lowestWall(Canvas.Lookup at, int x, int y, int z, int floor, double cx, double cz) {
         int low = y;
-        while (low - 1 >= floor && Joins.solid(at.at(x, low - 1, z)) && !Surface.plant(at.at(x, low - 1, z))) {
+        while (low - 1 >= floor && Joins.solid(at.at(x, low - 1, z)) && !Surface.plant(at.at(x, low - 1, z))
+                && !exterior(at, x, low - 1, z, cx, cz).isEmpty()) {
             low--;
         }
         return low;
