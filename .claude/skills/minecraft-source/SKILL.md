@@ -16,6 +16,7 @@ bash $s grep 'void setBlock\(' 'ServerLevel.java'  # where something is declared
 bash $s show ServerLevel 400 470                   # lines 400..470 of one class
 ```
 
+- On Windows Git Bash with no `unzip`, the script falls back to a JDK `jar`, Python or PowerShell; `bash $s doctor` lists what it found.
 - Search first, then show a narrow line range; a whole Minecraft class is thousands of lines.
 - Paper's API and Minestom are not here (Minestom is its own code base, not Minecraft's): use their Javadoc, or the
   classes in their jars in the Gradle cache (`javap -cp <jar> <class>` prints the signatures).
