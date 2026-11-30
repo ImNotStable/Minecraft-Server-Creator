@@ -26,6 +26,10 @@ public final class LogCondenser {
             "org.geysermc."), Arrays.stream(Platform.values()).flatMap(p -> p.packages().stream()))
             .distinct().toList();
 
+    /** The JVM option banner printed on start when environment variables set options (a log line, not a problem). */
+    public static final Pattern JVM_BANNER =
+            Pattern.compile("^(NOTE: )?Picked up (JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS):.*");
+
     /**
      * Entries every dev server prints and the AI can do nothing about: Paper's banners for running as root or
      * administrator, the offline-mode banners that MSC's own configuration causes (every dev server and the Velocity dev
@@ -33,9 +37,6 @@ public final class LogCondenser {
      * Velocity's, #656), and the system report's oshi errors and warnings on some Windows machines. Dropped so a clean
      * start reads {@code no errors or warnings}. Minestom logs its offline note at INFO.
      */
-    /** The JVM option banner printed on start when environment variables set options (a log line, not a problem). */
-    public static final Pattern JVM_BANNER =
-            Pattern.compile("^(NOTE: )?Picked up (JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS):.*");
     private static final List<Pattern> EXPECTED = List.of(
             Pattern.compile("^\\*+$"),
             Pattern.compile("^YOU ARE (RUNNING THIS SERVER AS AN ADMINISTRATIVE OR ROOT USER|OPENING YOURSELF UP TO).*"),
