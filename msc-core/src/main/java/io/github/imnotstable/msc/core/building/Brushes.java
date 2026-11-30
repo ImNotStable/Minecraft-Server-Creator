@@ -239,7 +239,10 @@ final class Brushes {
                         int wz = g.box.min().z() + z - 1;
                         if (mask.allows(wx, wy, wz)) {
                             c.set(wx, wy, wz, g.cells[i]);
+                            // shortcut: rock in LandReview's land list (cobblestone, stone, terracotta) counts as ground, so a
+                            // blend over a cobblestone pad stays silent; give land its own built-rock test if that shows up.
                             if (countNonGround && !BlockNames.isAir(start[i]) && !Surface.fluid(start[i])
+                                    && !Surface.plant(start[i]) && !Joins.id(start[i]).contains("leaves")
                                     && !LandReview.isNaturalGround(Joins.id(start[i]))) {
                                 nonGround++;
                             }

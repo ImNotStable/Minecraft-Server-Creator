@@ -107,6 +107,18 @@ class BrushStepsTest {
     }
 
     @Test
+    void blendOverPlantsAndLeavesGivesNoBuiltBlockNote() throws Exception {
+        Canvas.WorldReader flat = land((x, z) -> 4);
+        Canvas c = draw("""
+                fill 4,5,4 6,5,4 short_grass
+                fill 4,5,5 6,5,5 poppy
+                fill 4,5,6 6,5,6 oak_leaves
+                blend 3,4,3 7,6,7
+                """, flat);
+        assertThat(c.stepNotes()).isEmpty();
+    }
+
+    @Test
     void blendOmitsTheWarningForBuiltBlocksExcludedByReplace() throws Exception {
         Canvas.WorldReader flat = land((x, z) -> 4);
         Canvas c = draw("""
