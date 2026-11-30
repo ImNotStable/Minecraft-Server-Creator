@@ -55,7 +55,7 @@ class DetailHitsTest {
     void paintLeavesFittingsAndPaintsTheFloorBeneath() throws Exception {
         List<Step> parsed = new BuildScript("world", null).parse("""
                 fill 0,0,0 9,0,9 stone_bricks
-                set 3,1,3 campfire
+                set 3,1,3 campfire[facing=north]
                 set 5,1,5 lantern[hanging=false]
                 paint 0,0,0 9,3,9 mud
                 """);
