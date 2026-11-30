@@ -1,8 +1,6 @@
 #!/usr/bin/env perl
 # Copies Markdown from stdin to stdout with every link into a private path (ADR 0156) cut down to its text, so the
 # GitHub copy has no dead links. Usage: unlink-private.pl <.private-paths file> <repository path of the document>
-# shortcut: only inline [text](path) links are cut; reference-style links, titled links and HTML <a href> into a
-# private path stay as dead links on GitHub. Extend the patterns if one shows up there.
 use strict;
 use warnings;
 
@@ -35,5 +33,15 @@ sub private {
 
 local $/;
 my $md = <STDIN> // '';
-$md =~ s{\[([^\]]*)\]\(([^)\s]+)\)}{private($2) ? $1 : "[$1]($2)"}ge;
+my $title = qr/(?:\s+(?:"[^"]*"|'[^']*'))?/;
+$md =~ s{\[([^\]]*)\]\(\s*<?([^)\s>]+)>?$title\s*\)}{private($2) ? $1 : $&}ge;
+# Reference-style: drop each definition into a private path, then cut its [text][label], [label][] and [label] uses.
+my %cut;
+$md =~ s{^ {0,3}\[([^\]]+)\]:[ \t]*<?([^\s>]+)>?(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*\n?}{
+    private($2) ? do { $cut{lc $1} = 1; '' } : $&}gme;
+if (%cut) {
+    $md =~ s{\[([^\]]+)\]\[([^\]]*)\]}{$cut{lc($2 || $1)} ? $1 : $&}ge;
+    $md =~ s{\[([^\]]+)\](?![\[(:])}{$cut{lc $1} ? $1 : $&}ge;
+}
+$md =~ s{<a\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>(.*?)</a\s*>}{private($1 // $2) ? $3 : $&}gise;
 print $md;
