@@ -5,7 +5,9 @@ import io.github.imnotstable.msc.core.CoreConfig;
 import io.github.imnotstable.msc.core.SetupCheck;
 import io.github.imnotstable.msc.core.agent.AgentHub;
 import io.github.imnotstable.msc.core.metrics.ToolLog;
+import io.github.imnotstable.msc.core.server.Platform;
 import io.github.imnotstable.msc.core.server.ServerManager;
+import io.github.imnotstable.msc.core.server.WorkspaceProjects;
 import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.Schema;
 import io.github.imnotstable.msc.core.tool.ToolException;
@@ -196,8 +198,15 @@ public final class MetaTools {
                     out.append("msc-core ").append(Core.VERSION).append(built()).append('\n');
                     out.append("workspace: ").append(closed.getAsBoolean() ? closedWorkspace(config.workspace())
                             : config.workspace()).append('\n');
-                    out.append("platform: ").append(server.platform().id()).append('\n');
-                    out.append("server: ").append(serverState(server)).append(" (").append(config.serverDir())
+                    String state = serverState(server);
+                    Platform platform = server.platform();
+                    boolean unchosen = state.equals("not set up") && platform == Platform.PAPER
+                            && !Files.isRegularFile(Platform.file(config)) && Platform.detect(config.workspace()) == null
+                            && WorkspaceProjects.find(config, config.workspace()).isEmpty();
+                    out.append("platform: ").append(unchosen
+                            ? "none chosen yet (paper is the default; server_setup platform= or project_scaffold picks one)"
+                            : platform.id()).append('\n');
+                    out.append("server: ").append(state).append(" (").append(config.serverDir())
                             .append(")\n");
                     CoreServer.AgentSession s = hub.current();
                     out.append("agent: ");

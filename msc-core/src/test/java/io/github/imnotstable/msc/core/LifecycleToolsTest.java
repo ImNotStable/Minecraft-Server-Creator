@@ -1034,6 +1034,15 @@ class LifecycleToolsTest {
     }
 
     @Test
+    void statusReportsNoPlatformChosenInAnEmptyWorkspace() throws Exception {
+        try (CoreHarness s = new CoreHarness(workspace)) {
+            assertThat(s.ok("msc_status")).contains(
+                    "\nplatform: none chosen yet (paper is the default; server_setup platform= or project_scaffold picks one)\n",
+                    "\nserver: not set up (");
+        }
+    }
+
+    @Test
     void minestomNeedsNoSetupAndRunsTheProjectJarAsTheServer() throws Exception {
         Path ws = Files.createDirectories(workspace.resolve("mini"));
         try (CoreHarness s = new CoreHarness(ws, c -> c.withBuildCommand(java(FakeBuildMain.class)))) {
