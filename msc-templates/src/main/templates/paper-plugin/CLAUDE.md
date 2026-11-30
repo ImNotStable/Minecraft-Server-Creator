@@ -13,7 +13,7 @@ Paper plugin for Minecraft {{mcVersion}}, Java {{javaVersion}}, Gradle Kotlin DS
 - `build.gradle.kts`, block `bukkitPluginYaml { }`: plugin metadata; resource-factory writes `plugin.yml` from it at build time.
 - paperweight-userdev puts the Paper server, Mojang-named, on the compile classpath.
 - `gradle/libs.versions.toml`: dependency and plugin versions.
-- `libs/repo/`: msc-stdlib, an optional library already declared as a dependency. Look its API up with `api_search` (`libs/stdlib/API.md` lists it too); call its Stdlib init method with the plugin in onEnable before using it.
+- `libs/repo/`: msc-stdlib, an optional library already declared as a dependency. Look its API up with `api_search` (`libs/stdlib/API.md` lists it too: about 60k characters, so grep it for a type or method, never read it whole); call its Stdlib init method with the plugin in onEnable before using it.
 - `.msc/`: Minecraft Server Creator's cache. If its tools are available, use them to start the server and read logs.
 
 ## Dev server

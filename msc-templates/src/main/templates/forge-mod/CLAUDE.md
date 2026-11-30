@@ -12,7 +12,7 @@ Minecraft Forge server mod for Minecraft {{mcVersion}}, Java {{javaVersion}}, Gr
 - `src/main/java/{{packagePath}}/{{mainClass}}.java`: entry point. The mod id is `{{modId}}`.
 - `src/main/resources/META-INF/mods.toml`: mod metadata; versions are filled in at build time. `pack.mcmeta` lets Forge load `assets/` and `data/`.
 - `gradle/libs.versions.toml`: dependency and plugin versions.
-- `libs/repo/`: msc-stdlib, an optional library already declared as a dependency. Look its API up with `api_search` (`libs/stdlib/API.md` lists it too); call its Stdlib init method in the mod constructor before using it.
+- `libs/repo/`: msc-stdlib, an optional library already declared as a dependency. Look its API up with `api_search` (`libs/stdlib/API.md` lists it too: about 60k characters, so grep it for a type or method, never read it whole); call its Stdlib init method in the mod constructor before using it.
 - `.msc/`: Minecraft Server Creator's cache. If its tools are available, use them to start the server and read logs.
 
 ## Dev server
