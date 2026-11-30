@@ -124,9 +124,7 @@ public final class Walk {
         Search found = search(from, to);
         int sx = region.sizeX();
         int layer = sx * region.sizeZ();
-        String told = notes.isEmpty() ? "" : String.join("
-", notes) + "
-";
+        String told = notes.isEmpty() ? "" : String.join("\n", notes) + "\n";
         if (found.reached()) {
             return told + route(found.parent(), found.how(), found.goal(), layer, sx);
         }
