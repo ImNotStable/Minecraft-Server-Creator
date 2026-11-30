@@ -265,7 +265,7 @@ class CrashTriageTest {
      * with the port from the log, or the platform's fallback.
      */
     @Test
-    void aPortHeldByAnMscPackHostNamesThatHost() throws IOException {
+    void aPortHeldByAnMscPackHostNamesThatHost() {
         List<Integer> asked = new java.util.ArrayList<>();
         java.util.function.IntFunction<String> holder = port -> {
             asked.add(port);
@@ -274,14 +274,24 @@ class CrashTriageTest {
         assertThat(CrashTriage.triage(lines("crash-logs/paper-port.txt"), dir, null, Platform.PAPER, holder)
                 .render(null)).startsWith("server port 25570 already in use [log 12:00:01]\n  fix: this session's "
                 + "resource pack host held port 25570");
-        assertThat(CrashTriage.triage(lines("crash-logs/minestom-uncaught.txt"), dir, null, Platform.MINESTOM, holder)
-                .render(null)).endsWith("fix: this session's resource pack host held port 25565");
-        Files.writeString(dir.resolve("server.properties"), "server-port=25990\n");
-        CrashTriage.triage(lines("crash-logs/minestom-uncaught.txt"), dir, null, Platform.MINESTOM, holder);
-        assertThat(asked).containsExactly(25570, 25565, 25565);
+        assertThat(asked).containsExactly(25570);
         // No MSC host there: the fix is as before.
         assertThat(CrashTriage.triage(lines("crash-logs/paper-port.txt"), dir, null, Platform.PAPER, port -> null)
                 .render(null)).contains("fix: another process holds the port");
+    }
+
+    @Test
+    void minestomWithoutALoggedPortDoesNotBlameTheDefaultPortHolder() throws IOException {
+        Files.writeString(dir.resolve("server.properties"), "server-port=25990\n");
+        List<Integer> asked = new java.util.ArrayList<>();
+        java.util.function.IntFunction<String> holder = port -> {
+            asked.add(port);
+            return port == 25565 ? "port 25565 is held by PID 1234" : null;
+        };
+        assertThat(CrashTriage.triage(lines("crash-logs/minestom-uncaught.txt"), dir, null, Platform.MINESTOM, holder)
+                .render(null)).endsWith("fix: another process holds the port: server_stop stops a leftover server, "
+                        + "else change the port in the main class's server.start(...)");
+        assertThat(asked).isEmpty();
     }
 
     @Test

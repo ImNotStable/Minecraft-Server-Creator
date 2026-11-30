@@ -60,7 +60,10 @@ final class ServerRun {
     /** Test hook: who holds a port, instead of asking the OS; null: {@link PortOwner#describe}. */
     static volatile Function<Integer, String> portLookup;
 
-    private String portHolderLine(int port) {
+    private String portHolderLine(Integer port) {
+        if (port == null) {
+            return null;
+        }
         Function<Integer, String> test = portLookup;
         return test != null ? test.apply(port)
                 : PortOwner.describe(port, config.dataDir().resolve("server.pid"), server.platform());
