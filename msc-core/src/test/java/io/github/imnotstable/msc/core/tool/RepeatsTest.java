@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.google.gson.JsonObject;
 import io.github.imnotstable.msc.core.metrics.ToolLog;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** ADR 0119: an identical call that gets an identical answer within the window is answered in one line. */
@@ -31,30 +32,30 @@ class RepeatsTest {
     @Test
     void shortAnswersErrorsAndOldAnswersAreKept() {
         Repeats repeats = new Repeats();
-        assertThat(repeats.check("world_entities", "{}", "pong", null)).isNull();
-        assertThat(repeats.check("world_entities", "{}", "pong", null)).isNull();
-        assertThat(repeats.check("world_slice", "{}", LONG, null)).isNull();
+        assertThat(repeats.check("world_entities", "{}", "pong", List.of())).isNull();
+        assertThat(repeats.check("world_entities", "{}", "pong", List.of())).isNull();
+        assertThat(repeats.check("world_slice", "{}", LONG, List.of())).isNull();
         for (int i = 0; i < Repeats.WINDOW; i++) {
-            repeats.check("other", "{}", null, null); // errors count as calls but are never shortened
+            repeats.check("other", "{}", null, List.of()); // errors count as calls but are never shortened
         }
-        assertThat(repeats.check("world_slice", "{}", LONG, null)).isNull(); // out of the window: it may be out of context too
-        assertThat(repeats.check("world_slice", "{}", LONG, null)).contains("1 call ago");
+        assertThat(repeats.check("world_slice", "{}", LONG, List.of())).isNull(); // out of the window: it may be out of context too
+        assertThat(repeats.check("world_slice", "{}", LONG, List.of())).contains("1 call ago");
     }
 
     @Test
     void aToolThatActsKeepsItsAnswer() {
         Repeats repeats = new Repeats();
-        assertThat(repeats.check("dev_cycle", "{}", LONG, null)).isNull();
-        assertThat(repeats.check("dev_cycle", "{}", LONG, null)).isNull(); // it redeployed again, whatever it says
+        assertThat(repeats.check("dev_cycle", "{}", LONG, List.of())).isNull();
+        assertThat(repeats.check("dev_cycle", "{}", LONG, List.of())).isNull(); // it redeployed again, whatever it says
     }
 
     @Test
     void anImageCountsAsPartOfTheAnswer() {
         Repeats repeats = new Repeats();
         byte[] png = new byte[500];
-        assertThat(repeats.check("world_render", "{}", "caption", png)).isNull();
+        assertThat(repeats.check("world_render", "{}", "caption", List.of(png))).isNull();
         png[3] = 1;
-        assertThat(repeats.check("world_render", "{}", "caption", png)).isNull();
-        assertThat(repeats.check("world_render", "{}", "caption", png)).startsWith("same image and text");
+        assertThat(repeats.check("world_render", "{}", "caption", List.of(png))).isNull();
+        assertThat(repeats.check("world_render", "{}", "caption", List.of(png))).startsWith("same image and text");
     }
 }

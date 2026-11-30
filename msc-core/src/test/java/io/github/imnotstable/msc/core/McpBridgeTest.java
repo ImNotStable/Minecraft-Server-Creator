@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.imnotstable.msc.core.mcp.McpBridge;
+import io.github.imnotstable.msc.core.tools.PlayerToolsAccess;
 import io.modelcontextprotocol.server.McpSyncServer;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -101,6 +102,21 @@ class McpBridgeTest {
                 byte[] png = java.util.Base64.getDecoder().decode(image.get("data").getAsString());
                 assertThat(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png))).isNotNull();
                 assertThat(rendered.get(1).getAsJsonObject().get("text").getAsString()).startsWith("Top view");
+
+                PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+                send(toServer, "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\",\"params\":{\"name\":\"player_test\","
+                        + "\"arguments\":{\"actions\":[\"view\",\"wait 1\",\"view\"]}}}");
+                JsonArray views = read(reader, 6).getAsJsonObject("result").getAsJsonArray("content");
+                assertThat(views.size()).isEqualTo(3);
+                for (int i = 0; i < 2; i++) {
+                    JsonObject view = views.get(i).getAsJsonObject();
+                    assertThat(view.get("type").getAsString()).isEqualTo("image");
+                    assertThat(view.get("mimeType").getAsString()).isEqualTo("image/png");
+                    byte[] bytes = java.util.Base64.getDecoder().decode(view.get("data").getAsString());
+                    assertThat(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes))).isNotNull();
+                }
+                assertThat(views.get(2).getAsJsonObject().get("text").getAsString())
+                        .containsSubsequence("view 1 (step 1,", "view 2 (step 3,");
             } finally {
                 server.close();
             }

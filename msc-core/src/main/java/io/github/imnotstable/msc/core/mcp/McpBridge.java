@@ -70,8 +70,8 @@ public final class McpBridge {
                         : ARGS.toJsonTree(request.arguments()).getAsJsonObject();
                 ToolRegistry.Result result = registry.call(tool.name(), args);
                 McpSchema.CallToolResult.Builder reply = McpSchema.CallToolResult.builder();
-                if (result.png() != null) {
-                    reply.addContent(McpSchema.ImageContent.builder(Base64.getEncoder().encodeToString(result.png()),
+                for (byte[] png : result.images()) {
+                    reply.addContent(McpSchema.ImageContent.builder(Base64.getEncoder().encodeToString(png),
                             "image/png").build());
                 }
                 return reply.addTextContent(result.text()).isError(!result.ok()).build();

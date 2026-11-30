@@ -71,10 +71,37 @@ public final class Coords {
         return Region.of(world, v[0], v[1], v[2], v[3], v[4], v[5]);
     }
 
-    /** {@code "x1,z1 x2,z2"} as a region with y = 0. */
+    /**
+     * {@code "x1,z1 x2,z2"} or {@code "x1,y1,z1 x2,y2,z2"} as a region with y = 0.
+     * When 3D corners are given, y is ignored.
+     */
     public static Region area(String world, String text) {
-        int[] v = ints(text, "xzxz", "\"x1,z1 x2,z2\"");
-        return Region.of(world, v[0], 0, v[1], v[2], 0, v[3]);
+        Matcher m = INT.matcher(text);
+        List<Integer> found = new ArrayList<>();
+        while (m.find()) {
+            try {
+                found.add(Integer.parseInt(m.group()));
+            } catch (NumberFormatException e) {
+                throw new ToolException("coordinate out of range in \"" + text + "\"");
+            }
+        }
+        if (found.size() == 6) {
+            check('x', found.get(0));
+            check('y', found.get(1));
+            check('z', found.get(2));
+            check('x', found.get(3));
+            check('y', found.get(4));
+            check('z', found.get(5));
+            return Region.of(world, found.get(0), 0, found.get(2), found.get(3), 0, found.get(5));
+        }
+        if (found.size() == 4) {
+            check('x', found.get(0));
+            check('z', found.get(1));
+            check('x', found.get(2));
+            check('z', found.get(3));
+            return Region.of(world, found.get(0), 0, found.get(1), found.get(2), 0, found.get(3));
+        }
+        throw new ToolException("expected \"x1,z1 x2,z2\" or \"x1,y1,z1 x2,y2,z2\", got \"" + text + "\"");
     }
 
     public static String show(BlockPos p) {
