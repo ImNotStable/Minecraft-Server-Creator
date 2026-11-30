@@ -55,13 +55,12 @@ public final class TextureTools {
                                 CoreConfig config, OpenReviews reviews) {
         PackSource source = pack.source();
         registry.add("texture",
-                "Add a texture to the workspace's resource pack, no server needed: draw it as text "
-                        + "(palette, rows) or recolor a pack texture of your own (copy, color). "
+                "Add a texture to the workspace's resource pack, no server needed. "
                         + "animate animates it; with only name and animate, the texture already there.",
-                Schema.of().req("name", "string", "Texture name such as item/ruby or myplugin:block/ruby_ore, or a .png path for a file outside the pack")
-                        .opt("palette", "strings", "Draw: symbol=#rrggbb or #rrggbbaa entries, for example \"r=#d4263a\". \".\" is transparent")
+                Schema.of().req("name", "string", "Such as item/ruby or myplugin:block/ruby_ore, or a .png path for a file outside the pack")
+                        .opt("palette", "strings", "Draw: symbol=#rrggbb or #rrggbbaa entries; \".\" is transparent")
                         .opt("rows", "strings", "Draw: pixel rows, top first, all the same length (16 is standard)")
-                        .opt("copy", "string", "Recolor: the pack texture to copy onto shades of color, keeping its shading")
+                        .opt("copy", "string", "Recolor: the pack texture to copy, onto shades of color")
                         .opt("color", "string", "Base color #rrggbb, for copy")
                         .opt("animate", "string", "scroll (flows down), \"scroll dx,dy\" or pulse (glows)")
                         .range("frames", MIN_FRAMES, Animation.MAX_FRAMES, "Default: one full loop for scroll, 8 for pulse")
@@ -71,7 +70,7 @@ public final class TextureTools {
                 textures(args -> texture(args, pack, source, config, reviews)));
         registry.add("texture_view",
                 "Show a pack texture as a palette and pixel rows, the format texture draws. Animations show frame 1.",
-                Schema.of().req("name", "string", "Texture name such as item/ruby")
+                Schema.of().req("name", "string", "Such as item/ruby")
                         .maxChars(),
                 textures(args -> {
                     int maxChars = Budget.of(args);
@@ -83,8 +82,8 @@ public final class TextureTools {
                     return note + Budget.truncate(PaletteText.view(frame), maxChars - note.length(), hint);
                 }));
         registry.add("model_create",
-                "Write a block or item model from pack textures, and optionally an item definition.",
-                Schema.of().req("name", "string", "Model name such as block/ruby_log")
+                "Write a block or item model from pack textures.",
+                Schema.of().req("name", "string", "Such as block/ruby_log")
                         .req("kind", "string", "cube_all, cube_column, cube_bottom_top, orientable, cross, item or handheld")
                         .req("textures", "strings", "slot=texture, for example side=block/ruby_log; one bare name fills every slot")
                         .opt("item", "boolean", "Also write an item definition. Default true"),
@@ -116,11 +115,11 @@ public final class TextureTools {
                 textures(args -> packAsset(args, source, config)));
         registry.add("pack",
                 "Zip the workspace's resource pack (pack.mcmeta for Minecraft " + config.minecraft() + ", format "
-                        + pack.packFormat() + "), list problems, send it to a running server. "
+                        + pack.packFormat() + "), list problems. "
                         + "check=true: only list problems.",
                 Schema.of().opt("check", "boolean", "Only check, do not build")
                         .range("limit", 0, Integer.MAX_VALUE, "Problems to list. Default 30 with check, 5 on a build")
-                        .opt("description", "string", "Pack description, up to two lines")
+                        .opt("description", "string", "Up to two lines")
                         .opt("file", "string", "Also save the zip here, such as ruby-pack.zip")
                         .opt("apply", "boolean", "Send to the running server. Default true")
                         .opt("required", "boolean", "Kick players who decline"),

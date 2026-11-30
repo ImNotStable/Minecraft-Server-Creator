@@ -13,7 +13,7 @@ final class EulaPrompts {
     static final String EULA_ARG = "Only on the user's yes to https://aka.ms/MinecraftEULA; kept for this machine";
     /** project_scaffold: acceptEula=true only fills the paper-server template's eula.txt and is not kept. */
     static final String SCAFFOLD_EULA_ARG = "Only on the user's yes to https://aka.ms/MinecraftEULA; "
-            + "used only by the paper-server template's eula.txt, not kept for this machine";
+            + "for the paper-server template's eula.txt only, not kept";
     /**
      * The exact question to put to the user, so their answer reads as an agreement and not as a reply to something
      * vaguer.

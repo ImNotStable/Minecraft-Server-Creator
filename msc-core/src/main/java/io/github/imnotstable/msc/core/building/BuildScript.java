@@ -50,23 +50,23 @@ public final class BuildScript {
             start=0 north)
             bands X,Y,Z [h=H] R1=B R2=B ... [jitter=J]   (flat rings)
             terrain X,Y,Z X,Y,Z B [top=B under=B depth=3 cliff=B bed=B noise=fbm|ridged|terraced|waves scale=N edge=N \
-            ground=Y water=Y]   (noise land in the box; cliff= on steep sides, bed= under water; rim eases to ground= \
-            over edge= blocks, 0 fills the box; below ground= digs, water= fills)
-            path X,Y,Z X,Y,Z ... B [w=3 wander=N depth=N bed=B]   (curved way on the ground; depth= digs a stream)
+            ground=Y water=Y]   (noise land in the box; rim eases to ground= over edge= blocks, 0 fills the box; \
+            below ground= digs, water= fills; guide=build)
+            path X,Y,Z X,Y,Z ... B [w=3 wander=N depth=N bed=B]   (curved way; depth= digs a stream)
             scatter X,Y,Z X,Y,Z B|file=PATH,PATH [spacing=8 chance=100 on=B sink=N]   (on the ground, one per cell)
             trim X,Y,Z X,Y,Z B at=top|base|band|corners|sills|lintels|shutters|frames [out=1 level=Y]
             decorate X,Y,Z X,Y,Z B [on=top|ground|floor|edge|corner|wall|ceiling chance=25 spacing=N length=A-B tip=B]
-            weather X,Y,Z X,Y,Z [amount=30 swap=a>b break=N chip=B]   (these three: msc_status guide=build)
-            flora X,Y,Z X,Y,Z B [chance=35 soil=B]   (your own plant mix on open ground; guide=build)
-            smooth|erode|blend X,Y,Z X,Y,Z   paint X,Y,Z X,Y,Z B [slope=A-B]   (shape what is there)
-            river|tunnel X,Y,Z X,Y,Z ...   cave X,Y,Z X,Y,Z   (these seven: guide=build)
+            weather X,Y,Z X,Y,Z [amount=30 swap=a>b break=N chip=B]   (guide=build)
+            flora X,Y,Z X,Y,Z B [chance=35 soil=B]   (guide=build)
+            smooth|erode|blend X,Y,Z X,Y,Z   paint X,Y,Z X,Y,Z B [slope=A-B]   (guide=build)
+            river|tunnel X,Y,Z X,Y,Z ...   cave X,Y,Z X,Y,Z   (guide=build)
             sign|banner|head|book|container X,Y,Z B text="a|b"|patterns=|player=|pages=|items=
             entity X,Y,Z TYPE [data={} still=true]  frame X,Y,Z item= facing=  stand X,Y,Z [head= mainhand=]
             biome X,Y,Z X,Y,Z ID  light X,Y,Z X,Y,Z [B level=8]  image X,Y,Z file=PNG w=N [plane=x|z|floor]  (guide=build)
             structure X,Y,Z [X,Y,Z ...] [rotate=90] [face=X,Z] [anchor=center] [air=false] [file=PATH]
               then the text and "end", unless file= (.schem or text). Text: "legend: #=stone g=glass", then per \
-            layer "y=N" and rows (z) of symbols (x); "." air, "_" unchanged; "y=N same as y=M", "y=N all #". rotate \
-            turns clockwise seen from above; face=X,Z turns each copy's north side (first row) toward X,Z.
+            layer "y=N" and rows (z) of symbols (x); "." air, "_" unchanged; "y=N same as y=M", "y=N all #". rotate, \
+            face: guide=build.
             copy X,Y,Z X,Y,Z to=X,Y,Z [structure options]   (reads the world before this call)""";
 
     private static final Pattern POS = Pattern.compile("-?\\d+,-?\\d+,-?\\d+");

@@ -190,6 +190,8 @@ ROOMS, PICTURES AND FILES
   blocks, X,Y,Z its bottom-left (walls) or north-west corner (floor, for map art); transparent pixels are left alone.
 - structure file= and scatter file= read Sponge .schem, the game's structure .nbt files and Litematica .litematic,
   told apart by content; MCEdit .schematic from before 1.13 must be re-saved as .schem.
+- structure rotate=90 turns the copy clockwise seen from above; face=X,Z turns its north side (the first row) toward
+  X,Z, one turn per copy.
 
 SCALE AND COMPOSITION
 - A landmark is seen from far away: give it a strong, asymmetric silhouette (a tall tower beside a low hall), not a box with a spike.
