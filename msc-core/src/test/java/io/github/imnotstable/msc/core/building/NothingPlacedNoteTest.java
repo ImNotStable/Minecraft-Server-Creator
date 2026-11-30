@@ -43,4 +43,14 @@ class NothingPlacedNoteTest {
                 """)).singleElement().asString()
                 .isEqualTo("step 2 fill placed nothing: replace= matched no block in its box");
     }
+
+    @Test
+    void decorateWithReplaceAndBoxBelowTheTopsGivesBothReasons() throws Exception {
+        assertThat(notes("""
+                fill 0,0,0 9,1,9 stone_bricks
+                decorate 0,0,0 9,0,9 lantern[hanging=false] on=top replace=stone_bricks
+                """)).singleElement().asString()
+                .startsWith("step 2 decorate placed nothing: replace= matched no block in its box, or no top surface")
+                .contains("raise the box top");
+    }
 }
