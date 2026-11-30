@@ -49,6 +49,39 @@ class MultiBotTest {
     }
 
     @Test
+    void anUnnamedWaitStaysWithThePreviousBot() {
+        List<FakeBot> joined = new ArrayList<>();
+        PlayerToolsAccess.rejoin(h.core.players(), name -> {
+            FakeBot bot = new FakeBot(name);
+            joined.add(bot);
+            return bot;
+        });
+
+        h.ok("player_test", "actions", List.of("Ann: wait 1", "Bob: wait 1", "wait 2"));
+
+        assertThat(joined).extracting(bot -> bot.name).containsExactly("Ann", "Bob");
+        assertThat(joined.getLast().runs).containsExactly(List.of("wait 1", "wait 2"));
+    }
+
+    @Test
+    void leadingUnnamedWaitsUseTheFirstNamedBot() {
+        FakeBot ann = adopt("Ann");
+        PlayerToolsAccess.rejoin(h.core.players(), FakeBot::new);
+
+        assertThat(h.ok("player_test", "actions", List.of("WAIT,1", "wait 2", "Ann: jump")))
+                .doesNotContain("joined as MscTester");
+        assertThat(ann.runs).containsExactly(List.of("WAIT,1", "wait 2", "jump"));
+    }
+
+    @Test
+    void anUnnamedAttackStillJoinsTheFallbackBotAndExplainsWhy() {
+        PlayerToolsAccess.rejoin(h.core.players(), FakeBot::new);
+
+        assertThat(h.ok("player_test", "actions", List.of("Ann: wait 1", "attack")))
+                .contains("joined as MscTester; MscTester joined for 1 unnamed line (line 2: attack); name it to keep it out");
+    }
+
+    @Test
     void aJoinedBotWithoutActionsStillReportsAndLeaveDropsOnlyThisCallsBots() {
         FakeBot ann = adopt("Ann");
         FakeBot bob = adopt("Bob");

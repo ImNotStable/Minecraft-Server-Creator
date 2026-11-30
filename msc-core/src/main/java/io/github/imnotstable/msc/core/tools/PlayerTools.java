@@ -59,6 +59,7 @@ public final class PlayerTools implements AutoCloseable {
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
     /** An action line for one bot: "Ann: walk 10,1,5". */
     private static final Pattern FOR_BOT = Pattern.compile("([A-Za-z0-9_]{3,16}):\\s*(.*)");
+    private static final Pattern WAIT = Pattern.compile("(?is)wait(?:[\\s,].*)?");
     /** Test players joined at once (ADR 0142). */
     static final int MAX_BOTS = 8;
     private final CoreConfig config;
@@ -205,12 +206,13 @@ public final class PlayerTools implements AutoCloseable {
                 throw new ToolException("name must be 3 to 16 letters, digits or _: " + n);
             }
         }
-        List<Turn> turns;
+        ScriptTurns script;
         try {
-            turns = turns(actions, name);
+            script = turns(actions, name);
         } catch (IllegalArgumentException e) {
             throw new ToolException(e.getMessage());
         }
+        List<Turn> turns = script.turns();
         // This call's bots, first spelling kept: the ones that act in order, then the ones only joined.
         Map<String, String> bots = new LinkedHashMap<>();
         turns.forEach(t -> bots.putIfAbsent(key(t.bot()), t.bot()));
@@ -270,6 +272,16 @@ public final class PlayerTools implements AutoCloseable {
                 boolean joinedThisCall = bot == null;
                 if (joinedThisCall) {
                     bot = joining.join(b.getValue(), proxy, gamemode, out);
+                    List<Integer> unnamed = script.unnamedLines();
+                    if (b.getValue().equalsIgnoreCase(name) && !unnamed.isEmpty()
+                            && join.stream().noneMatch(name::equalsIgnoreCase)) {
+                        int first = unnamed.getFirst();
+                        out.append("; ").append(name).append(" joined for ").append(unnamed.size())
+                                .append(unnamed.size() == 1 ? " unnamed line" : " unnamed lines")
+                                .append(" (line ").append(first + 1).append(": ").append(actions.get(first).strip())
+                                .append("); name ").append(unnamed.size() == 1 ? "it" : "them").append(" to keep it out");
+                    }
+                    out.append('\n');
                 } else {
                     bot.clearSeen(); // seen objectives count this call's screens, a new bot's join included
                 }
@@ -623,7 +635,7 @@ public final class PlayerTools implements AutoCloseable {
         return commands;
     }
 
-    /** Tests swap in a join that needs no game server. */
+    /** Joins a bot and writes its join message without a line break. Tests can join without a game server. */
     interface Joining {
         Bot join(String name, boolean proxy, String gamemode, StringBuilder out) throws Exception;
     }
@@ -634,18 +646,26 @@ public final class PlayerTools implements AutoCloseable {
     record Turn(String bot, List<String> lines) {
     }
 
+    private record ScriptTurns(List<Turn> turns, List<Integer> unnamedLines) {
+    }
+
     /**
-     * Splits action lines into turns: a line "Name: action" is that bot's, any other is {@code fallback}'s. Lines of
-     * one bot in a row make one turn. Throws for a name with no action after it.
+     * Groups consecutive lines for a bot. In a named script, an unnamed wait uses the preceding bot, or the
+     * first named bot at the start. Other unnamed actions use the fallback bot.
      */
-    static List<Turn> turns(List<String> actions, String fallback) {
+    private static ScriptTurns turns(List<String> actions, String fallback) {
+        String firstNamed = actions.stream().map(line -> FOR_BOT.matcher(line.strip()))
+                .filter(Matcher::matches).map(m -> m.group(1)).findFirst().orElse(null);
         List<Turn> turns = new ArrayList<>();
-        for (String raw : actions) {
-            String line = raw.strip();
+        List<Integer> unnamedLines = new ArrayList<>();
+        boolean fallbackNamed = false;
+        for (int i = 0; i < actions.size(); i++) {
+            String line = actions.get(i).strip();
             Matcher m = FOR_BOT.matcher(line);
-            String bot = m.matches() ? m.group(1) : fallback;
-            String step = m.matches() ? m.group(2).strip() : line;
-            if (m.matches() && isAction(bot)) {
+            boolean named = m.matches();
+            String bot = named ? m.group(1) : fallback;
+            String step = named ? m.group(2).strip() : line;
+            if (named && isAction(bot)) {
                 // "wait: 5" is a typo, not a bot called wait: it would take one of the slots and skip the wait.
                 throw new IllegalArgumentException("\"" + line + "\": " + bot + " is an action, not a bot; did you mean \""
                         + bot + " " + step + "\"?");
@@ -654,13 +674,20 @@ public final class PlayerTools implements AutoCloseable {
                 throw new IllegalArgumentException("\"" + line + "\": no action after the name; join=[\"" + bot
                         + "\"] joins a bot without one");
             }
+            if (named) {
+                fallbackNamed |= bot.equalsIgnoreCase(fallback);
+            } else if (firstNamed != null && WAIT.matcher(step).matches()) {
+                bot = turns.isEmpty() ? firstNamed : turns.getLast().bot();
+            } else {
+                unnamedLines.add(i);
+            }
             if (!turns.isEmpty() && key(turns.getLast().bot()).equals(key(bot))) {
                 turns.getLast().lines().add(step);
             } else {
                 turns.add(new Turn(bot, new ArrayList<>(List.of(step))));
             }
         }
-        return turns;
+        return new ScriptTurns(turns, fallbackNamed ? List.of() : unnamedLines);
     }
 
     /** True when {@code word} is an action's name, such as wait or walk. */
@@ -714,7 +741,7 @@ public final class PlayerTools implements AutoCloseable {
         String mode = gamemode == null ? "the game's own mode" : gamemode(gamemode, name);
         out.append("joined as ").append(name).append(" (").append(mode)
                 .append(op ? ", op" : proxy ? ", through the proxy; not op: server_command \"@<backend> op "
-                        + name + "\"" : ", not op: the server has no op command").append(")\n");
+                        + name + "\"" : ", not op: the server has no op command").append(')');
         return bot;
     }
 

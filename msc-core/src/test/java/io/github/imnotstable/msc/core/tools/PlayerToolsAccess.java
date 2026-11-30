@@ -13,7 +13,11 @@ public final class PlayerToolsAccess {
 
     /** Joins through the test bot factory instead of a game server. */
     public static void rejoin(PlayerTools players, java.util.function.Function<String, Bot> join) {
-        players.joining = (name, proxy, gamemode, out) -> players.adopt(join.apply(name));
+        players.joining = (name, proxy, gamemode, out) -> {
+            Bot bot = players.adopt(join.apply(name));
+            out.append("joined as ").append(name);
+            return bot;
+        };
     }
 
     public static boolean joined(PlayerTools players) {
