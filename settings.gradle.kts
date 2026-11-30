@@ -38,9 +38,10 @@ dependencyResolutionManagement {
             name = "forge"
             content { includeGroupByRegex("net\\.minecraftforge(\\..*)?") }
         }
-        // MCProtocolLib and its own libraries, for msc-bot's test player.
-        maven("https://repo.opencollab.dev/main/") {
-            name = "opencollab"
+        // MCProtocolLib and its own libraries, for msc-bot's test player. Releases first: the main group repository
+        // serves some poms without their jars (text-serializer-nbt 0.2.1), and Gradle does not fall back for a jar.
+        maven("https://repo.opencollab.dev/maven-releases/") {
+            name = "opencollabReleases"
             content {
                 includeGroupByRegex("org\\.geysermc(\\..*)?")
                 includeGroupByRegex("org\\.cloudburstmc(\\..*)?")
@@ -49,9 +50,9 @@ dependencyResolutionManagement {
                 includeGroupByRegex("net\\.lenni0451(\\..*)?")
             }
         }
-        // Same, from the releases repository: the main group repository has dropped some jars (text-serializer-nbt 0.2.1).
-        maven("https://repo.opencollab.dev/maven-releases/") {
-            name = "opencollabReleases"
+        // The main group repository, for what is not in releases.
+        maven("https://repo.opencollab.dev/main/") {
+            name = "opencollab"
             content {
                 includeGroupByRegex("org\\.geysermc(\\..*)?")
                 includeGroupByRegex("org\\.cloudburstmc(\\..*)?")
