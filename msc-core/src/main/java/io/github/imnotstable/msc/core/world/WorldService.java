@@ -110,7 +110,7 @@ public final class WorldService {
     public synchronized String openWorkForCycle() {
         String open = openWork();
         // The blocks-placed count of a never-reviewed build keeps growing while the work stays the same.
-        String key = open.replaceAll("\(\d+ blocks placed\)", "");
+        String key = open.replaceAll("\\(\\d+ blocks placed\\)", "");
         if (key.equals(lastKey) && !open.isEmpty() && ++unchangedRuns < REPEAT_EVERY) {
             String count = reviews.count();
             return (count.isEmpty() ? "open work (" + open.lines().count() + " lines)" : count)
