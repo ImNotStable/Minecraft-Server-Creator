@@ -16,3 +16,7 @@ paths:
   that platform and leaves every creative choice to the AI.
 - `FromScratchTest` fails on new preset steps, options and stdlib constants. An allowlist entry needs a reason in an
   ADR.
+- In a template's `CLAUDE.md` or `README.md`, backticks only around names that the built code has; plain words stay
+  plain (`TemplateDocNamesTest`).
+- A change to a `msc-stdlib*` source needs its graph regenerated on omen with `scripts/stdlib-graph.sh` and committed
+  (`StdlibShippedTest`). Both are checked by `:msc-templates:test`: run it.
