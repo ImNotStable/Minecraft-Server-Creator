@@ -120,6 +120,9 @@ public final class Builder {
         for (Step s : steps) {
             number++;
             DetailHits hits = DetailHits.reshapes(s) ? DetailHits.take(canvas, s, number) : null;
+            if (s instanceof Step.Fill f) {
+                fillNotes(f, number, canvas);
+            }
             long before = canvas.writes();
             s.draw(canvas);
             if (canvas.writes() == before && drawsBlocks(s)) {
@@ -136,6 +139,22 @@ public final class Builder {
         return canvas;
     }
 
+    /** Fill shapes that are the whole box, and a clump= that has nothing to arrange. */
+    private static void fillNotes(Step.Fill f, int number, Canvas canvas) {
+        Region r = f.region();
+        if (f.shape().equals("outline") || f.shape().equals("hollow")) {
+            String axis = r.sizeY() == 1 ? "high" : r.sizeX() == 1 ? "wide" : r.sizeZ() == 1 ? "deep" : null;
+            if (axis != null) {
+                canvas.note("step " + number + ": " + f.shape() + " on a box 1 block " + axis
+                        + " is the whole layer; walls gives the ring");
+            }
+        }
+        if (f.block().clump() > 0 && f.block().states().size() == 1) {
+            canvas.note("step " + number + ": clump= arranges a mix; with one block every match is replaced"
+                    + " (give a mix, like a:50,b:50)");
+        }
+    }
+
     /** Summons, biomes and groups (whose inner steps are not numbered here) place no blocks of their own. */
     private static boolean drawsBlocks(Step s) {
         return !(s instanceof Step.Summon || s instanceof Step.Biome || s instanceof Step.Group);
@@ -146,6 +165,8 @@ public final class Builder {
         String own = switch (s) {
             case Step.Decorate d when d.on().equals("top") ->
                 "no top surface in its box (on=top needs the air above a block inside the box; raise the box top)";
+            case Step.Decorate d when d.on().equals("edge") || d.on().equals("corner") ->
+                "no indoor floor beside a wall in its box (edge and corner are for rooms; a roof rim is a fill walls or set)";
             case Step.Decorate d -> "no " + d.on() + " surface in its box";
             case Step.Light l -> "no " + l.on() + " surface in its box";
             case Step.Trim _ -> "no block in its box to trim";

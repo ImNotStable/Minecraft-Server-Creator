@@ -53,4 +53,30 @@ class NothingPlacedNoteTest {
                 .startsWith("step 2 decorate placed nothing: replace= matched no block in its box, or no top surface")
                 .contains("raise the box top");
     }
+
+    @Test
+    void decorateOnEdgeWithNoRoomSaysRoomsOnly() throws Exception {
+        assertThat(notes("""
+                fill 0,0,0 9,0,9 stone_bricks
+                decorate 0,0,0 9,0,9 lantern[hanging=false] on=edge
+                """)).singleElement().asString().contains("no indoor floor beside a wall in its box (edge and corner");
+    }
+
+    @Test
+    void outlineOnOneLayerBoxPointsAtWalls() throws Exception {
+        assertThat(notes("fill 0,0,0 9,0,9 stone_bricks outline")).isEmpty();
+        assertThat(canvasNotes("fill 0,0,0 9,0,9 stone_bricks outline")).contains(
+                "step 1: outline on a box 1 block high is the whole layer; walls gives the ring");
+    }
+
+    @Test
+    void clumpWithOneBlockPointsAtMixes() throws Exception {
+        assertThat(canvasNotes("fill 0,0,0 3,3,3 stone clump=3")).anyMatch(n -> n.startsWith(
+                "step 1: clump= arranges a mix; with one block every match is replaced"));
+    }
+
+    private static List<String> canvasNotes(String steps) throws Exception {
+        List<Step> parsed = new BuildScript("world", null).parse(steps);
+        return Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, NothingPlacedNoteTest::world).notes();
+    }
 }
