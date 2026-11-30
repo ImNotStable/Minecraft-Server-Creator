@@ -243,6 +243,11 @@ class WorkspaceAndPackTest {
             assertThat(detached).contains("\nserver.properties now offers the pack too");
             assertThat(Files.readString(props)).contains("resource-pack-sha1=" + url.substring(url.indexOf("/pack-") + 6,
                     url.length() - 4));
+        } else if (platform.servesSavedPack()) {
+            assertThat(detached).doesNotContain("now offers").contains(
+                    "\nthe msc agent serves the saved pack (run/msc-pack) itself when the server starts without MSC, "
+                            + "so a restart outside MSC keeps it, while the server runs from that folder.");
+            assertThat(props).hasContent(before);
         } else {
             assertThat(detached).doesNotContain("now offers").contains("\n" + platform.displayName()
                     + " does not read the pack from server.properties, so a restart outside MSC does not offer it.");
