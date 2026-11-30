@@ -275,9 +275,9 @@ class OpenReviewsTest {
     @Test
     void aGrowingBlockCountDoesNotMakeTheListChanged() {
         WorldService world = new WorldService(null);
-        world.reviews().edited(Region.of("msc:a", 0, 60, 0, 10, 62, 30), 120);
-        assertThat(world.openWorkForCycle()).contains("(120 blocks placed)");
-        world.reviews().edited(Region.of("msc:a", 0, 60, 0, 10, 62, 30), 50);
+        world.reviews().edited(Region.of("msc:a", 0, 60, 0, 10, 62, 30), 1000);
+        assertThat(world.openWorkForCycle()).contains("(1000 blocks placed)");
+        world.reviews().edited(Region.of("msc:a", 0, 60, 0, 10, 62, 30), 500);
         assertThat(world.openWorkForCycle()).isEqualTo("1 build never reviewed (msc_status lists them): the work is "
                 + "not done (unchanged since your last dev_cycle)");
     }
