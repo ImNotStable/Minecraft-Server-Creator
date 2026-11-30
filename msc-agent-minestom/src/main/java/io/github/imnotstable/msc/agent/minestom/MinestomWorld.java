@@ -344,7 +344,13 @@ final class MinestomWorld implements AgentWorld<Block> {
 
     private static int blockHash(Chunk chunk) {
         int[] h = {1};
-        chunk.getSections().forEach(s -> s.blockPalette().getAll((x, y, z, v) -> h[0] = 31 * h[0] + v));
+        chunk.getSections().forEach(s -> {
+            if (s.blockPalette().isEmpty()) { // all air: a fixed marker instead of walking 4096 values
+                h[0] = 31 * h[0] - 1;
+            } else {
+                s.blockPalette().getAll((x, y, z, v) -> h[0] = 31 * h[0] + v);
+            }
+        });
         return h[0];
     }
 

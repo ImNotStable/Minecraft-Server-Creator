@@ -271,6 +271,20 @@ class WorldOpsTest {
     }
 
     @Test
+    void aBlockSetInAnOtherwiseEmptyHighSectionSurvivesTheReadsRelease(Env env) {
+        setUp(env);
+        MinestomWorld agentWorld = new MinestomWorld(world, "world", TIMEOUT);
+
+        Runnable read = agentWorld.loadAreaToRead(16, 0, 16, 0);
+        world.setBlock(17, 250, 1, Block.GOLD_BLOCK); // the section up there held only air
+        read.run();
+        env.tick();
+
+        assertThat(world.getChunk(1, 0)).as("a block in an air-only section is still a change").isNotNull();
+        assertThat(at(17, 250, 1)).isEqualTo(Block.GOLD_BLOCK);
+    }
+
+    @Test
     void aReadKeepsTheChunksAnOverlappingReadLoadedUntilItEnds(Env env) {
         setUp(env);
         MinestomWorld agentWorld = new MinestomWorld(world, "world", TIMEOUT);
