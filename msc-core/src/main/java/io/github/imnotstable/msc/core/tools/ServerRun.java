@@ -424,15 +424,57 @@ final class ServerRun {
             Ops.HeightmapResult h = hub.call(Ops.WORLD_HEIGHTMAP,
                     new Ops.HeightmapParams(world, new BlockPos(-GROUND_RADIUS, 0, -GROUND_RADIUS),
                             new BlockPos(GROUND_RADIUS - 1, 0, GROUND_RADIUS - 1)));
-            int y = groundLevel(h.heights());
-            return "\nworld " + world + ": ground is y=" + y + " (most common top block around 0,0; build from y="
-                    + (y + 1) + ")";
+            Integer yAtOrigin = null;
+            if (h.sizeX() > 0 && h.sizeZ() > 0 && h.heights().length == h.sizeX() * h.sizeZ()) {
+                int originX = 0 - h.minX();
+                int originZ = 0 - h.minZ();
+                if (originX >= 0 && originX < h.sizeX() && originZ >= 0 && originZ < h.sizeZ()) {
+                    int idx = originZ * h.sizeX() + originX;
+                    if (idx >= 0 && idx < h.heights().length) {
+                        yAtOrigin = h.heights()[idx];
+                    }
+                }
+            }
+            return "\n" + formatGroundLine(world, h.heights(), yAtOrigin);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return "";
         } catch (RuntimeException e) {
             return "";
         }
+    }
+
+    /**
+     * Formats the ground line for a world based on heights around 0,0.
+     * When flat (>=90% of heights within 1 block of the mode), reports the mode height.
+     * Otherwise reports shaped land with top range, most common height, height at 0,0 (if known), and heightmap hint.
+     */
+    static String formatGroundLine(String world, int[] heights, Integer yAtOrigin) {
+        if (heights.length == 0) {
+            return "";
+        }
+        int mode = groundLevel(heights);
+        int nearModeCount = 0;
+        int min = heights[0];
+        int max = heights[0];
+        for (int y : heights) {
+            if (Math.abs(y - mode) <= 1) {
+                nearModeCount++;
+            }
+            if (y < min) {
+                min = y;
+            }
+            if (y > max) {
+                max = y;
+            }
+        }
+        if (nearModeCount * 10 >= heights.length * 9) {
+            return "world " + world + ": ground is y=" + mode + " (most common top block around 0,0; build from y="
+                    + (mode + 1) + ")";
+        }
+        String originPart = yAtOrigin != null ? ", y " + yAtOrigin + " at 0,0" : "";
+        return "world " + world + ": shaped land around 0,0: tops y " + min + ".." + max + " (most common " + mode
+                + ")" + originPart + "; read world_heightmap before placing builds";
     }
 
     /** The most common height; the lower one on a tie, since builds stand on the ground. */
