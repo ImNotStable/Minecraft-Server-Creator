@@ -641,6 +641,9 @@ public final class PlayerTools implements AutoCloseable {
             return hub.call(Ops.SERVER_INFO, new Ops.Empty()).worldAge();
         } catch (RuntimeException e) {
             return -1;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return -1;
         }
     }
 
