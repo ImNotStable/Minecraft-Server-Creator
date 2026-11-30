@@ -22,6 +22,9 @@ final class Detail {
 
     // ---------------------------------------------------------------- trim
 
+    private record TrimPut(int x, int y, int z, String state, boolean replaceSolid, boolean soilWall) {
+    }
+
     /** Where a trim goes; see {@link Step.Trim}. */
     static void trim(Canvas c, Step.Trim t) throws InterruptedException {
         Region box = t.box();
@@ -34,7 +37,7 @@ final class Detail {
         Canvas.Mask mask = c.mask(reach, t.replace());
         double cx = (box.min().x() + box.max().x()) / 2.0;
         double cz = (box.min().z() + box.max().z()) / 2.0;
-        List<Object[]> puts = new ArrayList<>(); // x, y, z, state, replaceSolid
+        List<TrimPut> puts = new ArrayList<>();
         BlockPos lo = box.min();
         BlockPos hi = box.max();
         for (int y = lo.y(); y <= hi.y(); y++) {
@@ -55,8 +58,9 @@ final class Detail {
                                 continue;
                             }
                             List<Integer> sides = exterior(at, x, y, z, cx, cz);
+                            boolean soilWall = base && LandReview.isNaturalSoil(Joins.id(here));
                             for (int d : sides) {
-                                ledge(t, puts, x, y, z, d);
+                                ledge(t, puts, x, y, z, d, soilWall);
                             }
                             if (sides.size() == 2 && sides.get(0) % 2 != sides.get(1) % 2) {
                                 // The corner between two runs: one more piece, which joins turns into a corner stair.
@@ -65,15 +69,15 @@ final class Detail {
                                 for (int k = 1; k <= t.out(); k++) {
                                     int px = x + (Joins.STEP[d0][0] + Joins.STEP[d1][0]) * k;
                                     int pz = z + (Joins.STEP[d0][1] + Joins.STEP[d1][1]) * k;
-                                    puts.add(new Object[] {px, y, pz, shaped(t.block().at(px, y, pz), (d0 + 2) % 4,
-                                            !t.at().equals("base")), false});
+                                    puts.add(new TrimPut(px, y, pz, shaped(t.block().at(px, y, pz), (d0 + 2) % 4,
+                                            !base), false, soilWall));
                                 }
                             }
                         }
                         case "corners" -> {
                             List<Integer> sides = exterior(at, x, y, z, cx, cz);
                             if (Joins.solid(here) && sides.size() >= 2 && sides.get(0) % 2 != sides.get(1) % 2) {
-                                puts.add(new Object[] {x, y, z, t.block().at(x, y, z), true});
+                                puts.add(new TrimPut(x, y, z, t.block().at(x, y, z), true, false));
                             }
                         }
                         default -> {
@@ -87,14 +91,14 @@ final class Detail {
                             switch (t.at()) {
                                 case "sills" -> {
                                     if (Joins.solid(at.at(x, y - 1, z)) && !Joins.solid(at.at(x + dx, y - 1, z + dz))) {
-                                        puts.add(new Object[] {x + dx, y - 1, z + dz,
-                                                shaped(t.block().at(x + dx, y - 1, z + dz), back, true), false});
+                                        puts.add(new TrimPut(x + dx, y - 1, z + dz,
+                                                shaped(t.block().at(x + dx, y - 1, z + dz), back, true), false, false));
                                     }
                                 }
                                 case "lintels" -> {
                                     if (Joins.solid(at.at(x, y + 1, z))) {
-                                        puts.add(new Object[] {x + dx, y + 1, z + dz,
-                                                shaped(t.block().at(x + dx, y + 1, z + dz), back, false), false});
+                                        puts.add(new TrimPut(x + dx, y + 1, z + dz,
+                                                shaped(t.block().at(x + dx, y + 1, z + dz), back, false), false, false));
                                     }
                                 }
                                 case "shutters" -> {
@@ -106,7 +110,7 @@ final class Detail {
                                             if (Joins.id(state).endsWith("trapdoor")) {
                                                 state = Joins.with(Joins.with(state, "open", "true"), "facing", Joins.DIRS[d]);
                                             }
-                                            puts.add(new Object[] {sx + dx, y, sz + dz, state, false});
+                                            puts.add(new TrimPut(sx + dx, y, sz + dz, state, false, false));
                                         }
                                     }
                                 }
@@ -115,12 +119,12 @@ final class Detail {
                                         int sx = x + Joins.STEP[s][0];
                                         int sz = z + Joins.STEP[s][1];
                                         if (Joins.solid(at.at(sx, y, sz))) {
-                                            puts.add(new Object[] {sx, y, sz, t.block().at(sx, y, sz), true});
+                                            puts.add(new TrimPut(sx, y, sz, t.block().at(sx, y, sz), true, false));
                                         }
                                     }
                                     for (int dy : new int[] {-1, 1}) {
                                         if (Joins.solid(at.at(x, y + dy, z))) {
-                                            puts.add(new Object[] {x, y + dy, z, t.block().at(x, y + dy, z), true});
+                                            puts.add(new TrimPut(x, y + dy, z, t.block().at(x, y + dy, z), true, false));
                                         }
                                     }
                                 }
@@ -134,11 +138,11 @@ final class Detail {
         Region canvasBounds = c.bounds();
         BitSet baseCells = base ? new BitSet() : null;
         int groundCells = 0;
-        for (Object[] p : puts) {
-            int x = (int) p[0];
-            int y = (int) p[1];
-            int z = (int) p[2];
-            boolean replaceSolid = (boolean) p[4];
+        for (TrimPut p : puts) {
+            int x = p.x();
+            int y = p.y();
+            int z = p.z();
+            boolean replaceSolid = p.replaceSolid();
             // Sonnet 5.5 boxed its hillside houses from the uphill ground, so their plinths hung in the air on the
             // downhill side and bare base kept failing; a base piece drops along its wall until it rests on something.
             while (base && !replaceSolid && y - 1 >= reach.min().y() && open(at.at(x, y - 1, z))
@@ -152,13 +156,12 @@ final class Detail {
                     int index = canvasBounds.index(x, y, z);
                     if (!baseCells.get(index)) {
                         baseCells.set(index);
-                        String support = at.at(x, y - 1, z);
-                        if (support != null && LandReview.land(Joins.id(support))) {
+                        if (p.soilWall()) {
                             groundCells++;
                         }
                     }
                 }
-                c.set(x, y, z, (String) p[3]);
+                c.set(x, y, z, p.state());
             }
         }
         if (baseCells != null && groundCells > baseCells.cardinality() / 4) {
@@ -199,12 +202,12 @@ final class Detail {
     }
 
     /** A ledge of {@code out} pieces from a wall block outward along side {@code d}, the outer one shaped. */
-    private static void ledge(Step.Trim t, List<Object[]> puts, int x, int y, int z, int d) {
+    private static void ledge(Step.Trim t, List<TrimPut> puts, int x, int y, int z, int d, boolean soilWall) {
         for (int k = 1; k <= t.out(); k++) {
             int px = x + Joins.STEP[d][0] * k;
             int pz = z + Joins.STEP[d][1] * k;
             String state = t.block().at(px, y, pz);
-            puts.add(new Object[] {px, y, pz, shaped(state, (d + 2) % 4, !t.at().equals("base")), false});
+            puts.add(new TrimPut(px, y, pz, shaped(state, (d + 2) % 4, !t.at().equals("base")), false, soilWall));
         }
     }
 

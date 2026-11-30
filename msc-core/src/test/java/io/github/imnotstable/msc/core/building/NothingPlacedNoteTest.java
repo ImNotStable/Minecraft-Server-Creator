@@ -19,19 +19,36 @@ class NothingPlacedNoteTest {
     }
 
     @Test
-    void baseTrimWarnsWhenMoreThanAQuarterOfItsBlocksLandOnGround() throws Exception {
-        String build = """
+    void baseTrimOnBrickWallsAboveGrassAddsNoNote() throws Exception {
+        assertThat(notes("""
+                fill -1,-1,-1 4,-1,4 grass_block
                 fill 0,0,0 3,1,3 stone_bricks
                 trim 0,0,0 3,1,3 stone_brick_slab at=base
-                """;
-        // The trim has 20 cells. Five ground supports are exactly a quarter.
-        assertThat(notes("fill -1,-1,-1 -1,-1,3 grass_block\n" + build)).isEmpty();
+                """)).isEmpty();
+    }
 
-        List<Step> parsed = new BuildScript("world", null).parse("fill -1,-1,-1 -1,-1,4 grass_block\n" + build);
+    @Test
+    void baseTrimWarnsWhenItsBoxIncludesAHill() throws Exception {
+        List<Step> parsed = new BuildScript("world", null).parse("""
+                fill -2,-1,-1 4,-1,4 grass_block
+                fill 0,0,0 3,1,3 stone_bricks
+                fill -1,0,0 -1,0,3 dirt
+                fill -1,1,0 -1,1,3 grass_block
+                trim -1,0,0 3,1,3 stone_brick_slab at=base
+                """);
         Canvas canvas = Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, NothingPlacedNoteTest::world);
-        assertThat(canvas.stepNotes()).containsExactly("step 3 trim at=base: 6 of its blocks land on ground, "
+        assertThat(canvas.stepNotes()).containsExactly("step 5 trim at=base: 8 of its blocks land on ground, "
                 + "not on the building; set the box to the building's footprint");
-        assertThat(canvas.planned(-1, 0, 4)).contains("stone_brick_slab");
+        assertThat(canvas.planned(-2, 0, -1)).contains("stone_brick_slab");
+    }
+
+    @Test
+    void baseTrimOnCobblestoneWallsAboveStoneAddsNoNote() throws Exception {
+        assertThat(notes("""
+                fill -1,-1,-1 4,-1,4 stone
+                fill 0,0,0 3,1,3 cobblestone
+                trim 0,0,0 3,1,3 stone_brick_slab at=base
+                """)).isEmpty();
     }
 
     @Test
