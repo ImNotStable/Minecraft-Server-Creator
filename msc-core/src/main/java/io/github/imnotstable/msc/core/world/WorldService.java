@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * World views and edits. The agent only reads and writes blocks; everything here shapes that into
@@ -58,7 +59,7 @@ public final class WorldService {
     /** The agents' undo budget ({@code AgentDefaults.UNDO_BLOCKS}), for messages. */
     private static final String UNDO_BLOCKS_TEXT = String.format(java.util.Locale.ROOT, "%,d", 8 * Limits.MAX_REGION_VOLUME);
     private int editCounter;
-    private final java.util.concurrent.atomic.AtomicLong editsApplied = new java.util.concurrent.atomic.AtomicLong();
+    private final AtomicLong editsApplied = new AtomicLong();
     private String worldSession;
     private String worldName;
 

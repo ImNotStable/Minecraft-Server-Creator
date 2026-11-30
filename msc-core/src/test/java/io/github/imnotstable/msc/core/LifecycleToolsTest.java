@@ -449,6 +449,18 @@ class LifecycleToolsTest {
     }
 
     @Test
+    void devCycleReplaysTheFirstTimeAfterAServerStartWithNoEdits() throws Exception {
+        Files.writeString(Files.createDirectory(project.resolve("playtests")).resolve("route.txt"), "Alice: wait 1
+");
+        PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+        h.ok("dev_cycle", "project", "demo", "playtests", false);
+        h.ok("server_stop");
+        h.ok("server_start", "timeoutSeconds", 30);
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged", "playtest route: ok");
+    }
+
+    @Test
     void devCycleReopensAReachedObjectiveOnlyWhenItDeploysAChangedJar() throws Exception {
         PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
         h.ok("dev_cycle", "project", "demo");

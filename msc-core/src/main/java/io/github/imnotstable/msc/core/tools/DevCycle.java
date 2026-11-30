@@ -54,7 +54,7 @@ final class DevCycle {
     private final PlayerTools players;
     private final WorldService world;
     /** {@link WorldService#editsApplied} at the last replay of the saved playtests (#111). */
-    private long replayedAtEdits;
+    private long replayedAtEdits = -1; // -1: nothing replayed yet, so the first unchanged-jar cycle replays
 
     DevCycle(CoreConfig config, ServerManager server, ProjectBuilder builder, ServerRun run, BuildWarmup warmup,
              BackgroundWork background, PlayerTools players, WorldService world) {
