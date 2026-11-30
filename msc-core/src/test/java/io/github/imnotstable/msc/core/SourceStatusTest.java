@@ -34,6 +34,7 @@ class SourceStatusTest {
         Files.writeString(java.resolve("Main.java"), "package demo; import org.bukkit.*; public class Main extends "
                 + "JavaPlugin {\n@EventHandler public void onJoin(PlayerJoinEvent e) {\n Thread.sleep(500);\n }\n}\n");
         assertThat(h.ok("msc_status", "source", true)).startsWith("source review (1 finding in ").contains("Main.java");
-        assertThat(h.error("msc_status", "source", true, "stats", true)).contains("give one of guide");
+        assertThat(h.error("msc_status", "source", true, "stats", true))
+                .contains("source and stats go in separate calls: msc_status takes one of guide, plan, objectives, builds, source or stats per call");
     }
 }

@@ -38,8 +38,12 @@ class BuildLedgerToolsTest {
 
     @Test
     void ledgerArgumentsAreRefusedWhereTheyDoNotFit() {
-        assertThat(h.error("msc_status", "plan", "a: b", "guide", "build")).contains("give one of guide, plan, objectives, builds, source or stats");
-        assertThat(h.error("msc_status", "builds", true, "stats", true)).contains("give one of guide, plan, objectives, builds, source or stats");
+        assertThat(h.error("msc_status", "plan", "a: b", "objectives", "win: item diamond"))
+                .isEqualTo("error: plan and objectives go in separate calls: msc_status takes one of guide, plan, objectives, builds, source or stats per call");
+        assertThat(h.error("msc_status", "guide", "build", "plan", "a: b", "stats", true))
+                .isEqualTo("error: guide, plan and stats go in separate calls: msc_status takes one of guide, plan, objectives, builds, source or stats per call");
+        assertThat(h.error("msc_status", "builds", true, "stats", true))
+                .contains("builds and stats go in separate calls: msc_status takes one of guide, plan, objectives, builds, source or stats per call");
         assertThat(h.error("msc_status", "plan", " ")).contains("plan is empty");
         assertThat(h.error("world_summary", "region", "0,0,0 1,1,1", "name", "smithy"))
                 .contains("name and why go with review=true");
