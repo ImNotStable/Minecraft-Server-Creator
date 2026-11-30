@@ -200,6 +200,61 @@ class BuildReviewTest {
     }
 
     @Test
+    void aStoneAndDirtHillWithAHutOnTopJudgesOnlyTheHut() {
+        // A stone floor, a dirt-and-stone hill (stone over dirt) on the middle, and a stone_bricks hut on its top.
+        StringBuilder text = new StringBuilder("legend: s=stone d=dirt k=stone_bricks
+");
+        for (int y = 0; y <= 7; y++) {
+            text.append("y=").append(y).append('
+');
+            for (int z = 0; z < 21; z++) {
+                StringBuilder row = new StringBuilder();
+                for (int x = 0; x < 21; x++) {
+                    boolean hill = x >= 2 && x <= 18 && z >= 2 && z <= 18 && y >= 1 && y <= 3;
+                    boolean hut = x >= 8 && x <= 12 && z >= 8 && z <= 12 && y >= 4
+                            && (y == 7 || x == 8 || x == 12 || z == 8 || z == 12);
+                    row.append(y == 0 ? 's' : hut ? 'k' : hill ? (y == 1 ? 'd' : 's') : '.');
+                }
+                text.append(row).append('
+');
+            }
+        }
+        String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0)));
+        assertThat(review).contains("1 type: stone_bricks 100%").doesNotContain("stone ").doesNotContain("dirt");
+        // No trim example box reaches the slopes: it stays within the hut's columns 8..12.
+        java.util.regex.Matcher box = java.util.regex.Pattern.compile("trim (-?\d+),(-?\d+),(-?\d+) (-?\d+),(-?\d+),(-?\d+)")
+                .matcher(review);
+        while (box.find()) {
+            assertThat(Integer.parseInt(box.group(1))).isGreaterThanOrEqualTo(7);
+            assertThat(Integer.parseInt(box.group(4))).isLessThanOrEqualTo(13);
+            assertThat(Integer.parseInt(box.group(3))).isGreaterThanOrEqualTo(7);
+            assertThat(Integer.parseInt(box.group(6))).isLessThanOrEqualTo(13);
+        }
+    }
+
+    @Test
+    void cobblestoneOnTheHillIsStillABuilding() {
+        StringBuilder text = new StringBuilder("legend: s=stone c=cobblestone
+");
+        for (int y = 0; y <= 4; y++) {
+            text.append("y=").append(y).append('
+');
+            for (int z = 0; z < 7; z++) {
+                StringBuilder row = new StringBuilder();
+                for (int x = 0; x < 7; x++) {
+                    row.append(y == 0 ? 's' : y == 1 && x > 0 && x < 6 && z > 0 && z < 6 ? 's'
+                            : y >= 2 && (x == 1 || x == 5 || z == 1 || z == 5 || y == 4) && x > 0 && x < 6
+                                    && z > 0 && z < 6 ? 'c' : '.');
+                }
+                text.append(row).append('
+');
+            }
+        }
+        assertThat(ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0))))
+                .contains("cobblestone");
+    }
+
+    @Test
     void aDarkRoomAndALadderEndingInTheAirAreFlagged() {
         // A closed 12x12 stone_bricks room on a grass floor, no lights, a ladder on the wall from y 3 up.
         Region r = Region.of("world", 0, 0, 0, 13, 7, 13);

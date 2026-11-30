@@ -820,7 +820,43 @@ public final class BuildReview {
                 }
             }
         }
+        raisedLand(grid, names, out);
         return out;
+    }
+
+    /**
+     * A hill raised on the floor: natural ground (soil, rock, ore) joined to the region's bottom layer through natural
+     * ground is ground too, whatever lies under it, so a stone and dirt hill is not judged as walls. Cobblestone blocks
+     * never spread it (walls and paths are built of them).
+     */
+    private static void raisedLand(BlockGrid grid, String[] names, boolean[] out) {
+        Region r = grid.region();
+        java.util.ArrayDeque<int[]> todo = new java.util.ArrayDeque<>();
+        for (int z = r.min().z(); z <= r.max().z(); z++) {
+            for (int x = r.min().x(); x <= r.max().x(); x++) {
+                if (spreads(grid, names, x, r.min().y(), z)) {
+                    todo.add(new int[] {x, r.min().y(), z});
+                }
+            }
+        }
+        while (!todo.isEmpty()) {
+            int[] p = todo.poll();
+            out[r.index(p[0], p[1], p[2])] = true;
+            for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0, 0, -1}}) {
+                int x = p[0] + d[0];
+                int y = p[1] + d[1];
+                int z = p[2] + d[2];
+                if (r.contains(x, y, z) && !out[r.index(x, y, z)] && spreads(grid, names, x, y, z)) {
+                    out[r.index(x, y, z)] = true; // marked now so each block is queued once
+                    todo.add(new int[] {x, y, z});
+                }
+            }
+        }
+    }
+
+    private static boolean spreads(BlockGrid grid, String[] names, int x, int y, int z) {
+        String n = name(grid, names, x, y, z);
+        return n != null && !n.contains("cobblestone") && LandReview.isNaturalGround(n);
     }
 
     /** Columns in a region above which a review also judges each building on its own (a town, not a house). */
