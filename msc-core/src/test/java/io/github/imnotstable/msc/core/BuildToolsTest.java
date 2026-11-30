@@ -228,6 +228,7 @@ class BuildToolsTest {
     /** The hint table must not promise an option its step refuses (a wrong hint costs a second refusal). */
     @Test
     void everyListedStepOptionIsAcceptedByItsStep() {
+        List<String> wrong = new ArrayList<>();
         for (Map.Entry<String, List<String>> e : BuildScript.stepOptions()) {
             String template = MINIMAL_STEPS.get(e.getKey());
             assertThat(template).as("minimal step for " + e.getKey()).isNotNull();
@@ -235,11 +236,15 @@ class BuildToolsTest {
                     .as(e.getKey() + " minimal step reaches the option check")
                     .contains(e.getKey() + " does not take zzz=");
             for (String key : e.getValue()) {
-                assertThat(h.call("build_batch", "steps", template.formatted(key + "=1")).text())
-                        .as(e.getKey() + " takes " + key + "=")
-                        .doesNotContain(e.getKey() + " does not take " + key + "=");
+                // grade= only reads on a gradient block, so give the step one.
+                String step = key.equals("grade") ? template.replace(" stone", " stone>glass") : template;
+                if (h.call("build_batch", "steps", step.formatted(key + "=1")).text()
+                        .contains(e.getKey() + " does not take " + key + "=")) {
+                    wrong.add(e.getKey() + " " + key);
+                }
             }
         }
+        assertThat(wrong).as("table options their step refuses").isEmpty();
     }
 
     @Test
