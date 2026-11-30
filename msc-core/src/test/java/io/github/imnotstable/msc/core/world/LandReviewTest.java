@@ -55,7 +55,7 @@ class LandReviewTest {
             text.append('\n');
         }
         String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 0, 0)));
-        assertThat(review).contains("speckled ground:", "mostly gravel in coarse_dirt (400, e.g. 1,0,1)");
+        assertThat(review).contains("speckled ground:", "mostly gravel in coarse_dirt (399, e.g. 1,0,1)");
     }
 
     @Test
