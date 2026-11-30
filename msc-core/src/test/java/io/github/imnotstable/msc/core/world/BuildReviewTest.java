@@ -202,7 +202,7 @@ class BuildReviewTest {
     @Test
     void aStoneAndDirtHillWithAHutOnTopJudgesOnlyTheHut() {
         // A stone floor, a dirt-and-stone hill (stone over dirt) on the middle, and a stone_bricks hut on its top.
-        StringBuilder text = new StringBuilder("legend: s=stone d=dirt k=stone_bricks\n");
+        StringBuilder text = new StringBuilder("legend: s=stone d=dirt k=stone_bricks c=coarse_dirt\n");
         for (int y = 0; y <= 8; y++) {
             text.append("y=").append(y).append('\n');
             for (int z = 0; z < 25; z++) {
@@ -264,8 +264,8 @@ class BuildReviewTest {
                 StringBuilder row = new StringBuilder();
                 for (int x = 0; x < 25; x++) {
                     boolean hill = x >= 2 && x <= 22 && z >= 2 && z <= 22 && y >= 1 && y <= 3;
-                    boolean hut = x >= 9 && x <= 15 && z >= 9 && z <= 15 && y >= 4
-                            && (y == 8 || x == 9 || x == 15 || z == 9 || z == 15);
+                    boolean hut = x >= 5 && x <= 19 && z >= 5 && z <= 19 && y >= 4
+                            && (y == 8 || x == 5 || x == 19 || z == 5 || z == 19);
                     row.append(y == 0 ? 'g' : hut ? 's' : hill ? (y == 3 ? 'g' : 'd') : '.');
                 }
                 text.append(row).append('\n');
