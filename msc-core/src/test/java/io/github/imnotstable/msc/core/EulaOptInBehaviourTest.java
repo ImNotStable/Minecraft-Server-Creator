@@ -77,7 +77,7 @@ class EulaOptInBehaviourTest {
             new Row("server_wait", "until", "Starting", "timeoutSeconds", 1),
             new Row("api_search", "query", "timeout"), new Row("api_class", "name", "Assertions"),
             new Row("world_summary", REGION.toArray()), new Row("world_slice", REGION.toArray()),
-            new Row("world_entities", REGION.toArray()), new Row("world_heightmap", "area", "0,0 3,3"),
+            new Row("world_entities", REGION.toArray()), new Row("world_heightmap", "region", "0,0 3,3"),
             new Row("world_render", "region", REGION.get(1), "size", 64),
             new Row("world_tour", "region", REGION.get(1), "stops", 1),
             new Row("build_batch", "steps", "fill 0,70,0 1,71,1 minecraft:stone"), new Row("build_undo"),

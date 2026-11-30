@@ -24,6 +24,7 @@ import io.github.imnotstable.msc.protocol.world.BlockGrid;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
 import io.github.imnotstable.msc.renderer.HudOverlay;
+import io.github.imnotstable.msc.renderer.Marker;
 import io.github.imnotstable.msc.renderer.RenderResult;
 import io.github.imnotstable.msc.renderer.View;
 import io.github.imnotstable.msc.renderer.WorldRenderer;
@@ -70,6 +71,10 @@ public final class PlayerTools implements AutoCloseable {
     /** The joined test players by lowercased name, in joining order. */
     private final Map<String, Bot> players = new LinkedHashMap<>();
     private boolean closed;
+    /** One PlayerTools instance owns one workspace session. */
+    private boolean objectivesNudgeShown;
+    private static final String OBJECTIVES_NUDGE = "no game objectives declared: msc_status objectives=\"name: check\" "
+            + "lets each run and dev_cycle say what a bot has reached (guide=game)";
     private final WorldRenderer renderer;
 
     PlayerTools(CoreConfig config, AgentHub hub, WorldService worlds, WorldBackups backups) {
@@ -82,12 +87,12 @@ public final class PlayerTools implements AutoCloseable {
 
     public void register(ToolRegistry registry) {
         registry.addImage("player_test",
-                "Run up to " + MAX_BOTS + " bots. Reports steps, damage, deaths, chat and HUD.",
+                "Up to " + MAX_BOTS + " bots. Steps, damage, deaths, chat, HUD.",
                 Schema.of().opt("actions", "strings", "\"Ann: jump\" runs on bot Ann. goto x,y,z|forward ticks [sprint] "
-                                + "[jump], walk x,y,z (path route), jump, look yaw pitch, lookat x,y,z, wait ticks, until chat|title|"
+                                + "[jump], walk x,y,z (route), jump, look yaw pitch, lookat x,y,z, wait ticks, until chat|title|"
                                 + "actionbar|sidebar|bossbar text|health<=N|near x,y,z|dead, use "
                                 + "[x,y,z], attack|interact [type|name], click menu-slot|chat-text, slot 1-9, say text, "
-                                + "/command, tp x,y,z, entities, inventory, hud, view (screen image), close")
+                                + "/command, tp x,y,z, entities, inventory, hud, view (up to 4 images), close")
                         .opt("name", "string", "Bot of unnamed lines. Default MscTester")
                         .opt("join", "strings", "More bots")
                         .opt("gamemode", "string", "survival, adventure, creative. Default: the game's")
@@ -118,20 +123,25 @@ public final class PlayerTools implements AutoCloseable {
                     throw new ToolException("give actions to save");
                 }
             }
-            playtest = save == null ? null : new Playtest(actions);
-            Tool.Output result = runActions(actions, args.strings("join"), args.str("name", DEFAULT_BOT),
+            playtest = new Playtest(actions);
+            RunReport result = runActions(actions, args.strings("join"), args.str("name", DEFAULT_BOT),
                     args.str("gamemode", null), args.bool("fresh", false), args.bool("leave", false),
-                    args.has("actions") || replay != null, playtest);
-            if (playtest == null) {
-                return result;
-            }
+                    args.has("actions") || replay != null, playtest, true);
             String failure = playtest.failure();
-            if (failure == null) {
-                Playtest.save(file, actions);
+            String saved = "";
+            if (save != null) {
+                if (failure == null) {
+                    Playtest.save(file, actions);
+                    saved = "saved: playtests/" + file.getFileName() + "\n";
+                } else {
+                    saved = "playtest not saved: " + failure + "\n";
+                }
             }
-            String note = failure == null ? "saved: playtests/" + file.getFileName() : "playtest not saved: " + failure;
-            return new Tool.Output(note + "\n" + Budget.truncate(result.text(), Budget.DEFAULT_CHARS - note.length() - 1,
-                    FEWER), result.png(), result.imageTokens());
+            boolean nudge = failure == null && !result.proxy() && !objectivesNudgeShown
+                    && worlds.objectives().isEmpty();
+            Tool.Output output = result.output(saved, nudge ? OBJECTIVES_NUDGE : "");
+            objectivesNudgeShown |= nudge;
+            return output;
         } catch (InterruptedException e) {
             throw e;
         } catch (Exception e) {
@@ -153,7 +163,7 @@ public final class PlayerTools implements AutoCloseable {
         try {
             List<String> actions = Playtest.read(file);
             playtest = new Playtest(actions);
-            runActions(actions, List.of(), DEFAULT_BOT, null, true, true, true, playtest);
+            runActions(actions, List.of(), DEFAULT_BOT, null, true, true, true, playtest, false);
             result = playtest.failure();
             if (result == null) {
                 result = "ok (" + actions.size() + (actions.size() == 1 ? " step, " : " steps, ")
@@ -167,8 +177,9 @@ public final class PlayerTools implements AutoCloseable {
         return Playtest.summary(file, result);
     }
 
-    private Tool.Output runActions(List<String> actions, List<String> join, String name, String gamemode,
-                                   boolean fresh, boolean leave, boolean actionsGiven, Playtest playtest) throws Exception {
+    private RunReport runActions(List<String> actions, List<String> join, String name, String gamemode,
+                                 boolean fresh, boolean leave, boolean actionsGiven, Playtest playtest,
+                                 boolean showViews) throws Exception {
         synchronized (slot) {
             if (closed) {
                 throw ToolException.workspaceClosed("player_test did not run");
@@ -226,11 +237,7 @@ public final class PlayerTools implements AutoCloseable {
         // Every action is read before anything happens (#717): a refusal leaves no player joined, dropped, made op or
         // switched to another game mode, as build_batch checks every block name before it places one.
         try {
-            if (playtest == null) {
-                Bots.check(steps);
-            } else {
-                playtest.check(steps);
-            }
+            playtest.check(steps);
         } catch (IllegalArgumentException e) {
             throw new ToolException(e.getMessage());
         }
@@ -282,19 +289,15 @@ public final class PlayerTools implements AutoCloseable {
             // One bot: its report as before. Several: a header per turn, each chat line once (the first bot that saw it).
             Set<String> chat = playing.size() > 1 ? new HashSet<>() : null;
             Set<String> played = new HashSet<>();
-            Screen shot = null;
-            int shots = 0;
+            Views views = new Views(showViews ? steps : List.of(), world, proxy);
             for (Turn t : turns) {
                 Bot bot = playing.get(key(t.bot()));
-                play(bot, t.lines(), world, chat, out, playtest);
+                play(bot, t.lines(), world, chat, out, playtest, views);
                 played.add(key(t.bot()));
-                List<Screen> views = bot.views();
-                shots += views.size();
-                shot = views.isEmpty() ? shot : views.getLast();
             }
             for (Map.Entry<String, Bot> b : playing.entrySet()) {
                 if (!played.contains(b.getKey())) {
-                    play(b.getValue(), List.of(), world, chat, out, null); // joined only: what it saw and where it stands
+                    play(b.getValue(), List.of(), world, chat, out, playtest, views); // joined only: what it saw and where it stands
                 }
             }
             // Which declared objectives this run reached (ADR 0132); behind a proxy there is no agent to check with.
@@ -308,16 +311,7 @@ public final class PlayerTools implements AutoCloseable {
                 left = playing.size() == 1 ? "left the server" : String.join(", ", playing.values().stream()
                         .map(Bot::name).toList()) + " left the server";
             }
-            RenderResult image = shot == null || proxy ? null : screen(shot, world);
-            String viewLine = shot == null ? null : image == null
-                    ? "view: no image behind a proxy (no agent reads the world); " + shot.summary()
-                    : "view: " + image.width() + "x" + image.height() + ", " + shot.summary()
-                            + (shots > 1 ? " (the last of " + shots + " view steps)" : "") + "; " + VIEW_CAPTION
-                            + markerLine(image.caption())
-                            + "\nsaved: " + WorldTools.saveRender(config.dataDir().resolve("renders"), image.png());
-            String tail = viewLine == null ? left : left == null ? viewLine : viewLine + "\n" + left;
-            String text = new Budget.Parts().cut(cut(out)).text(Budget.DEFAULT_CHARS, tail, FEWER);
-            return image == null ? new Tool.Output(text, null, 0) : new Tool.Output(text, image.png(), image.estimatedTokens());
+            return views.report(out, left);
         } finally {
             if (leave) {
                 // Include a bot adopted before a join or a fresh rejoin failed.
@@ -332,17 +326,103 @@ public final class PlayerTools implements AutoCloseable {
         }
     }
 
-    /** What a view image shows and leaves out: blocks are read when the call ends, entities at the view step. */
-    static final String VIEW_CAPTION = "approximate client screen: blocks as at the end of this call, entities as this "
-            + "client saw them at the view step (numbered dots), pixel font; no health/xp bars or crosshair";
+    static final String VIEW_CAPTION = "approximate client screen: entities this client saw at each view step "
+            + "(numbered dots), pixel font; no health/xp bars or crosshair";
+    private static final int MAX_VIEWS = 4;
+
+    private record RunReport(StringBuilder body, String captions, String left, boolean proxy, List<byte[]> images,
+                             int tokens) {
+        Tool.Output output(String heading, String nudge) {
+            String ending = nudge.isEmpty() ? left : left == null ? nudge : left + "\n" + nudge;
+            String text = new Budget.Parts().add(heading).add(captions).cut(cut(body))
+                    .text(Budget.DEFAULT_CHARS, ending, FEWER);
+            return new Tool.Output(text, tokens, images);
+        }
+    }
+
+    private record PlayerView(RenderResult image, String markerLine) {
+    }
+
+    private record ViewFrame(int number, int step, Screen shot, BlockGrid blocks, List<Ops.SignText> signs) {
+    }
+
+    private final class Views {
+        private final String world;
+        private final boolean proxy;
+        private final int lastViewStep;
+        private final List<ViewFrame> frames = new ArrayList<>(MAX_VIEWS);
+        private int count;
+        private Screen proxyShot;
+
+        Views(List<String> steps, String world, boolean proxy) {
+            this.world = world;
+            this.proxy = proxy;
+            int last = steps.size();
+            while (last > 0 && !Bots.isView(steps.get(last - 1))) {
+                last--;
+            }
+            lastViewStep = last;
+        }
+
+        /** Runs on the script caller before it starts the next action. */
+        void capture(int step, Screen shot) throws Exception {
+            if (lastViewStep == 0 || shot == null) {
+                return;
+            }
+            if (proxy) {
+                proxyShot = shot;
+                return;
+            }
+            int number = ++count;
+            if (number < MAX_VIEWS || step == lastViewStep) {
+                List<Ops.SignText> signs = new ArrayList<>();
+                BlockGrid blocks = worlds.readAll(viewRegion(shot, world), WorldTools.MAX_RENDER_BLOCKS,
+                        "player_test view", null, signs);
+                frames.add(new ViewFrame(number, step, shot, blocks, signs));
+            }
+        }
+
+        RunReport report(StringBuilder out, String left) throws Exception {
+            StringBuilder captions = new StringBuilder();
+            List<byte[]> images = new ArrayList<>();
+            int tokens = 0;
+            if (proxyShot != null) {
+                captions.append("view: no image behind a proxy (no agent reads the world); ")
+                        .append(proxyShot.summary()).append('\n');
+            }
+            if (!frames.isEmpty()) {
+                captions.append(VIEW_CAPTION).append('\n');
+                for (ViewFrame frame : frames) {
+                    Screen shot = frame.shot();
+                    PlayerView view = render(frame);
+                    RenderResult image = view.image();
+                    images.add(image.png());
+                    tokens += image.estimatedTokens();
+                    captions.append(String.format(Locale.ROOT,
+                            "view %d (step %d, at %.1f,%.1f,%.1f, yaw %.0f): %dx%d, blocks as at this step; %s",
+                            frame.number(), frame.step(), shot.x(), shot.eyeY(), shot.z(), shot.yaw(),
+                            image.width(), image.height(), shot.summary()));
+                    Path saved = WorldTools.saveRender(config.dataDir().resolve("renders"), image.png());
+                    captions.append(view.markerLine()).append("\nsaved: ").append(saved).append('\n');
+                }
+                if (count > MAX_VIEWS) {
+                    captions.append(count == MAX_VIEWS + 1 ? "view 4" : "views 4-" + (count - 1))
+                            .append(" not returned: at most 4 per call\n");
+                }
+            }
+            return new RunReport(out, captions.toString(), left, proxy, images, tokens);
+        }
+    }
+
     /** About this many characters of the renderer's marker list follow the caption. */
     static final int MARKER_CHARS = 160;
 
     /**
      * The renderer's numbered marker list from a render caption, without its colour legend and cut at an entry
-     * boundary to about {@link #MARKER_CHARS}, as "\nmarkers: 1 zombie at 3,64,5; ..."; "" when nothing is marked.
+     * boundary to about {@link #MARKER_CHARS}, as "\nmarkers: 1 zombie at 3,64,5; ...; +N more"; "" when nothing is
+     * marked.
      */
-    static String markerLine(String caption) {
+    static String markerLine(String caption, int markerCount) {
         String prefix = "Markers, numbered (";
         int at = caption.indexOf(prefix);
         if (at < 0) {
@@ -352,7 +432,10 @@ public final class PlayerTools implements AutoCloseable {
         String line = caption.substring(caption.indexOf("): ", at) + 3, end < 0 ? caption.length() : end);
         if (line.length() > MARKER_CHARS) {
             int cut = line.lastIndexOf("; ", MARKER_CHARS);
-            line = (cut > 0 ? line.substring(0, cut) : line.substring(0, MARKER_CHARS)) + "; ...";
+            String kept = cut > 0 ? line.substring(0, cut) : line.substring(0, MARKER_CHARS);
+            int keptCount = kept.split("; ").length;
+            int leftOut = markerCount - keptCount;
+            line = kept + "; +" + leftOut + " more";
         }
         return "\nmarkers: " + line;
     }
@@ -362,28 +445,28 @@ public final class PlayerTools implements AutoCloseable {
     /** 16:9 at world_render's default width: about 200 image tokens. */
     static final int VIEW_WIDTH = 512;
 
-    /**
-     * The player's screen from a view step (ADR 0152): the eye view at 512x288 with the HUD drawn where a client at
-     * GUI scale 2 puts it. Plain shapes and a pixel font stand in for the client's; it judges nothing.
-     */
-    private RenderResult screen(Screen shot, String fallbackWorld) throws Exception {
+    private static Region viewRegion(Screen shot, String fallbackWorld) {
         String in = shot.world() != null ? shot.world() : fallbackWorld;
         int x = (int) Math.floor(shot.x());
         int y = (int) Math.floor(shot.eyeY());
         int z = (int) Math.floor(shot.z());
         int up = VIEW_REACH / 2;
-        Region region = Region.of(in, x - VIEW_REACH, y - up, z - VIEW_REACH, x + VIEW_REACH, y + up, z + VIEW_REACH);
+        return Region.of(in, x - VIEW_REACH, y - up, z - VIEW_REACH, x + VIEW_REACH, y + up, z + VIEW_REACH);
+    }
+
+    /** The player's screen from one view step, with the HUD placed as at GUI scale 2 (ADR 0152). */
+    private PlayerView render(ViewFrame frame) {
+        Screen shot = frame.shot();
         HudOverlay.Screen hud = new HudOverlay.Screen(shot.sidebar().stream()
                 .map(r -> new HudOverlay.Row(r.text(), r.score())).toList(), shot.bossBars().stream()
                 .map(b -> new HudOverlay.Bar(b.title(), b.progress())).toList(), shot.title(), shot.subtitle(),
                 shot.actionBar(), shot.hotbar(), shot.selected());
-        // Entities come from the bot (what this client was sent at the view step), signs from the world now.
-        List<Ops.SignText> signs = new ArrayList<>();
-        BlockGrid grid = worlds.readAll(region, WorldTools.MAX_RENDER_BLOCKS, "player_test view", null, signs);
         List<Ops.EntitySummary> seen = shot.entities().stream()
                 .map(e -> new Ops.EntitySummary(e.type(), e.x(), e.y(), e.z(), e.name())).toList();
-        return renderer.renderScreen(grid, new View.Camera(shot.x(), shot.eyeY(), shot.z(), shot.yaw(), shot.pitch(),
-                70), hud, VIEW_WIDTH, WorldTools.markers(seen, signs));
+        List<Marker> markers = WorldTools.markers(seen, frame.signs());
+        RenderResult image = renderer.renderScreen(frame.blocks(),
+                new View.Camera(shot.x(), shot.eyeY(), shot.z(), shot.yaw(), shot.pitch(), 70), hud, VIEW_WIDTH, markers);
+        return new PlayerView(image, markerLine(image.caption(), markers.size()));
     }
 
     /**
@@ -557,15 +640,11 @@ public final class PlayerTools implements AutoCloseable {
      * and without chat lines an earlier report of this call showed. A kick ends the call with what came before it.
      */
     private void play(Bot bot, List<String> lines, String world, Set<String> chat, StringBuilder out,
-                      Playtest playtest) throws Exception {
+                      Playtest playtest, Views views) throws Exception {
         String report;
         try {
-            if (playtest == null) {
-                report = bot.run(lines, world);
-            } else {
-                playtest.startTurn();
-                report = bot.run(lines, world, playtest::result);
-            }
+            playtest.startTurn();
+            report = bot.run(lines, world, result -> views.capture(playtest.result(result), result.screen()));
         } catch (IllegalArgumentException e) {
             throw new ToolException(e.getMessage());
         }
@@ -589,9 +668,7 @@ public final class PlayerTools implements AutoCloseable {
                             + (why != null ? ": " + why : "") + "\n").cut(cut(out))
                     .text(Budget.DEFAULT_CHARS - "error: ".length(), null, FEWER));
         }
-        if (playtest != null) {
-            playtest.finishTurn();
-        }
+        playtest.finishTurn();
     }
 
     /** {@code report} without the chat lines already in {@code shown}, which gains the rest. */
