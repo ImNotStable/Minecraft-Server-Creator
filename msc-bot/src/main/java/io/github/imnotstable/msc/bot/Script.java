@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 final class Script {
     static final String HELP = "goto x,y,z|x,z [sprint] [jump], walk x,y,z [sprint], forward ticks [sprint] [jump], jump, look yaw pitch, "
             + "lookat x,y,z, wait ticks, until chat|title|actionbar|sidebar|bossbar text|health<=N|near x,y,z [r]|dead "
-            + "[max ticks], use, use x,y,z, attack [type|name], interact [type|name], click slot|text, "
+            + "[max ticks], use, use x,y,z, attack [type|name] (bare: the nearest entity in reach, not your fellow test players; attack player for PvP), interact [type|name], click slot|text, "
             + "slot 1-9, say text, /command, tp x,y,z, entities, inventory, hud, view, close";
     /** How far from the eyes to an entity's middle attack and interact look, as before: hitbox reach is about 3. */
     private static final double REACH = 4.5;

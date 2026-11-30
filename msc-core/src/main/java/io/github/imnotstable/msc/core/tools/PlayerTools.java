@@ -93,7 +93,7 @@ public final class PlayerTools implements AutoCloseable {
                 Schema.of().opt("actions", "strings", "\"Ann: jump\" runs on bot Ann. goto x,y,z|forward ticks [sprint] "
                                 + "[jump], walk x,y,z (route), jump, look yaw pitch, lookat x,y,z, wait ticks, until chat|title|"
                                 + "actionbar|sidebar|bossbar text|health<=N|near x,y,z|dead, use "
-                                + "[x,y,z], attack|interact [type|name], click menu-slot|chat-text, slot 1-9, say text, "
+                                + "[x,y,z], attack [type] (bare: nearest entity, not your fellow test players; attack player for PvP)|interact [type|name], click menu-slot|chat-text, slot 1-9, say text, "
                                 + "/command, tp x,y,z, entities, inventory, hud, view (up to 4 images), close")
                         .opt("name", "string", "Bot of unnamed lines. Default MscTester")
                         .opt("join", "strings", "More bots")
@@ -291,6 +291,8 @@ public final class PlayerTools implements AutoCloseable {
                         : fresh(playing, gamemode)).append('\n');
                 playing.values().forEach(bot -> bot.startScript(stepNumber, true));
             }
+            Set<String> mates = live().values().stream().map(Bot::name).collect(java.util.stream.Collectors.toSet());
+            playing.values().forEach(bot -> bot.fellows(mates));
             // Block, item and score objectives already met count only if this run changes them (ADR 0132).
             List<GameObjectives.Probe> probes = proxy ? List.of()
                     : playing.values().stream().map(bot -> probe(bot, world)).toList();

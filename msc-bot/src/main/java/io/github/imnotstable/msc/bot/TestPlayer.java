@@ -138,6 +138,8 @@ public final class TestPlayer implements Bot {
     private final java.util.ArrayDeque<String> events = new java.util.ArrayDeque<>();
     private long droppedEvents;
     private final Map<Integer, Tracked> entities = new ConcurrentHashMap<>();
+    /** Lower-case names of the session's test players: a bare attack, use-on-entity or look passes them by. */
+    private volatile Set<String> fellows = Set.of();
     /** Player names by profile id, from the tab list, so a player-shaped NPC has its name. */
     private final Map<java.util.UUID, String> profiles = new ConcurrentHashMap<>();
     /** The newest clickable chat parts, newest last. */
@@ -1067,7 +1069,15 @@ public final class TestPlayer implements Bot {
                 + Math.pow(t.y() + 0.9 - body.y - 1.62, 2) + Math.pow(t.z() - body.z, 2)));
     }
 
-    /** Turn toward the nearest matching entity within reach of the eyes; null when none. */
+    @Override
+    public void fellows(Set<String> names) {
+        fellows = names.stream().map(n -> n.toLowerCase(java.util.Locale.ROOT)).collect(java.util.stream.Collectors.toSet());
+    }
+
+    /**
+     * Turn toward the nearest matching entity within reach of the eyes; null when none. With no type, the session's
+     * other test players do not count; {@code player} or a name still picks them.
+     */
     private Map.Entry<Integer, Tracked> faceNearest(String type, double reach) {
         double ex = body.x;
         double ey = body.y + 1.62;
@@ -1077,7 +1087,9 @@ public final class TestPlayer implements Bot {
         for (Map.Entry<Integer, Tracked> e : entities.entrySet()) {
             Tracked t = e.getValue();
             double d = Math.sqrt(Math.pow(t.x() - ex, 2) + Math.pow(t.y() + 0.9 - ey, 2) + Math.pow(t.z() - ez, 2));
-            if (e.getKey() != entityId && d <= bestD && t.matches(type)) {
+            if (e.getKey() != entityId && d <= bestD && t.matches(type)
+                    && !(type == null && "player".equals(t.type()) && t.name() != null
+                            && fellows.contains(t.name().toLowerCase(java.util.Locale.ROOT)))) {
                 best = e;
                 bestD = d;
             }

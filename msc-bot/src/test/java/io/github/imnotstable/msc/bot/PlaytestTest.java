@@ -83,6 +83,20 @@ class PlaytestTest {
     }
 
     @Test
+    void aBareAttackSkipsFellowTestPlayersButAttackPlayerHitsThem() {
+        GameProfile mate = new GameProfile(UUID.randomUUID(), "Ann");
+        p.receive(new ClientboundPlayerInfoUpdatePacket(EnumSet.of(PlayerListEntryAction.ADD_PLAYER),
+                new PlayerListEntry[] {new PlayerListEntry(mate.getId(), mate, false, 0, GameMode.SURVIVAL, null,
+                        false, 0, null, 0, null, null)}));
+        p.receive(new ClientboundAddEntityPacket(50, mate.getId(), EntityType.PLAYER, 0.5, 1, 1.5, 0, 0, 0));
+        p.receive(new ClientboundAddEntityPacket(51, UUID.randomUUID(), EntityType.ZOMBIE, 0.5, 1, 3.5, 0, 0, 0));
+        assertThat(p.attackNearest(null, 4.5)).startsWith("player \"Ann\""); // not told who the fellows are yet
+        p.fellows(java.util.Set.of("Ann"));
+        assertThat(p.attackNearest(null, 4.5)).startsWith("zombie");
+        assertThat(p.attackNearest("player", 4.5)).startsWith("player \"Ann\"");
+    }
+
+    @Test
     void aChatButtonRunsItsCommand() {
         p.receive(new ClientboundSystemChatPacket(Component.text("Old Miner: Buy a pick? ")
                 .append(Component.text("[Yes]").clickEvent(ClickEvent.runCommand("/npcchoice 1 yes")))

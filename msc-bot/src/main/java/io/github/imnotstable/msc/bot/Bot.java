@@ -57,6 +57,10 @@ public interface Bot extends AutoCloseable {
     default void startScript(AtomicInteger stepNumber, boolean joinedThisCall) {
     }
 
+    /** The names of every test player of this session, this one included: a bare attack or look skips them. */
+    default void fellows(Set<String> names) {
+    }
+
     /** Ends the cue window and releases its history. */
     default void endScript() {
     }
