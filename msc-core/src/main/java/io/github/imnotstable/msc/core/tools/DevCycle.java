@@ -159,7 +159,7 @@ final class DevCycle {
         } else if (!rest.deployed() && server.running() && playtests) {
             // The jar is unchanged and the server runs: a world edit since the last replay can still break a route (#111).
             if (world.editsApplied() != replayedAtEdits) {
-                replayPlaytests(project, out, jar.jar() != null && players.playedSinceStart());
+                replayPlaytests(project, out, players.playedSinceStart());
             } else if (!Playtest.files(project).isEmpty()) {
                 out.add("\nno code or world change since the last replay");
             }
@@ -181,7 +181,7 @@ final class DevCycle {
         }
         if (alreadyPlayed && failed) {
             out.add("\nthis server was already played since its start (game state kept, e.g. a latched gate): "
-                    + "dev_cycle restart:true replays on a fresh one");
+                    + "dev_cycle restart:true replays on a fresh one (Minestom loses unsaved builds: structure_save first)");
         }
     }
 

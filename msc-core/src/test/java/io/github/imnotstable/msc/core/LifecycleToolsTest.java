@@ -456,7 +456,7 @@ class LifecycleToolsTest {
         h.ok("player_test", "actions", "wait 1", "leave", true);
 
         String hint = "this server was already played since its start (game state kept, e.g. a latched gate): "
-                + "dev_cycle restart:true replays on a fresh one";
+                + "dev_cycle restart:true replays on a fresh one (Minestom loses unsaved builds: structure_save first)";
         String failedStep = "playtest route: step 1 \"until title Missing\": not seen in 1200 ticks";
         assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged", failedStep, hint);
 
