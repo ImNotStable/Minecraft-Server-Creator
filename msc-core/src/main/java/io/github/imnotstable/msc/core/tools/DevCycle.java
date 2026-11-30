@@ -136,12 +136,15 @@ final class DevCycle {
         // One budget (#473): the time line is kept last, the test output and the startup log share what is left.
         String results = checked.ok() ? null : testResults(project, checkStarted);
         boolean started = restart && !server.log().since(logMark).isEmpty();
-        out.add(rest.parts());
+        out.add(rest.status());
         if (checked.ok()) {
             out.add("\n" + testSummary(project, checkStarted));
         }
-        if (rest.restarted() && playtests) {
-            replayPlaytests(project, out);
+        if (rest.startup() != null) {
+            out.add("\n").add(rest.startup().parts());
+            if (rest.startup().result().ready() && playtests) {
+                replayPlaytests(project, out);
+            }
         }
         return out.text(maxChars, time.line(), hint(maxChars, results, started));
     }
@@ -375,8 +378,8 @@ final class DevCycle {
                                       boolean restart, Timings time) throws IOException, InterruptedException {
         // Every way that leaves a running server running sends it a changed pack, whatever happens to the jar (#690).
         if (build.jar() == null) {
-            return Deployed.not(new Budget.Parts().add("build ok in " + LogText.seconds(build.millis()) + " but no jar in " + project.resolve("build/libs")
-                    + "; nothing deployed" + (server.running() ? run.packIfChanged() : "")));
+            return new Deployed("build ok in " + LogText.seconds(build.millis()) + " but no jar in " + project.resolve("build/libs")
+                    + "; nothing deployed" + (server.running() ? run.packIfChanged() : ""), false, null);
         }
         Path target = OutputFile.check(target(platform, build.jar(), project), "deploy target");
         Path libs = config.serverDir().resolve("libs");
@@ -410,10 +413,10 @@ final class DevCycle {
             } catch (IOException e) {
                 // Best effort: the next dev_cycle that deploys sweeps again, as a step that reports a failure.
             }
-            return Deployed.not(new Budget.Parts().add(out.append("build ok in ").append(LogText.seconds(build.millis()))
+            return new Deployed(out.append("build ok in ").append(LogText.seconds(build.millis()))
                     .append(", jar unchanged: ").append(shown)
                     .append(" kept, server not restarted (server_stop then server_start restarts it)")
-                    .append(run.packIfChanged()).toString()));
+                    .append(run.packIfChanged()).toString(), false, null);
         }
         Steps steps = new Steps("dev_cycle").then(STOP_LEFTOVER);
         boolean stopping = wasRunning && restart;
@@ -516,28 +519,24 @@ final class DevCycle {
             out.append('\n').append(LoaderInstaller.removedLine(claimed[0], "the project's jar replaces it").strip());
         }
         if (!restart) {
-            return new Deployed(new Budget.Parts().add(out.append(wasRunning
-                    ? "; server still running the old jar until restarted" + run.packIfChanged() : "").toString()), true, false);
+            return new Deployed(out.append(wasRunning
+                    ? "; server still running the old jar until restarted" + run.packIfChanged() : "").toString(), true, null);
         }
         if (server.serverJar() == null && config.serverCommand() == null) {
-            return new Deployed(new Budget.Parts().add(
+            return new Deployed(
                     out.append("\nserver not set up, so nothing was started. Run server_setup, then ")
-                            .append(WorkspaceProjects.devCycle(config, project)).append(".").toString()), true, false);
+                            .append(WorkspaceProjects.devCycle(config, project)).append(".").toString(), true, null);
         }
         ServerRun.Report report = run.startAndReport(steps, false, 180);
         time.add("start", report.result().millis());
         if (report.result().agentMillis() >= 0) {
             time.add("agent", report.result().agentMillis());
         }
-        return new Deployed(new Budget.Parts().add(out.append('\n').toString()).add(report.parts()),
-                true, report.result().ready());
+        return new Deployed(out.toString(), true, report);
     }
 
     /** What the deploy step says, and whether it deployed the built jar (not when there was none or it was unchanged). */
-    private record Deployed(Budget.Parts parts, boolean deployed, boolean restarted) {
-        static Deployed not(Budget.Parts parts) {
-            return new Deployed(parts, false, false);
-        }
+    private record Deployed(String status, boolean deployed, ServerRun.Report startup) {
     }
 
     private Path server() {
