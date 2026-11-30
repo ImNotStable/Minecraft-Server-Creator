@@ -40,7 +40,7 @@ import javax.xml.stream.XMLStreamException;
  * {@code dev_cycle}: build, deploy, restart, report. The jar is built first ({@code mscJar}: only the jar, and on
  * Minestom a thin one with its dependencies in {@code libs/}); the tests
  * ({@code check}) then run in a second Gradle call while the server restarts, so their time is hidden behind the
- * start. A jar identical to the one the running server loaded keeps the server running. Each phase is timed.
+ * start. A jar identical to the one the running server loaded usually keeps the server running. Each phase is timed.
  */
 final class DevCycle {
     private static final Duration BUILD_TIMEOUT = Duration.ofMinutes(10);
@@ -93,6 +93,7 @@ final class DevCycle {
         // Checked first: the deploy would replace the jars under another live session's server (ADR 0037).
         server.checkNoOtherSession();
         boolean restart = args.bool("restart", true);
+        boolean forceRestart = restart && args.has("restart");
         boolean playtests = args.bool("playtests", true);
         Timings time = new Timings();
         checkServed(project);
@@ -122,7 +123,7 @@ final class DevCycle {
         Deployed rest;
         ProjectBuilder.BuildResult checked;
         try {
-            rest = deployAndRestart(project, platform, jar, restart, time);
+            rest = deployAndRestart(project, platform, jar, restart, forceRestart, time);
             checked = await(tests.result());
         } finally {
             // On any early end (a failed deploy, an interrupt while waiting for the tests) stop the tests for real:
@@ -153,12 +154,12 @@ final class DevCycle {
         if (rest.startup() != null) {
             out.add("\n").add(rest.startup().parts());
             if (rest.startup().result().ready() && playtests) {
-                replayPlaytests(project, out);
+                replayPlaytests(project, out, false);
             }
         } else if (!rest.deployed() && server.running() && playtests) {
             // The jar is unchanged and the server runs: a world edit since the last replay can still break a route (#111).
             if (world.editsApplied() != replayedAtEdits) {
-                replayPlaytests(project, out);
+                replayPlaytests(project, out, players.playedSinceStart());
             } else if (!Playtest.files(project).isEmpty()) {
                 out.add("\nno code or world change since the last replay");
             }
@@ -166,14 +167,21 @@ final class DevCycle {
         return out.text(maxChars, time.line(), hint(maxChars, results, started));
     }
 
-    private void replayPlaytests(Path project, Budget.Parts out) throws InterruptedException {
+    private void replayPlaytests(Path project, Budget.Parts out, boolean alreadyPlayed) throws InterruptedException {
         replayedAtEdits = world.editsApplied();
+        boolean failed = false;
         try {
             for (Path file : Playtest.files(project)) {
-                out.add("\n" + players.runSaved(file));
+                PlayerTools.SavedRun replay = players.runSaved(file);
+                out.add("\n" + replay.summary());
+                failed |= replay.failed();
             }
         } catch (IOException | ToolException e) {
             out.add("\nplaytests: " + Steps.reason(e));
+        }
+        if (alreadyPlayed && failed) {
+            out.add("\nthis server was already played since its start (game state kept, e.g. a latched gate): "
+                    + "dev_cycle restart:true replays on a fresh one (Minestom loses unsaved builds: structure_save first)");
         }
     }
 
@@ -393,7 +401,8 @@ final class DevCycle {
      * jar working), mirror libs/, record the deploy, remember the platform, then the start's own steps.
      */
     private Deployed deployAndRestart(Path project, Platform platform, ProjectBuilder.BuildResult build,
-                                      boolean restart, Timings time) throws IOException, InterruptedException {
+                                      boolean restart, boolean forceRestart, Timings time)
+            throws IOException, InterruptedException {
         // Every way that leaves a running server running sends it a changed pack, whatever happens to the jar (#690).
         if (build.jar() == null) {
             return new Deployed("build ok in " + LogText.seconds(build.millis()) + " but no jar in " + project.resolve("build/libs")
@@ -426,14 +435,26 @@ final class DevCycle {
         List<String> structures = jarLoaded ? changedStructures(config.workspace(), server.startedAt()) : List.of();
         if (jarLoaded && structures.isEmpty()
                 && (build.libs() == null || mirror(build.libs(), libs, server(), true) == 0)) {
+            String kept = "build ok in " + LogText.seconds(build.millis()) + ", jar unchanged: " + shown + " kept";
+            if (forceRestart) {
+                Steps steps = new Steps("dev_cycle").then(STOP);
+                ServerRun.plan(steps);
+                String lost = run.lostBuilds();
+                if (lost != null) {
+                    out.append(lost).append('\n');
+                }
+                stopForCycle(steps, time);
+                ServerRun.Report startup = startForCycle(steps, time, true);
+                return new Deployed(out.append(kept)
+                        .append(startup.result().ready() ? ", server restarted" : ", restart attempted").toString(),
+                        false, startup);
+            }
             try {
                 ScanFolders.sweep(server(), ScanFolders.all(server()));
             } catch (IOException e) {
                 // Best effort: the next dev_cycle that deploys sweeps again, as a step that reports a failure.
             }
-            return new Deployed(out.append("build ok in ").append(LogText.seconds(build.millis()))
-                    .append(", jar unchanged: ").append(shown)
-                    .append(" kept, server not restarted (server_stop then server_start restarts it)")
+            return new Deployed(out.append(kept).append(", server not restarted (server_stop then server_start restarts it)")
                     .append(run.packIfChanged()).toString(), false, null);
         }
         Steps steps = new Steps("dev_cycle").then(STOP_LEFTOVER);
@@ -483,9 +504,7 @@ final class DevCycle {
                     .append(String.join(", ", structures)).append(')');
         }
         if (stopping) {
-            t = System.nanoTime();
-            steps.run(STOP, () -> run.end(true, false).own());
-            time.add("stop", millisSince(t));
+            stopForCycle(steps, time);
         }
         // Before deploying: a leftover aside copy of a jar is a second copy of the mod on Quilt (#417).
         List<Path> swept = new ArrayList<>();
@@ -545,12 +564,23 @@ final class DevCycle {
                     out.append("\nserver not set up, so nothing was started. Run server_setup, then ")
                             .append(WorkspaceProjects.devCycle(config, project)).append(".").toString(), true, null);
         }
-        ServerRun.Report report = run.startAndReport(steps, false, 180);
+        return new Deployed(out.toString(), true, startForCycle(steps, time, false));
+    }
+
+    private void stopForCycle(Steps steps, Timings time) throws InterruptedException {
+        long t = System.nanoTime();
+        steps.run(STOP, () -> run.end(true, false).own());
+        time.add("stop", millisSince(t));
+    }
+
+    private ServerRun.Report startForCycle(Steps steps, Timings time, boolean sweep)
+            throws IOException, InterruptedException {
+        ServerRun.Report report = run.startAndReport(steps, sweep, 180);
         time.add("start", report.result().millis());
         if (report.result().agentMillis() >= 0) {
             time.add("agent", report.result().agentMillis());
         }
-        return new Deployed(out.toString(), true, report);
+        return report;
     }
 
     /** What the deploy step says, and whether it deployed the built jar (not when there was none or it was unchanged). */

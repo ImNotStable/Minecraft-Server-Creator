@@ -34,6 +34,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -82,6 +83,7 @@ public final class PlayerTools implements AutoCloseable {
     private boolean closed;
     /** One PlayerTools instance owns one workspace session. */
     private boolean objectivesNudgeShown;
+    private Instant playedLaunch;
     private static final String OBJECTIVES_NUDGE = "no game objectives declared: msc_status objectives=\"name: check\" "
             + "lets each run and dev_cycle say what a bot has reached (guide=game)";
     private final WorldRenderer renderer;
@@ -166,15 +168,24 @@ public final class PlayerTools implements AutoCloseable {
         }
     }
 
-    synchronized String runSaved(Path file) throws InterruptedException {
+    synchronized boolean playedSinceStart() {
+        return playedLaunch != null && playedLaunch.equals(server.startedAt());
+    }
+
+    record SavedRun(String summary, boolean failed) {
+    }
+
+    synchronized SavedRun runSaved(Path file) throws InterruptedException {
         long start = System.nanoTime();
         Playtest playtest = null;
         String result;
+        boolean failed;
         try {
             List<String> actions = Playtest.read(file);
             playtest = new Playtest(actions);
             runActions(actions, List.of(), DEFAULT_BOT, null, true, true, true, playtest, false);
             result = playtest.failure();
+            failed = result != null;
             if (result == null) {
                 result = "ok (" + actions.size() + (actions.size() == 1 ? " step, " : " steps, ")
                         + LogText.seconds((System.nanoTime() - start) / 1_000_000)
@@ -184,8 +195,9 @@ public final class PlayerTools implements AutoCloseable {
             throw e;
         } catch (Exception e) {
             result = playtest == null ? Steps.reason(e) : playtest.refused(Steps.reason(e));
+            failed = true;
         }
-        return Playtest.summary(file, result);
+        return new SavedRun(Playtest.summary(file, result), failed);
     }
 
     private RunReport runActions(List<String> actions, List<String> join, String name, String gamemode,
@@ -274,6 +286,7 @@ public final class PlayerTools implements AutoCloseable {
         Map<String, Bot> playing = new LinkedHashMap<>();
         AtomicInteger stepNumber = new AtomicInteger();
         Set<Integer> unconfirmedPorts = new LinkedHashSet<>();
+        Instant launch = server.startedAt();
         try {
             for (Map.Entry<String, String> b : bots.entrySet()) {
                 Bot bot = live.get(b.getKey());
@@ -294,6 +307,7 @@ public final class PlayerTools implements AutoCloseable {
                     bot.clearSeen(); // seen objectives count this call's screens, a new bot's join included
                 }
                 playing.put(b.getKey(), bot);
+                playedLaunch = launch;
                 if (!fresh) {
                     bot.startScript(stepNumber, joinedThisCall);
                 }
