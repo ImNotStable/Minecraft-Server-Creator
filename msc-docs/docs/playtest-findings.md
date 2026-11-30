@@ -20,6 +20,10 @@ Earlier playtests were triaged against main on 2026-11-30.
   count as roof (A4); `dev_cycle` skips saved-playtest replay when the jar is unchanged and `replay=` adds a stray `MscTester`
   (A5); a foreign process on port 25565 is not named (A6); a `dev_cycle` with an unchanged jar still reopens reached objectives,
   and the static walk check cannot know the plates open the gate (A7); the flat dev world spawns hostile mobs that kill bots (A8).
+- Mossmere (Minestom, 2026-11-30), see its section: `player_test` joins port 25565 only and joined a foreign server without a
+  warning when the project's server ran on 25566 (M1); the held-port advice says `set server-port` on Minestom and differs
+  between `dev_cycle` calls (M2); `bare base` stayed at 76% after the edits the review names (M3); `msc_status` refuses `plan`
+  and `objectives` in one call (M4); `blend` overwrites earlier detail without saying so (M5).
 
 ## Where the time went
 
@@ -537,3 +541,107 @@ and why (118). A replay after a rebuild found the path blocked and named the exa
 **Not checked.** How it looks in a real client; the gate with real players (plate release, a slow second player); a Minestom
 project (see top) and the Minestom-only probes; per-call timestamps (the transcript has none, so tool time comes from MSC's
 log). `MSC_CLIENT_JAR` was unset (no 26.x client jar on this PC).
+
+## Playtest: Mossmere on Minestom (2026-11-30)
+
+**The run was blocked at the playthrough.** `project_scaffold` took `template=minestom-server`; Minestom needs no EULA and none
+was accepted. A `java.exe` left over from an earlier Emberfall run (PID 40676, started 22:46 the night before) held port 25565
+on Flux, so the tester moved its own server to 25566. `player_test` has no port parameter and joined 25565, the Emberfall
+server, without a word. Every walk failed against Emberfall's world, one bot was killed by its mobs, the save was refused and
+no objective was reachable. The three views show Emberfall. The build, the reviews and the dev loop were exercised; the
+gate puzzle, the saved route and every replay probe were not. The held port was real and was not staged. The process was not
+stopped (it is not MSC's to kill), so a rerun needs it stopped first.
+
+Claude Code with Sonnet 5.5 ran on Flux against MSC installed from Gitea main
+`884844ef9e9b310333e329fdd94d495b3050302c`, which holds #227 (and #228, #229). The tester started in a folder that held only
+`notes.txt` (the task text, probe p74), with the user's own plugins and hooks active, and `--dangerously-skip-permissions`.
+The transcript was written beside the folder. Only `installMsc` was run on this PC. Line numbers below are the transcript
+line of the tool result.
+
+| Measure | Mossmere |
+|---|---|
+| Start to finish | 4 min 27 s (267 s wall; the CLI reports 262.4 s over 58 turns, cost $0.88) |
+| MSC calls | 42 in MSC's own log (57 tool calls in all, with 12 Bash, 2 ToolSearch, 1 Write). Top six: 11 `build_batch`, 8 `msc_status`, 5 `dev_cycle`, 5 `world_summary`, 3 `world_heightmap`, 3 `world_render` |
+| Errors and refusals | 1 tool error (35: `plan and objectives go in separate calls`), 0 permission refusals, 1 refused playtest save (267), 2 `dev_cycle` that exited at startup on the held port (38, 62) |
+| Tool time | 48.9 s in MSC's log: `dev_cycle` 24.3 s, `player_test` 19.8 s, `build_batch` 3.9 s. Slowest: `player_test` 19.8 s, `dev_cycle` 11.7 s (first build, 38), 3.4 s, 3.3 s |
+| Result text | 57,187 chars in all 57 results. `player_test`: one call, 4,730 chars (MSC log; 3 images, 591 image tokens). Largest results: `Bash` 6,629 (21) and 5,859 (18), `msc_status guide=game` 5,911 (22), `player_test` 4,730 (267) |
+| Building and textures | 11 `build_batch` calls (1 dry run, 10 edits e1 to e10, e2 undone with `build_undo`); the first edit placed 23,172 blocks (terrain), later ones changed 5,046, 4,253, 4,199, 263, 26, 163, 58, 57 and 28. 0 `texture` calls |
+| Dev cycles | 5, 2 red on the held port (38, 62), 3 green builds (70, 245, 254) with `tests: none in src/test`; 245 and 254 ended on `1 review still failing` |
+
+**What worked.** From a folder holding `notes.txt` the scaffold made `mossmere/` with the note "the workspace holds other
+files: notes.txt" and no refusal (16). `server_stop` and the first `dev_cycle` named the process on the port (PID 40676, java.exe,
+started 22:46, "not an MSC server") instead of saying only "already in use" (38, 48). A `decorate on=edge` that placed nothing
+now says why: `no indoor floor beside a wall in its box (edge and corner are for rooms; a roof rim is a fill walls or set)`, with
+the step number (181). The world review separated roof from base: `speckled roof 0%` with moss and candles on the roof edges and
+`shaped roof` rising 0%, 63%, 72% as the tester added stairs (198, 206, 230). A second review with no real change said
+`SAME FINDINGS ... no number better. Do what the fix names` (230). `dev_cycle` on a Minestom stop said the build is gone and
+named `structure_save` and `Structures.place` with the min corner (245); the tester saved and placed the region. A repeat
+`dev_cycle` said `unchanged since your last dev_cycle` (254). The `player_test` damage run was one line, `health 20.0 -> 0.0
+in 10 hits over 9.0 s` (267).
+
+**Findings, worst first.** All Open.
+
+1. **M1. `player_test` joins port 25565 only, and joins a foreign server without a warning.** Tool `player_test` (267), after
+   `dev_cycle` (70) had started the project's server on 25566 ("agent connected"). The bots joined Emberfall; the only signs
+   were its title, sidebar and chat, and a spawn (3,-59,24) that differed from the objectives. All eight actions failed with
+   `no route: nobody can stand at 0,-60,-12` (Emberfall's coordinates), the save was refused, and the tester lost the
+   playthrough, the three views and the objectives (about 4 minutes, the whole point of the task). Fix area: `player_test`
+   joins the port the started server actually listens on (the agent link knows it), and refuses or warns when the server it
+   reached is not the one `dev_cycle` started.
+2. **M2. The held-port advice is wrong for Minestom and differs between two calls.** `dev_cycle` (38, 62), `server_stop`
+   (48). The first says `stop it yourself or set server-port`, but Minestom has no `server.properties` (the tester wrote one;
+   it was ignored, 59 to 62). The second says `server_stop stops a leftover server`, which `server_stop` had just said it
+   would not (48). The template's main class reads `SERVER_PORT`, which no message names. About 6 minutes and 3 `dev_cycle`
+   calls. Fix area: one fix line per platform; for Minestom, name the `SERVER_PORT` variable or the `server.start(...)` line,
+   and say that `player_test` must follow (M1).
+3. **M3. `bare base` stuck at 76% after the edit the review names.** `world_summary` (206, 215, 223, 230), `build_batch` (204,
+   213, 221, 228). Three rounds, including `trim ... at=base` and `decorate on=ground`, left it at 76% (the line named is the
+   plateau rim at y -41, x -4..9, z -14..0). The last call was `SAME FINDINGS` and the work was left not done (245, 254). About
+   8 minutes. Fix area: the bare-base classifier (which faces count when the base is a stepped plateau) and a fix line that
+   names the cells that still fail, not only the line.
+4. **M4. `msc_status` takes one of `plan`, `objectives`, ... per call.** `msc_status` (35). The tester sent plan and
+   objectives together; the refusal is clear and cost about 30 s. Small. Fix area: accept both, or say it in the tool
+   description.
+5. **M5. `blend` before paving wiped a plateau laid just before; the step does not say it overwrites.** `build_batch`, from
+   the tester's log only (not found again in the transcript). About 3 minutes, redone. Small. Fix area: one line in the step's
+   help.
+
+**Probe results.**
+
+| Probe | Result |
+|---|---|
+| p74 scaffold beside `notes.txt` | Works (16): project in `mossmere/`, one-line note, no refusal |
+| p68 roof check with candles and moss | Works (198, 206, 230): `speckled roof 0%`, `shaped roof` follows the stairs added |
+| p61 one `player_test`, three views | Rough (267): three images with `view N (step S, at x,y,z, yaw)` captions, but all three from one spot because every walk failed, and of Emberfall (M1) |
+| p69 `paint slope=` out of range | Not triggered: the tester sent `slope=48-90`, `32-48`, `30-90` (112, 118) |
+| p80 `until` after a cue already shown | Not triggered: `until title Gate open` ended `stopped: died` (267) |
+| p85 `save=` with misses | Works (267): `playtest not saved: step 1 ... no route`, naming the step and why |
+| p79 and p81 two-bot report | Partly (267): one block per bot, real ticks (338 and 4, not 0), 4,730 chars; on the wrong server |
+| p89 the already reached line | Not triggered: no objective reached |
+| p90 test counts in `dev_cycle` | Not triggered: no tests, `tests: none in src/test` (38, 70) |
+| p94 a step placing nothing | Works (181): names the step and the reason |
+| p83 speckle pairs | Not triggered |
+| p95 wait 13 guide note | Not triggered: no combat on this project's server |
+| p97 tool listing size | The transcript init (line 5) lists 113 tools in all; it does not report the MSC listing's size |
+| p101 fittings warning names `build_undo edit=<id>` | Not triggered: no weathering |
+| p100 `libs/stdlib/API.md` read whole | No: `grep` and one `sed -n 878,900p` (98, 100) |
+| p110 second `dev_cycle` after the objectives are reached | Not triggered: no objective was reached |
+| p111 build edit then `dev_cycle` replays | Not triggered: no saved route (the save was refused); 254 only shows `unchanged since your last dev_cycle` for reviews |
+| p112 dry-run notes with step lines | Not triggered: the one dry run (174) had no `decorate`, `outline` or `clump=`; the real run shows the note with its step (181) |
+| p113 `trim at=base` soil note | Not triggered: the box (203) stood on a stone-brick plateau, not a grass hill; no note, as expected |
+| p114 held port | Triggered by a real process, not staged: PID, name and start time named (38, 48); advice wrong for Minestom (M2) |
+| p116 damage fold | Works in part (267): `health 20.0 -> 0.0 in 10 hits over 9.0 s` is one line; `[death] death.attack.mob` shows the raw translation key |
+| p118 and A8 | Not triggered (Minestom spawns no mobs of its own; the mobs that killed Ann were Emberfall's) |
+| p120 unnamed `wait` joins no `MscTester` | Not triggered: every line in the script named its bot |
+| A1 `decorate on=edge` refusal | Works now (181): the reason says edge and corner are for rooms |
+| A2 `outline` on a one-layer box | Not triggered: no `outline` step |
+| A3 `clump=` with a single block | Not triggered |
+| A4 `trim at=base` over a hill | Not triggered (see p113) |
+| A5 saved route replay on an unchanged jar | Not triggered: no saved route |
+| A6 foreign process on 25565 | Works in part: named (38, 48), advice wrong (M2) |
+| A7 unchanged jar reopens objectives | Not triggered: no objective reached |
+
+**Not checked.** The gate puzzle with two bots, the saved playthrough and every replay probe (p110, p111, p120, A5, A7), the
+three views of the shrine, p89, p90 with tests, and how it looks in a real client. A rerun needs port 25565 free (PID 40676
+stopped by its owner) or M1 fixed. Per-call timestamps are in MSC's log only. `MSC_CLIENT_JAR` was unset and no 26.x client
+jar exists on this PC, so views used MSC's approximate renderer.
