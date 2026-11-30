@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -453,10 +454,25 @@ class FollowTheHintsTest {
             h.ok("msc_status");
             Files.createDirectories(ws.resolve(".msc/backups/b1"));
             Files.writeString(ws.resolve("notes.txt"), "mine");
+            assertThat(h.ok("project_scaffold", "name", "Arena", "template", "minestom-server"))
+                    .startsWith("created minestom-server project in " + ws.resolve("Arena")
+                            + " (the workspace holds other files: notes.txt); use project=Arena")
+                    .endsWith("\nnext: edit the code, then dev_cycle project=Arena");
+            assertThat(ws.resolve("Arena/build.gradle.kts")).isRegularFile();
+            // An existing non-empty <name>/ still refuses
             assertThat(h.error("project_scaffold", "name", "Arena", "template", "minestom-server"))
-                    .isEqualTo("error: " + ws + " already holds files that are not MSC's (notes.txt): give "
+                    .isEqualTo("error: " + ws + " already holds files that are not MSC's (Arena, notes.txt): give "
+                            + "dir=<new folder> to create the project beside them");
+            // dir= given and holding foreign files still refuses
+            assertThat(h.error("project_scaffold", "name", "Other", "template", "minestom-server", "dir", "."))
+                    .isEqualTo("error: " + ws + " already holds files that are not MSC's (Arena, notes.txt): give "
                             + "dir=<new folder> to create the project beside them");
             Files.delete(ws.resolve("notes.txt"));
+            try (Stream<Path> walk = Files.walk(ws.resolve("Arena"))) {
+                for (Path p : walk.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    Files.delete(p);
+                }
+            }
             assertThat(h.ok("project_scaffold", "name", "Arena", "template", "minestom-server"))
                     .endsWith("\nnext: edit the code, then dev_cycle");
             assertThat(ws.resolve("servers/dev/.msc-loader")).isRegularFile();

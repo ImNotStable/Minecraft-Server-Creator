@@ -42,7 +42,31 @@ final class Scaffold {
      */
     String run(Args args) throws IOException, InterruptedException {
         String name = args.str("name");
-        Path dir = OutputFile.checkFolder(args.path("dir", ".", config.inWorkspace()), "dir");
+        boolean dirGiven = args.has("dir");
+        Path requestedDir = OutputFile.checkFolder(args.path("dir", ".", config.inWorkspace()), "dir");
+        Path targetDir = requestedDir;
+        String foreignNotice = null;
+        if (!dirGiven && requestedDir.equals(config.workspace())) {
+            List<Path> foreign = WorkspaceProjects.notMsc(config, requestedDir);
+            if (!foreign.isEmpty()) {
+                Path subfolder = OutputFile.checkFolder(requestedDir.resolve(name), "dir");
+                if (Files.exists(subfolder) && Files.isDirectory(subfolder)) {
+                    try (Stream<Path> list = Files.list(subfolder)) {
+                        if (list.findAny().isPresent()) {
+                            String names = foreign.stream().limit(3).map(e -> e.getFileName().toString())
+                                    .collect(Collectors.joining(", ")) + (foreign.size() > 3 ? ", ..." : "");
+                            throw new ToolException(requestedDir + " already holds files that are not MSC's (" + names
+                                    + "): give dir=<new folder> to create the project beside them");
+                        }
+                    }
+                }
+                String names = foreign.stream().limit(3).map(e -> e.getFileName().toString())
+                        .collect(Collectors.joining(", ")) + (foreign.size() > 3 ? ", ..." : "");
+                foreignNotice = " (the workspace holds other files: " + names + "); use project=" + name;
+                targetDir = subfolder;
+            }
+        }
+        Path dir = targetDir;
         String template = args.str("template", Templates.PAPER_PLUGIN);
         if (!Templates.ids().contains(template)) {
             throw new ToolException("unknown template " + template + ". Available: " + String.join(", ", Templates.ids()));
@@ -97,8 +121,12 @@ final class Scaffold {
             steps.run(REMEMBER, () -> Platform.remember(config, Platform.of(platformId)));
         }
         StringBuilder out = new StringBuilder();
-        out.append("created ").append(template).append(" project in ").append(dir).append(" (")
-                .append(result.files().size()).append(" files)");
+        out.append("created ").append(template).append(" project in ").append(dir);
+        if (foreignNotice != null) {
+            out.append(foreignNotice);
+        } else {
+            out.append(" (").append(result.files().size()).append(" files)");
+        }
         // Only what the AI needs to find its way around; the template's pinned versions are in its build files.
         for (String key : List.of("projectId", "packageName", "version")) {
             if (result.values().containsKey(key)) {
