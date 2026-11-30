@@ -235,7 +235,7 @@ val repoCheckClasses = listOf("io.github.imnotstable.msc.core.DocumentedCommands
     "io.github.imnotstable.msc.core.RegexLiteralTest")
 val repoChecks = tasks.register<Test>("repoChecks") {
     description = "Runs the tests that scan the whole repository (documented commands, test-source reads, EULA writers, " +
-        "server.properties access, ADR index, the from-scratch rule, the Operator name guard, settings plugin pins)."
+        "server.properties access, ADR index, the from-scratch rule, the Operator name guard, settings plugin pins, guide names, regex literals)."
     group = "verification"
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
