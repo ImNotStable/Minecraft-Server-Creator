@@ -60,6 +60,10 @@ class TextureReviewTest {
 
         Texture noiseBlock = of(16, (x, y) -> 40 + 35 * rnd.nextInt(6));
         assertThat(names(noiseBlock, true)).contains("speckle");
+
+        java.util.Random rnd4 = new java.util.Random(42);
+        Texture fourTone = of(16, (x, y) -> 40 + 60 * rnd4.nextInt(4));
+        assertThat(names(fourTone, false)).contains("speckle");
     }
 
     @Test

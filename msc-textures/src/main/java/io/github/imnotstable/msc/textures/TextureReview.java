@@ -34,6 +34,8 @@ public final class TextureReview {
 
     /** Share of opaque pixels unlike all their neighbours above which a texture is speckled. */
     static final double SPECKLE = 0.30;
+    /** Shortest same-colour diagonal run that counts as a drawn stroke (3 let 4-colour noise pass; p77). */
+    static final int STROKE_RUN = 4;
     /** Share one colour may take of the opaque pixels. */
     static final double FLAT = 0.70;
     /** Spread of brightness (5th to 95th percentile, 0-255) below which a texture is mush at 16 px. */
@@ -112,7 +114,7 @@ public final class TextureReview {
     }
 
     /** Share of opaque pixels whose colour differs from every orthogonal neighbour inside the texture, not counting
-     *  pixels in a same-colour diagonal run of 3 or more (a drawn stroke). */
+     *  pixels in a same-colour diagonal run of {@link #STROKE_RUN} or more (a drawn stroke). */
     static double speckle(Texture t, int opaque) {
         int lone = 0;
         int[][] ortho = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -137,12 +139,12 @@ public final class TextureReview {
     private static boolean diagonalStroke(Texture t, int x, int y, int c) {
         // Runs along the (1, 1) axis
         int run1 = 1 + countRun(t, x, y, 1, 1, c) + countRun(t, x, y, -1, -1, c);
-        if (run1 >= 3) {
+        if (run1 >= STROKE_RUN) {
             return true;
         }
         // Runs along the (1, -1) axis
         int run2 = 1 + countRun(t, x, y, 1, -1, c) + countRun(t, x, y, -1, 1, c);
-        return run2 >= 3;
+        return run2 >= STROKE_RUN;
     }
 
     private static int countRun(Texture t, int x, int y, int dx, int dy, int c) {
