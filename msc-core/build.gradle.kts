@@ -230,10 +230,11 @@ val repoCheckClasses = listOf("io.github.imnotstable.msc.core.DocumentedCommands
     "io.github.imnotstable.msc.core.RepoInputsTest", "io.github.imnotstable.msc.core.EulaWritersTest",
     "io.github.imnotstable.msc.core.ServerPropertiesAccessTest", "io.github.imnotstable.msc.core.DecisionsIndexTest",
     "io.github.imnotstable.msc.core.DocumentedResultLinesTest", "io.github.imnotstable.msc.core.FromScratchTest",
-    "io.github.imnotstable.msc.core.LicenseNoticesTest", "io.github.imnotstable.msc.core.NoPersonalNameTest")
+    "io.github.imnotstable.msc.core.LicenseNoticesTest", "io.github.imnotstable.msc.core.NoPersonalNameTest",
+    "io.github.imnotstable.msc.core.PluginPinsTest")
 val repoChecks = tasks.register<Test>("repoChecks") {
     description = "Runs the tests that scan the whole repository (documented commands, test-source reads, EULA writers, " +
-        "server.properties access, ADR index, the from-scratch rule)."
+        "server.properties access, ADR index, the from-scratch rule, the Operator name guard, settings plugin pins)."
     group = "verification"
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
@@ -283,6 +284,9 @@ repoInputs.on(repoChecks).set("operatorName", rootProject.fileTree(rootDir) {
     exclude("**/build/**", "**/.gradle/**", "run/**", "*/run/**", "out/**", "*/out/**", "**/node_modules/**",
         "graphify-out/**", "**/graphify-out/**", "**/.git/**", "CLAUDE.local.md")
 })
+
+// PluginPinsTest: the settings plugin pins and the catalog versions they must equal.
+repoInputs.on(repoChecks).set("pluginPins", rootProject.files("settings.gradle.kts", "gradle/libs.versions.toml"))
 
 // DocumentedResultLinesTest: tools.md's result line counts, checked against real tool results (#419).
 repoInputs.on(repoChecks).set("toolDoc", rootProject.file("msc-docs/docs/tools.md"))
