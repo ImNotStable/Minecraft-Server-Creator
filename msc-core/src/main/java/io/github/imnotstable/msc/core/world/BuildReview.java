@@ -729,6 +729,9 @@ public final class BuildReview {
                 for (int y = r.max().y(); y > ground; y--) {
                     String b = name(grid, names, x, y, z);
                     if (b != null) {
+                        if (groundCover(b) || !b.equals("sea_lantern") && ROOF_DETAIL.matcher(b).find()) {
+                            continue; // plants and small detail on a roof (the detail pass asks for them): look beneath
+                        }
                         if (b.contains("leaves") || land[r.index(x, y, z)]) {
                             break; // a tree canopy (ADR 0071) or the ground (ADR 0075, 0082) is not a roof
                         }
@@ -973,6 +976,10 @@ public final class BuildReview {
         int i = grid.blocks()[grid.region().index(x, y, z)];
         return i < 0 ? null : names[i];
     }
+
+    /** Small detail seen through when finding a roof, by whole word so sea_lantern stays a block. */
+    private static final java.util.regex.Pattern ROOF_DETAIL =
+            java.util.regex.Pattern.compile("(^|_)(candle|torch|lantern|carpet|button|pressure_plate)(_|$)");
 
     /** Plants that cover ground: not leaves (canopies, hedges) or mossy stone (walls), which are built. */
     static boolean groundCover(String name) {

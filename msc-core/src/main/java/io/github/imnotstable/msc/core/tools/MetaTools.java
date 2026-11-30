@@ -80,21 +80,28 @@ public final class MetaTools {
                             .collect(java.util.stream.Collectors.joining(", ")));
         }
         List<String> pages = new java.util.ArrayList<>();
+        List<List<String>> pageNames = new java.util.ArrayList<>();
         StringBuilder current = new StringBuilder();
+        List<String> names = new java.util.ArrayList<>();
         for (String section : sections) {
             if (!current.isEmpty() && current.length() + 2 + section.length() > GUIDE_PAGE_CHARS) {
                 pages.add(current.toString());
+                pageNames.add(names);
                 current.setLength(0);
+                names = new java.util.ArrayList<>();
             }
             current.append(current.isEmpty() ? "" : "\n\n").append(section);
+            names.add(sectionName(section));
         }
         pages.add(current.toString());
+        pageNames.add(names);
         if (page > pages.size()) {
             throw new ToolException("the " + topic + " guide has " + pages.size() + (pages.size() == 1 ? " page" : " pages"));
         }
         String out = pages.get(page - 1);
         return page < pages.size()
-                ? out + "\n\n[page " + page + " of " + pages.size() + "; next: msc_status guide=" + topic + " page=" + (page + 1) + "]"
+                ? out + "\n\n[page " + page + " of " + pages.size() + "; next: msc_status guide=" + topic + " page=" + (page + 1) + " (has "
+                        + String.join(", ", pageNames.get(page)) + "), or section=<name> for one]"
                 : out;
     }
 
