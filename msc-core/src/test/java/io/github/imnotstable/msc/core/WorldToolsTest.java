@@ -463,6 +463,12 @@ class WorldToolsTest {
         String both = h.ok("world_summary", "region", "0,70,0 4,74,4; 10,70,0 14,74,4", "review", "true");
         assertThat(both).startsWith("## 0,70,0 4,74,4\nreview").contains("\n\n## 10,70,0 14,74,4\nreview");
         assertThat(h.error("world_summary", "region", "0,70,0 4,74,4; 10,70,0 14,74,4", "review", "true", "name", "x"))
-                .contains("name and why go with one region");
+                .contains("2 regions but 1 names: give one name per region, in order");
+        assertThat(h.error("world_summary", "region", "0,70,0 4,74,4; 10,70,0 14,74,4", "review", "true", "why", "x"))
+                .contains("why goes with a build's first review, one region per call");
+        String named = h.ok("world_summary", "region", "0,70,0 4,74,4; 10,70,0 14,74,4", "review", "true",
+                "name", "smithy; inn");
+        assertThat(named).contains("## 0,70,0 4,74,4\n").contains("\n\n## 10,70,0 14,74,4\n");
+        assertThat(h.ok("msc_status", "builds", true)).contains("smithy").contains("inn");
     }
 }

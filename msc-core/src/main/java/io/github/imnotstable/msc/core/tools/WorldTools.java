@@ -185,14 +185,21 @@ public final class WorldTools {
                     if (args.bool("review", false) && regions.contains(";")) {
                         // Several builds in one review call: Claude re-reads its whole context every turn, so a
                         // final sweep of ten buildings in ten calls cost ten re-reads (ADR 0123).
-                        if (args.has("name") || args.has("why")) {
-                            throw new ToolException("name and why go with one region; review named builds one by one");
+                        if (args.has("why")) {
+                            throw new ToolException("why goes with a build's first review, one region per call; re-reviews keep it");
+                        }
+                        String[] each = regions.split(";");
+                        String[] names = args.has("name") ? args.str("name").split(";", -1) : null;
+                        if (names != null && names.length != each.length) {
+                            throw new ToolException(each.length + " regions but " + names.length
+                                    + " names: give one name per region, in order");
                         }
                         StringBuilder all = new StringBuilder();
-                        for (String one : regions.split(";")) {
+                        for (int i = 0; i < each.length; i++) {
+                            String one = each[i];
                             Region r = Coords.region(world.world(args.str("world", null)), one.trim());
                             all.append(all.isEmpty() ? "" : "\n\n").append("## ").append(one.trim()).append('\n')
-                                    .append(review(config, world, r, null, null));
+                                    .append(review(config, world, r, names == null ? null : names[i].trim(), null));
                         }
                         return all.toString();
                     }
