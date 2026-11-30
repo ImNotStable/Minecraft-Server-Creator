@@ -9,7 +9,7 @@ guides: build/DETAIL PASS, build/PALETTE, atmosphere/MOVEMENT
 === -5499826488648208501
 review: 172 blocks, 8 types: stone_brick_stairs 26%, cracked_stone_bricks 11%, mossy_stone_bricks 11%, soul_lantern 11%
 detail blocks 47% (aim 12%+), flat wall faces 0% (aim under 45%), speckled faces 0% (aim under 20%), shaped roof 100%, speckled roof 0% (aim under 10%), lights 37
-plain wall tops 0% (aim under 60%), bare base 69% (aim under 50%), floor under a roof 0 with 46 furnishings, plants 19
+plain wall tops 0% (aim under 60%), bare base 64% (aim under 50%), floor under a roof 0 with 46 furnishings, plants 19
 atmosphere: 0 sounding and 0 moving blocks, 2 light kinds
 no number below the bar; now judge the render: silhouette, story, scale
 === -1664730908971460722

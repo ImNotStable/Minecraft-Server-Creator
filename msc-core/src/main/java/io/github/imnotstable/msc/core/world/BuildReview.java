@@ -180,7 +180,10 @@ public final class BuildReview {
                         for (int[] s : SIDES) {
                             // A dock post standing in water shows no base line to dress (ADR 0109).
                             if (grid.region().contains(x + s[0], y, z + s[1]) && name(grid, names, x + s[0], y, z + s[1]) == null
-                                    && !wet(grid, fluid, x + s[0], y, z + s[1])) {
+                                    && !wet(grid, fluid, x + s[0], y, z + s[1])
+                                    // A rim over a drop is not where the build meets the ground (proposal 125).
+                                    && !(r.contains(x + s[0], y - 1, z + s[1])
+                                    && name(grid, names, x + s[0], y - 1, z + s[1]) == null)) {
                                 base++;
                                 if (!shaped) {
                                     bareBase++;
