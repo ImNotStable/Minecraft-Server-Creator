@@ -47,6 +47,8 @@ public final class WorldService {
     private final OpenReviews reviews = new OpenReviews();
     /** The edits still applied, oldest first: each one's agent parts and the positions it set. */
     private final Map<String, Edit> edits = new LinkedHashMap<>();
+    /** Ids of {@link #edits} a structure_save has since saved whole: {@link #applied()} leaves them out (#59). */
+    private final java.util.Set<String> saved = new java.util.HashSet<>();
     /**
      * Held by every call that changes the world under an edit id, from its first read of the world to its last change
      * of {@link #edits}, so they run one at a time (ADR 0049). Never taken while this object's monitor is held.
@@ -601,6 +603,22 @@ public final class WorldService {
     /** Forget every edit id: after a world rollback, they name blocks of a world that is gone. */
     public synchronized void forgetEdits() {
         edits.clear();
+        saved.clear();
+    }
+
+    /**
+     * A structure_save of {@code region} wrote the blocks as they are now: the edits made so far that lie wholly inside
+     * it are saved, so a stop no longer says they are lost. Edits made after this call, or reaching outside, are not.
+     */
+    public synchronized void markSaved(Region region) {
+        forgetEnded();
+        for (Map.Entry<String, Edit> e : edits.entrySet()) {
+            Region r = e.getValue().where().box();
+            if (r.world().equals(region.world()) && region.contains(r.min().x(), r.min().y(), r.min().z())
+                    && region.contains(r.max().x(), r.max().y(), r.max().z())) {
+                saved.add(e.getKey());
+            }
+        }
     }
 
     /**
@@ -647,6 +665,7 @@ public final class WorldService {
      */
     private void forgetEnded() {
         edits.values().removeIf(e -> ended(e.run()));
+        saved.retainAll(edits.keySet());
     }
 
     /** The edits still applied in the server run going on now: their ids, positions set, and the box around them. */
@@ -660,6 +679,9 @@ public final class WorldService {
         long blocks = 0;
         Region box = null;
         for (Map.Entry<String, Edit> e : edits.entrySet()) {
+            if (saved.contains(e.getKey())) {
+                continue;
+            }
             Region r = e.getValue().where().box();
             ids.add(e.getKey());
             blocks += e.getValue().where().cells().cardinality();
