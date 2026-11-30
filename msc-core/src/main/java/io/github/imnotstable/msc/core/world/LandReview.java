@@ -98,12 +98,14 @@ public final class LandReview {
             for (int i = 0; i < top.length; i++) {
                 rgb[i] = top[i] == null ? -1 : BlockColors.top(top[i]);
             }
-            int speckledPct = pct(speckled(rgb, sx, sz), groundColumns);
+            java.util.Map<String, int[]> pairs = new java.util.TreeMap<>();
+            int speckledPct = pct(speckled(rgb, sx, sz, (i, nb) -> pairs.computeIfAbsent(top[i] + " in " + top[nb],
+                    k -> new int[] {0, r.min().x() + i % sx, topY[i], r.min().z() + i / sx})[0]++), groundColumns);
             parts.add(String.format(Locale.ROOT, "speckled ground %d%% (aim under %d%%)", speckledPct,
                     BuildReview.MAX_SPECKLED_ROOF));
             if (speckledPct > BuildReview.MAX_SPECKLED_ROOF) {
                 fixes.add("speckled ground: " + speckledPct + "% of the ground is a single block among clashing "
-                        + "neighbours (snow on stone, magma in blackstone); lay ground in patches with soft edges "
+                        + "neighbours, mostly " + worstPairs(pairs) + "; lay ground in patches with soft edges "
                         + "(scatter clump=, terrain top=) and mix only near tones within a patch");
             }
         }
@@ -137,6 +139,19 @@ public final class LandReview {
      * least three of their judged neighbours: a lone block in a random mix, not the edge of a patch (ADR 0071, 0078).
      */
     static int speckled(int[] rgb, int sx, int sz) {
+        return speckled(rgb, sx, sz, (i, nb) -> { });
+    }
+
+    /** The 3 most common clashes as "gravel in coarse_dirt (41, e.g. 3,-59,12)": the block, its neighbour, count, one spot. */
+    private static String worstPairs(java.util.Map<String, int[]> pairs) {
+        return pairs.entrySet().stream().sorted((a, b) -> b.getValue()[0] - a.getValue()[0]).limit(3)
+                .map(e -> e.getKey() + " (" + e.getValue()[0] + ", e.g. " + e.getValue()[1] + "," + e.getValue()[2] + ","
+                        + e.getValue()[3] + ")")
+                .collect(java.util.stream.Collectors.joining(", "));
+    }
+
+    /** The same, telling {@code hit} each speckled cell's index and the index of its first clashing neighbour. */
+    static int speckled(int[] rgb, int sx, int sz, java.util.function.BiConsumer<Integer, Integer> hit) {
         int n = 0;
         for (int z = 0; z < sz; z++) {
             for (int x = 0; x < sx; x++) {
@@ -145,15 +160,20 @@ public final class LandReview {
                     continue;
                 }
                 int clashing = 0;
+                int first = -1;
                 for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
                     int nx = x + d[0];
                     int nz = z + d[1];
                     if (nx >= 0 && nz >= 0 && nx < sx && nz < sz && rgb[nz * sx + nx] >= 0
                             && BuildReview.distance(self, rgb[nz * sx + nx]) > BuildReview.CLASH) {
+                        first = first < 0 ? nz * sx + nx : first;
                         clashing++;
                     }
                 }
-                n += clashing >= 3 ? 1 : 0;
+                if (clashing >= 3) {
+                    n++;
+                    hit.accept(z * sx + x, first);
+                }
             }
         }
         return n;
