@@ -27,8 +27,8 @@ class ViewCaptionTest {
     }
 
     @Test
-    void viewCaptionMentionsBlocksAndSignsReadAtEnd() {
-        assertThat(PlayerTools.VIEW_CAPTION).contains("blocks and signs as at the end of this call");
+    void sharedViewCaptionDescribesTrackedEntities() {
+        assertThat(PlayerTools.VIEW_CAPTION).contains("entities this client saw at each view step");
     }
 
     @ParameterizedTest

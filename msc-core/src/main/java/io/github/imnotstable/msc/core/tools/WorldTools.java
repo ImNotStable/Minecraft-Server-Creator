@@ -105,10 +105,11 @@ public final class WorldTools {
                 args -> world.slice(Coords.region(world.world(args.str("world", null)), args.str("region")),
                         args.bool("states", false), args.bool("data", false), Budget.of(args)));
         registry.add("world_heightmap", "Surface height per column, as a compact grid.",
-                Schema.of().req("area", "string", "Corners: \"x1,z1 x2,z2\"").opt("world", "string", WORLD)
+                Schema.of().req("region", "string", "Corners: 2D or 3D (y ignored)")
+                        .opt("world", "string", WORLD)
                         .range("step", 1, 16, "One cell per step x step columns, the highest. Default 1")
                         .maxChars(),
-                args -> world.heightmap(Coords.area(world.world(args.str("world", null)), args.str("area")),
+                args -> world.heightmap(Coords.area(world.world(args.str("world", null)), args.str("region")),
                         args.integer("step", 1), Budget.of(args)));
         WorldRenderer renderer = renderer(config);
         registry.addImage("world_render",

@@ -2,7 +2,6 @@ package io.github.imnotstable.msc.bot;
 
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
 
 /**
  * A joined test player. The core only talks to this interface, because a bot for an older protocol version is a
@@ -20,8 +19,18 @@ public interface Bot extends AutoCloseable {
     /** Run script lines and report what happened, one line per step plus what the server said. */
     String run(List<String> lines, String world) throws InterruptedException;
 
-    /** Also reports each step's result, in order and without chat or other server events. */
-    default String run(List<String> lines, String world, Consumer<String> result) throws InterruptedException {
+    /** One action's outcome, with a screen when the action was a view. */
+    record StepResult(String text, boolean ok, Screen screen) {
+    }
+
+    @FunctionalInterface
+    interface StepListener<E extends Exception> {
+        void accept(StepResult result) throws E;
+    }
+
+    /** Reports each finished step before starting the next one, without chat or other server events. */
+    default <E extends Exception> String run(List<String> lines, String world, StepListener<E> result)
+            throws InterruptedException, E {
         return run(lines, world);
     }
 
@@ -54,11 +63,6 @@ public interface Bot extends AutoCloseable {
     /** The world spawn the server sent, as "x,y,z dimension", or null before it came or for a bot that does not keep it. */
     default String worldSpawn() {
         return null;
-    }
-
-    /** What each {@code view} step of the last {@link #run} saw, in order (ADR 0152). Empty for a bot without it. */
-    default List<Screen> views() {
-        return List.of();
     }
 
     @Override
