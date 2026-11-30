@@ -3,6 +3,9 @@
 Read `CLAUDE.md` in this folder first and follow all of it: it is the project's rule file for every agent. This file
 only adds what Claude Code gets from its plugins and hooks and you do not.
 
+- **Area rules.** Claude Code loads `.claude/rules/<area>.md` when it opens a matching file; you do not. Before editing an
+  area, read the matching rule file (adr, build, tests, from-scratch, agents, claude-setup).
+- **Gradle output.** Claude Code's hook adds `-q`; you add it yourself, and grep long output instead of printing it.
 - **graphify** is a command on PATH. Before you grep or open files to find something, run
   `graphify query "<question>" --budget 800`; for the reach of a change, `graphify affected "<name>"`. In a worktree
   add `--graph "<main checkout>/graphify-out/graph.json"`. If the command fails, say so in your report.
