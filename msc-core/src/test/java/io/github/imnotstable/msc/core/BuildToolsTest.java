@@ -72,7 +72,6 @@ class BuildToolsTest {
                 cylinder 10,64,10 r=1 h=3 oak_log[axis=y]
                 """);
         assertThat(out).startsWith("edit e1: ").contains("region world 0,64,0 11,67,11").contains("stone_bricks 80");
-        assertThat(h.ok("build_batch", "steps", "terrain 30,64,30 39,70,39 stone seed=1")).contains("terrain: land tops");
         assertThat(h.agent.get(0, 64, 0)).isEqualTo("minecraft:stone_bricks");
         assertThat(h.agent.get(2, 65, 2)).isEqualTo("minecraft:air");
         assertThat(h.agent.get(2, 65, 0)).isEqualTo("minecraft:oak_door[facing=north,half=lower,hinge=left,open=false]");
@@ -80,6 +79,7 @@ class BuildToolsTest {
         assertThat(h.ok("build_undo")).startsWith("undid e1");
         assertThat(h.agent.get(0, 64, 0)).isEqualTo("minecraft:air");
         assertThat(h.agent.get(2, 65, 0)).isEqualTo("minecraft:air");
+        assertThat(h.ok("build_batch", "steps", "terrain 30,64,30 39,70,39 stone seed=1")).contains("terrain: land tops");
     }
 
     /**
