@@ -2,7 +2,7 @@
 # module work asks for additions here instead of hard-coding versions in a module build.
 
 [versions]
-paper = "26.3.build.258-stable"  # an exact build, raised by Renovate; code and the Paper templates compile against it
+paper = "26.3.build.270-stable"  # an exact build, raised by Renovate; code and the Paper templates compile against it
 mockbukkit-paper = "26.3.build.252-stable"  # tests only: the newest paper-api MockBukkit 4.123.0 runs (build 253 changed TimeSkipEvent and added registry keys it lacks); raise with MockBukkit (ADR 0052)
 gson = "2.15.0"
 mcp = "2.2.0"
@@ -13,7 +13,7 @@ shadow = "9.6.1"
 run-paper = "3.1.0"
 resource-factory = "1.4.0"  # only written into the Paper templates: plugin.yml from build.gradle.kts
 paperweight = "2.0.0-beta.24"  # paperweight-userdev: only written into the Paper templates (NMS); PaperMC publishes only betas
-mockbukkit = "4.124.0"  # built against Paper 26.3.build.200-stable, JUnit 6.1.3
+mockbukkit = "4.130.0"  # built against Paper 26.3.build.200-stable, JUnit 6.1.3
 foojay = "1.0.0"
 minecraft = "26.3"          # Fabric targets the same Minecraft release as Paper
 fabric-loader = "0.20.1"
