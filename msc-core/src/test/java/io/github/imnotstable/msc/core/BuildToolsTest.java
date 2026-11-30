@@ -207,7 +207,7 @@ class BuildToolsTest {
             Map.entry("erode", "erode 0,64,0 4,64,4 %s"),
             Map.entry("blend", "blend 0,64,0 4,64,4 %s"),
             Map.entry("paint", "paint 0,64,0 4,64,4 stone %s"),
-            Map.entry("river", "river 0,20,10 60,8,10 %s"),
+            Map.entry("river", "river 0,20,10 60,8,10 bed=gravel %s"),
             Map.entry("tunnel", "tunnel 0,64,0 8,64,0 %s"),
             Map.entry("cave", "cave 0,0,0 40,40,40 %s"),
             Map.entry("sign", "sign 0,1,0 oak_sign[rotation=0] %s"),
