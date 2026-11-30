@@ -17,7 +17,12 @@ export PATH="$HOME/.local/bin:$PATH"
 # 1. graphify, the AST-only code graph (no API key). PyPI package "graphifyy".
 if ! graphify --version 2>/dev/null | grep -q "$graphify_version"; then
   if command -v uv >/dev/null; then
+    if command -v graphify >/dev/null && ! graphify --version >/dev/null 2>&1; then
+      uv tool uninstall graphifyy >/dev/null 2>&1 || true
+    fi
     uv tool install --quiet --force "graphifyy==$graphify_version" || echo "agent-tools: graphify install failed" >&2
+  elif command -v graphify >/dev/null && ! graphify --version >/dev/null 2>&1; then
+    echo "agent-tools: graphify needs uv (pip --user mixes Python installs)" >&2
   else
     python3 -m pip install --quiet --user "graphifyy==$graphify_version" || echo "agent-tools: graphify install failed" >&2
   fi
@@ -26,11 +31,19 @@ fi
 # 2. The graph, rebuilt when HEAD moved since the last build (about 25 s). In the background unless asked to wait, so
 #    a session does not wait for it; the guard hook stays quiet until graph.json exists.
 graph() {
-  local head
+  local head err last
   head="$(git -C "$repo" rev-parse HEAD 2>/dev/null)" || return 0
   [ "$(cat "$repo/graphify-out/.msc-head" 2>/dev/null)" = "$head" ] && return 0
-  (cd "$repo" && graphify update . >/dev/null 2>&1 && echo "$head" > graphify-out/.msc-head) \
-    || echo "agent-tools: graphify update failed" >&2
+  if err="$(cd "$repo" && graphify update . 2>&1 >/dev/null)"; then
+    echo "$head" > "$repo/graphify-out/.msc-head"
+  else
+    last="$(printf '%s\n' "$err" | tr -d '\r' | tail -n 1)"
+    if [ -n "$last" ]; then
+      echo "agent-tools: graphify update failed: $last" >&2
+    else
+      echo "agent-tools: graphify update failed" >&2
+    fi
+  fi
 }
 if command -v graphify >/dev/null; then
   if [ "${MSC_AGENT_TOOLS_WAIT:-}" = "true" ]; then graph; else (graph &) ; fi

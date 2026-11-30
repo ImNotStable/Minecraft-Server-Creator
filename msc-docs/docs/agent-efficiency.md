@@ -37,6 +37,8 @@ Refresh the graph from the main checkout after merges (about a minute, no API co
 graphify update .
 ```
 
+If an update fails, `agent-tools.sh` logs the last error line; broken tool environments are cleaned with uv before reinstalling.
+
 ## Pick the model by task
 
 From the first reel looked at for this page (a per-task model guide, November 2026). The point is that price
