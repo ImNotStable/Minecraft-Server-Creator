@@ -71,7 +71,9 @@ class McpBridgeTest {
                 // ADR 0142 by 100 for join= and "Ann: action": no tool played a game with two players; ADR 0147 by
                 // 100 for fresh=: each replay took hand-typed resets per bot; ADR 0149 by 200 for source=: no tool ran
                 // the source review without a build; ADR 0149 by 50 for the player_test attack|interact bare note (MSC-100).
-                assertThat(listed.toString().length()).isLessThan(22450);
+                // MSC-110 (proposal 97) cut 843 characters of repeats (descriptions restating parameters, examples guide=build
+                // carries) and lowered the cap by 543, keeping a 300-character margin.
+                assertThat(listed.toString().length()).isLessThan(21900);
                 JsonObject batch = tools.get(names.indexOf("build_batch")).getAsJsonObject().getAsJsonObject("inputSchema");
                 assertThat(batch.getAsJsonArray("required").toString()).isEqualTo("[\"steps\"]");
                 // Every project template the jar ships (paper-server is only nested in others) is named in project_scaffold's schema, so none goes unseen.
