@@ -442,10 +442,32 @@ class LifecycleToolsTest {
 
         h.ok("build_batch", "steps", "fill 0,70,0 3,70,3 stone");
         assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged", "playtest route: ok")
-                .doesNotContain("no code or world change");
+                .doesNotContain("no code or world change", "this server was already played");
         assertThat(ran).containsExactly("Alice: wait 1", "Bob: wait 1");
 
         assertThat(h.ok("dev_cycle", "project", "demo")).contains("no code or world change since the last replay");
+    }
+
+    @Test
+    void devCycleExplainsFailedUnchangedJarReplaysOnAnAlreadyPlayedServer() throws Exception {
+        Files.writeString(Files.createDirectory(project.resolve("playtests")).resolve("route.txt"), "until title Missing\n");
+        PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+        h.ok("dev_cycle", "project", "demo", "playtests", false);
+        h.ok("player_test", "actions", "wait 1", "leave", true);
+
+        String hint = "this server was already played since its start (game state kept, e.g. a latched gate): "
+                + "dev_cycle restart:true replays on a fresh one";
+        String failedStep = "playtest route: step 1 \"until title Missing\": not seen in 1200 ticks";
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged", failedStep, hint);
+
+        assertThat(h.ok("dev_cycle", "project", "demo", "restart", true))
+                .contains("jar unchanged", "server ready", failedStep).doesNotContain(hint);
+        h.ok("build_batch", "steps", "fill 0,70,0 3,70,3 stone");
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged", failedStep, hint);
+
+        h.ok("dev_cycle", "project", "demo", "restart", true, "playtests", false);
+        h.ok("build_batch", "steps", "fill 0,70,0 3,70,3 dirt");
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged", failedStep).doesNotContain(hint);
     }
 
     @Test
@@ -1149,6 +1171,19 @@ class LifecycleToolsTest {
     }
 
     @Test
+    void devCycleReportsLostMinestomBuildsWhenExplicitlyRestartingAnUnchangedJar() throws Exception {
+        h.ok("server_setup", "platform", "minestom");
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("server ready", "as server.jar");
+        h.ok("build_batch", "steps", "fill 0,70,0 3,70,3 stone");
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged: server.jar kept, server not restarted")
+                .doesNotContain("are gone after this stop");
+        assertThat(h.ok("dev_cycle", "project", "demo", "restart", true))
+                .contains("jar unchanged: server.jar kept, server restarted", "server ready",
+                        "are gone after this stop; structure_save", "place it in main with Structures.place");
+    }
+
+    @Test
     void devCycleTimesEachPhaseAndKeepsTheServerWhenTheJarIsUnchanged() throws Exception {
         String first = h.ok("dev_cycle", "project", "demo");
         assertThat(first).contains("deployed demo-1.0.jar as plugins/demo.jar")
@@ -1172,8 +1207,8 @@ class LifecycleToolsTest {
 
     /**
      * #668, #681: every line of a dev_cycle result is true for each outcome of the tests and of the jar, with and
-     * without a restart. Only a jar this call deployed is "deployed anyway"; an unchanged one is kept, also with
-     * restart=false, and the result says only that. A kept jar keeps its file time, so the next dev_cycle does not
+     * without a restart. Only a jar this call deployed is "deployed anyway"; an unchanged one is kept even with
+     * explicit restart=true. A kept jar keeps its file time, so the next dev_cycle does not
      * restart for nothing. Each changed jar is deployed first without a restart, then with one, so an unchanged jar is
      * always the one the running server loaded. #690: a changed pack reaches the players of every server the call
      * leaves running, whatever happens to the jar; an unchanged one only a new connection (a restart).
@@ -1219,7 +1254,7 @@ class LifecycleToolsTest {
                             row.doesNotContain("TESTS FAILED").doesNotContain("FAILED");
                         }
                         // A restart's new connection always gets the pack; a server kept running only a changed one.
-                        boolean sent = packChanged || changed && restart;
+                        boolean sent = packChanged || restart && !jar.equals("none");
                         if (sent) {
                             row.contains("\nresource pack sent: players who join get it\n");
                         } else {
@@ -1247,10 +1282,15 @@ class LifecycleToolsTest {
                                 row.contains("TESTS FAILED in ").contains("s (the new jar is deployed anyway)\n");
                             }
                         } else {
-                            row.contains("build ok in ")
-                                    .contains(", jar unchanged: plugins/demo.jar kept, server not restarted")
-                                    .doesNotContain("deployed").doesNotContain("server ready").doesNotContain("old jar")
-                                    .containsPattern("\ntime: jar [^,]+, tests [^,]+, total [^,\n]+$");
+                            row.contains("build ok in ", ", jar unchanged: plugins/demo.jar kept")
+                                    .doesNotContain("deployed", "old jar");
+                            if (restart) {
+                                row.contains("kept, server restarted", "server ready")
+                                        .containsPattern("\ntime: jar [^,]+, stop [^\n]*, tests ");
+                            } else {
+                                row.contains("kept, server not restarted").doesNotContain("server ready")
+                                        .containsPattern("\ntime: jar [^,]+, tests [^,]+, total [^,\n]+$");
+                            }
                             assertThat(Files.getLastModifiedTime(deployed)).as("kept jar's time").isEqualTo(before);
                         }
                     }
