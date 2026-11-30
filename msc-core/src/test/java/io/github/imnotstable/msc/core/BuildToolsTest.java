@@ -36,6 +36,32 @@ class BuildToolsTest {
         h.close();
     }
 
+    /** A stop no longer reports edits a later structure_save held whole (#59); later or partly outside ones stay. */
+    @Test
+    void editsInsideALaterStructureSaveAreNotReportedAsLost() throws Exception {
+        var world = new io.github.imnotstable.msc.core.world.WorldService(h.core.hub());
+        var run = world.run();
+        var inside = edit(world, run, "e1", 2, 2);
+        var partly = edit(world, run, "e2", 8, 12);
+        assertThat(world.applied().ids()).containsExactly(inside, partly);
+
+        world.markSaved(io.github.imnotstable.msc.protocol.world.Region.of("world", 0, 0, 0, 10, 10, 10));
+        assertThat(world.applied().ids()).containsExactly(partly);
+
+        var later = edit(world, run, "e3", 3, 3);
+        assertThat(world.applied().ids()).containsExactly(partly, later);
+        world.markSaved(io.github.imnotstable.msc.protocol.world.Region.of("world", 0, 0, 0, 20, 10, 10));
+        assertThat(world.applied()).isNull();
+    }
+
+    private static String edit(io.github.imnotstable.msc.core.world.WorldService world,
+                               io.github.imnotstable.msc.core.world.WorldService.Run run, String agentEdit, int x1, int x2) {
+        var box = io.github.imnotstable.msc.protocol.world.Region.of("world", x1, 1, 1, x2, 1, 1);
+        var cells = new java.util.BitSet();
+        cells.set(0, x2 - x1 + 1);
+        return world.remember(List.of(agentEdit), new io.github.imnotstable.msc.core.world.Footprint(box, cells), run);
+    }
+
     @Test
     void batchIsOneEditWithOneUndo() {
         String out = h.ok("build_batch", "steps", """
