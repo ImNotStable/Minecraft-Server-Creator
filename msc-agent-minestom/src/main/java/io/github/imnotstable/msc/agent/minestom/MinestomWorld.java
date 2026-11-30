@@ -42,6 +42,8 @@ final class MinestomWorld implements AgentWorld<Block> {
     private static final Tag<Boolean> KEEP = Tag.Boolean("msc:keep");
     /** On a chunk a read loaded, until the first check once no operation uses it (see {@link #unloadIfUnused}). */
     static final Tag<Boolean> READ_LOADED = Tag.<Boolean>Transient("msc:read-loaded");
+    /** The block fingerprint of a chunk when a read loaded it: a different one at the check means the game changed it. */
+    private static final Tag<Integer> READ_LOADED_HASH = Tag.<Integer>Transient("msc:read-loaded-hash");
     /** On the instance: the chunks operations are using right now. */
     private static final Tag<ChunkReaders> READERS = Tag.<ChunkReaders>Transient("msc:readers");
 
@@ -256,6 +258,7 @@ final class MinestomWorld implements AgentWorld<Block> {
             loads = startLoads(chunks).stream().map(load -> load.thenApply(c -> {
                 long key = chunkKey(c.getChunkX(), c.getChunkZ());
                 if (fresh.contains(key)) {
+                    c.setTag(READ_LOADED_HASH, blockHash(c));
                     c.setTag(READ_LOADED, true);
                     // Arrived after the read let go of it: nothing else will check it.
                     if (released.get()) {
@@ -328,9 +331,21 @@ final class MinestomWorld implements AgentWorld<Block> {
             return;
         }
         chunk.removeTag(READ_LOADED);
+        Integer loadedHash = chunk.getTag(READ_LOADED_HASH);
+        chunk.removeTag(READ_LOADED_HASH);
+        // Changed since the read loaded it (game code placed blocks): an unload would regenerate it and drop them.
+        if (loadedHash != null && loadedHash != blockHash(chunk)) {
+            return;
+        }
         if (!chunk.hasTag(KEEP) && chunk.getViewers().isEmpty() && instance.getChunkEntities(chunk).isEmpty()) {
             instance.unloadChunk(chunk);
         }
+    }
+
+    private static int blockHash(Chunk chunk) {
+        int[] h = {1};
+        chunk.getSections().forEach(s -> s.blockPalette().getAll((x, y, z, v) -> h[0] = 31 * h[0] + v));
+        return h[0];
     }
 
     /** Loads (or generates) chunks and waits for them. Must not run on a tick thread. */
