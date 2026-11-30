@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.imnotstable.msc.protocol.world.BlockGrid;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -133,6 +134,31 @@ class BuildReviewTest {
                 .contains("speckled roof 0%").doesNotContain("speckled roof:");
         assertThat(ReviewFixtures.review(box("deepslate_bricks", "prismarine_bricks", "GFPC")))
                 .contains("speckled roof:");
+    }
+
+    @Test
+    void slabsOnASlopeOutsideTheWallsDoNotCountAsRoof() {
+        BlockGrid house = box("stone_bricks");
+        Region r = house.region();
+        int[] blocks = house.blocks().clone();
+        List<String> palette = new ArrayList<>(house.palette());
+        int slab = palette.size();
+        palette.add("minecraft:stone_brick_slab[type=bottom]");
+        int floorY = r.min().y();
+        int grass = blocks[r.index(r.min().x(), floorY, r.min().z())];
+        for (int z = r.min().z() + 1; z < r.max().z(); z++) {
+            blocks[r.index(r.min().x() + 1, r.max().y(), z)] = slab;
+        }
+        assertThat(ReviewFixtures.review(new BlockGrid(r, palette, blocks))).contains("shaped roof 11%,");
+
+        for (int z = r.min().z() + 1; z < r.max().z(); z++) {
+            int height = 1 + (z - r.min().z() - 1) / 3;
+            for (int y = 1; y <= height; y++) {
+                blocks[r.index(r.max().x(), floorY + y, z)] = grass;
+            }
+            blocks[r.index(r.max().x(), floorY + height + 1, z)] = slab;
+        }
+        assertThat(ReviewFixtures.review(new BlockGrid(r, palette, blocks))).contains("shaped roof 11%,");
     }
 
     @Test
