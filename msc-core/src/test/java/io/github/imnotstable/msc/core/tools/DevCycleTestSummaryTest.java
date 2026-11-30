@@ -44,7 +44,7 @@ class DevCycleTestSummaryTest {
         report("Old", CHECK_STARTED - 1000, 11, 0, 0);
 
         assertThat(DevCycle.testSummary(project, CHECK_STARTED))
-                .isEqualTo("tests: up to date, Gradle did not rerun them (no code change)");
+                .isEqualTo("tests: up to date, Gradle did not rerun them (nothing they depend on changed)");
     }
 
     @Test

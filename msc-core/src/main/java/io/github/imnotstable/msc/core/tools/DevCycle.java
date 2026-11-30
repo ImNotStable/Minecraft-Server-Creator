@@ -223,7 +223,7 @@ final class DevCycle {
             return "tests: none in src/test";
         }
         if (classes == 0) {
-            return "tests: up to date, Gradle did not rerun them (no code change)";
+            return "tests: up to date, Gradle did not rerun them (nothing they depend on changed)";
         }
         return "tests: " + (tests - skipped - failures) + " passed"
                 + (skipped == 0 ? "" : ", " + skipped + " skipped")
