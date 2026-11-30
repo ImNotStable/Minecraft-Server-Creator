@@ -41,8 +41,8 @@ sqlite-jdbc = "3.54.1.0"  # tests only: the SQLite driver Paper 26.3 ships
 adventure = "5.2.0"  # msc-stdlib compiles its MiniMessage helper against it; Paper and Velocity ship Adventure, Minestom projects get MiniMessage through msc-stdlib-minestom
 h2 = "2.5.252"  # msc-stdlib: embedded and in-memory SQL database (DatabaseType.H2); scaffolded projects add it when they pick H2
 mongodb = "5.15.0"  # msc-stdlib Mongo stores and repositories: compile-only, projects that use Mongo add the driver
-jedis = "8.0.2"  # msc-stdlib Redis stores, caches and messaging: compile-only, projects that use Redis add it
-postgresql = "42.7.14"  # tests only: msc-stdlib live checks against PostgreSQL
+jedis = "8.1.0"  # msc-stdlib Redis stores, caches and messaging: compile-only, projects that use Redis add it
+postgresql = "42.7.15"  # tests only: msc-stdlib live checks against PostgreSQL
 mariadb-client = "4.0.0"  # tests only: msc-stdlib live checks against MariaDB and MySQL
 
 [libraries]
