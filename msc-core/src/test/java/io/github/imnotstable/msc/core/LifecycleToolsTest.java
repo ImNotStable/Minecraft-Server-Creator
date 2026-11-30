@@ -450,8 +450,7 @@ class LifecycleToolsTest {
 
     @Test
     void devCycleReplaysTheFirstTimeAfterAServerStartWithNoEdits() throws Exception {
-        Files.writeString(Files.createDirectory(project.resolve("playtests")).resolve("route.txt"), "Alice: wait 1
-");
+        Files.writeString(Files.createDirectory(project.resolve("playtests")).resolve("route.txt"), "Alice: wait 1\n");
         PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
         h.ok("dev_cycle", "project", "demo", "playtests", false);
         h.ok("server_stop");
