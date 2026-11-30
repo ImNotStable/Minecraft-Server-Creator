@@ -47,6 +47,21 @@ class OpenReviewsTest {
     }
 
     @Test
+    void aFailingReviewReplacesNearIdenticalFailuresInsideItButAPassingOneSettlesNoOther() {
+        OpenReviews open = new OpenReviews();
+        open.record(Region.of("msc:a", -17, -61, -18, 17, -50, 17), FAILED);
+        open.record(Region.of("msc:a", -17, -61, -19, 17, -50, 17), FAILED);
+        assertThat(open.line()).startsWith("reviews still failing (1;").contains("-17,-61,-19");
+        // Too far apart (3 blocks a side) or outside the new region: both stay listed.
+        open.record(Region.of("msc:a", -17, -61, -22, 17, -50, 17), FAILED);
+        open.record(Region.of("msc:a", -17, -61, -19, 17, -50, 17), FAILED);
+        assertThat(open.line()).startsWith("reviews still failing (2;");
+        // A passing wider region settles only its own region (ADR 0095).
+        open.record(Region.of("msc:a", -18, -62, -20, 18, -49, 18), PASSED);
+        assertThat(open.line()).startsWith("reviews still failing (2;");
+    }
+
+    @Test
     void threeFailingReviewsStopNewBuildsButNotFixes() {
         OpenReviews open = new OpenReviews();
         Region elsewhere = Region.of("msc:a", 500, 60, 500, 510, 70, 510);

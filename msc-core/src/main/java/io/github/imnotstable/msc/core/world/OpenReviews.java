@@ -173,6 +173,12 @@ public final class OpenReviews {
                 && region.contains((b.min().x() + b.max().x()) / 2, (b.min().y() + b.max().y()) / 2,
                 (b.min().z() + b.max().z()) / 2));
         if (!review.passed()) {
+            // The new review covers a failing one inside it within 2 blocks a side: two entries for one ground (run 83).
+            open.keySet().removeIf(o -> o.world().equals(region.world()) && region.contains(o.min().x(), o.min().y(),
+                    o.min().z()) && region.contains(o.max().x(), o.max().y(), o.max().z())
+                    && o.min().x() - region.min().x() <= 2 && o.min().y() - region.min().y() <= 2
+                    && o.min().z() - region.min().z() <= 2 && region.max().x() - o.max().x() <= 2
+                    && region.max().y() - o.max().y() <= 2 && region.max().z() - o.max().z() <= 2);
             open.put(region, review.labels());
         } else {
             passed.add(region);
