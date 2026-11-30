@@ -17,10 +17,10 @@ plugins {
     // Fabric Loom adds its own repositories (Mojang libraries, its local Minecraft caches). Applied
     // here it declares them on the settings, which RepositoriesMode.FAIL_ON_PROJECT_REPOS requires.
     // Keep the version equal to fabric-loom in gradle/libs.versions.toml. Needs Gradle on Java 25.
-    id("net.fabricmc.fabric-loom-repositories") version "1.19.4"
+    id("net.fabricmc.fabric-loom-repositories") version "1.19.6"
     // NeoForge's ModDevGradle (msc-agent-neoforge, msc-agent-forge) declares its repositories here for the same
     // reason. Keep the version equal to moddev in gradle/libs.versions.toml.
-    id("net.neoforged.moddev.repositories") version "2.0.148"
+    id("net.neoforged.moddev.repositories") version "2.0.149"
 }
 
 dependencyResolutionManagement {
