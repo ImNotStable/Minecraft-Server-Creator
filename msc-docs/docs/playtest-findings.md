@@ -24,6 +24,10 @@ Earlier playtests were triaged against main on 2026-11-30.
   warning when the project's server ran on 25566 (M1); the held-port advice says `set server-port` on Minestom, and a
   hand-written `server.properties` pointed the port lookup at the wrong port (M2); `bare base` stayed at 76% after the edits the review names (M3); `msc_status` refuses `plan`
   and `objectives` in one call (M4); `blend` overwrites earlier detail without saying so (M5).
+- Mossmere rerun (Minestom, 2026-11-30), see its section: `dev_cycle` with an unchanged jar ignores `restart: true` and replays
+  on a used server (F1); a saved `.schem` came up partly after restarts and `Structures.place` gave no sign (F2); the held-port
+  advice does not name `SERVER_PORT` (F3); the land review judges a hill as a building and advises `trim at=base` over it (F4);
+  the static walk check says plates are unreachable after a bot reached them (F5); `world_summary` takes one region per call (F6).
 
 ## Where the time went
 
@@ -645,3 +649,117 @@ in 10 hits over 9.0 s` (267).
 three views of the shrine, p89, p90 with tests, and how it looks in a real client. A rerun needs port 25565 free (PID 40676
 stopped by its owner) or M1 fixed. Per-call timestamps are in MSC's log only. `MSC_CLIENT_JAR` was unset and no 26.x client
 jar exists on this PC, so views used MSC's approximate renderer.
+
+## Playtest: Mossmere rerun on Minestom (2026-11-30)
+
+**The run played end to end.** Two bots climbed the path, stood on both plates, the gate opened, the title `Gate open` showed,
+and the route saved and replayed. This is the run the first Mossmere run could not make (it joined a foreign server on 25565).
+A leftover `java.exe` (PID 40676) still held 25565 on Flux, so the tester moved its own server to 25575 by editing
+`SERVER_PORT` in the main class; `player_test` joined the announced port (#233) and every walk ran on the project's own world.
+The held port was real and not staged; the process was not touched.
+
+Claude Code with Sonnet 5.5 ran on Flux against MSC installed from Gitea main `a2ab64e2ca3e9e529fd74ece501339887486c4ad`
+(holds #232, #233, #236). The tester started in a folder that held only `notes.txt` (the task text, probe p74), with the user's
+own plugins and hooks active, and `--dangerously-skip-permissions`. The transcript was written beside the folder. Only
+`installMsc` was run on this PC. Line numbers below are transcript lines of the tool result; durations and sizes are from MSC's
+`.msc/tool-calls.jsonl`.
+
+| Measure | Mossmere rerun |
+|---|---|
+| Start to finish | 9 min 41 s (the CLI reports 580.8 s over 76 turns, cost $1.08) |
+| MSC calls | 54 in MSC's log (74 tool calls in all: 15 `Bash`, 2 `PowerShell`, 2 `ToolSearch`, 1 `Read`, 1 `Write`). Top six: 11 `dev_cycle`, 8 `build_batch`, 7 `msc_status`, 6 `world_heightmap`, 5 `server_stop`, 4 `world_summary` |
+| Errors and refusals | 1 tool error (243: `name and why go with one region`), 0 permission refusals, 1 refused playtest save (328), 2 failed replays (231, 275) |
+| Tool time | 313.2 s in MSC's log: `dev_cycle` 207.5 s, `player_test` 97.7 s, `server_start` 3.4 s, `build_batch` 2.1 s. Slowest: `dev_cycle` 75.7 s (231, a replay that waited 1200 ticks), 69.3 s (275, a replay), `player_test` 66.8 s (328, a failed save), `dev_cycle` 18.3 s and 18.0 s (replays that passed) |
+| Result text | 50,639 chars in MSC's 54 results (the transcript's `Bash` results add more). Largest: `msc_status guide=game` 5,911 (24), `player_test` 4,010 (328; 4,571 in the transcript), `msc_status guide=build` 3,979 (28), `player_test` 2,806 and 2,805 (220, 377), `world_summary` 2,306 (317); `Bash` 10,777 (27) |
+| Building and textures | 8 `build_batch` calls (e1 to e8): 6,307, 1,241, 270, 1,107, 474, 238, 65 and 8 blocks placed (e1 is the terrain); 0 `texture` calls |
+| Dev cycles | 11; red: 53 (held port), 361 and 368 (the tester's own compile errors), 231 and 275 (replay failed). None ran tests (`tests: none in src/test`) |
+| Playtests | 3 `player_test` calls: 220 (all objectives reached, saved), 328 (save refused, see F2), 377 (reached, saved) |
+
+**What worked.** The gate puzzle played with two bots: `[moved by server]` noted, the title and subtitle printed, `objectives
+reached: Ann stands on plate A, Bob stands on plate B, gate opens, title shown` (220, 377). One `player_test` gave three images
+with `view N (step S, at x,y,z, yaw)` captions and a marker line for the other bot (220). `until title Gate open` after the title
+had already shown said `already shown at step 13 (tick 270)` instead of waiting (220, 377). The saved route replayed through
+`dev_cycle` (`playtest mossmere-gate: ok (15 steps, 14.9s)`, 240, 310), and a replay ran after a build edit with the jar
+unchanged (231). A `decorate` that placed nothing named its step and reason (172); `outline` on a one-high box said `outline on
+a box 1 block high is the whole layer; walls gives the ring` with each step number (165). The shrine review split roof from base:
+`speckled roof 0%` with moss carpet and candles on the roof edges, `shaped roof` 0% then 68% after the stair eaves (245, 264),
+and ended `no number below the bar` (264). `paint ... slope=30-50` and `slope=50-90` painted the hill by steepness (151). The first
+`dev_cycle` showed the BindException with a cause line and the main-class line (53). `player_test` bots joined the project's
+server on 25575 (#233).
+
+**Findings, worst first.** All Open.
+
+1. **F1. `dev_cycle` with an unchanged jar runs the replay on the live, already-played server, and `restart: true` is ignored.**
+   `dev_cycle` (231). After build edits only, the jar was unchanged, so `dev_cycle ... restart: true` said `jar unchanged:
+   server.jar kept, server not restarted (server_stop then server_start restarts it)` and replayed on a world where the gate had
+   latched open. The replay failed `step 14 "Ann: until title Gate open": not seen in 1200 ticks` after 75.7 s. The tester needed
+   `server_stop`, then another `dev_cycle` (240). About 2 minutes. Fix area: `restart: true` restarts whatever the jar, and a
+   replay always starts from a fresh server (or says the server holds state from an earlier run).
+2. **F2. A saved `.schem` placed through `Structures.place` came up partly after two restarts; the cause is not found.**
+   `dev_cycle` (275, 310), `player_test` (328), `server_logs` (336), `world_heightmap` (298 max y -42, 334 max y -52 on the same
+   code). Twice after a restart only the far chunk row of the saved hill existed, so a walk failed with `no route: nobody can
+   stand at 2,-54,4 (air)`, the save was refused, and the tester's tick task threw `NullPointerException: Unloaded chunk at
+   0,-51,7` (206, 336). The tester worked around it with a preload-and-retry in its own code (308) and did not find the cause; it
+   may be its own sequencing. About 10 minutes, the largest cost of the run. Fix area: `Structures.place`'s future completes only
+   when the chunks are placed (or the guide says to preload and wait), and the guide names the `Unloaded chunk` error.
+3. **F3. The held-port advice does not name `SERVER_PORT`.** `dev_cycle` (53). The text says `change the port in the main class's
+   server.start(...)`; the template reads the port from `SERVER_PORT` (line 32 of the main class), and the tester spent about 4
+   minutes in `PowerShell` and `Bash` (56 to 74) to find it. p124 asked for the variable by name. The holder's PID and name came
+   from the tester's own `PowerShell` (56); `dev_cycle` named only the cause. Fix area: on Minestom the fix line names the
+   `SERVER_PORT` environment variable and the line that reads it, and the holder.
+4. **F4. The land review judges a hill as a building and advises `trim at=base` across the whole hill.** `world_summary`
+   `review=true` on `-16,-61,-3 16,-42,40` (317): flat roofs, plain wall tops 86%, bare base 97%, and `trim -13,-60,-2 16,-48,39
+   ... at=base` over the whole hill and path. Applying it would cover the path (the A4 failure). The tester left the review
+   failing (about 3 minutes). Fix area: a region that is mostly land gets the land checks only, and no `trim at=base` is advised
+   over it.
+5. **F5. The static walk check says the plates are unreachable after a bot reached them.** `dev_cycle` (275, 361, 372): `Ann
+   stands on plate A: reached ...; no walkable path from spawn: not reachable from 2,-60,-8 to 0,-52,7 ... 8 blocks straight up`.
+   The saved route and `player_test` had walked there (220, 377). A7's first half works now (`reached before the last code change
+   (2026-11-30)` after a real code change); the second half (the static check cannot know the path) is still broken. Under a
+   minute, but it reads as a failure. Fix area: skip or soften the static check for an objective a bot reached.
+6. **F6. `world_summary` refuses two regions in one call.** `world_summary` (243). `name and why go with one region; review
+   named builds one by one` is clear; about 20 s. Small. Fix area: accept a list or say it in the tool description.
+
+**Probe results.**
+
+| Probe | Result |
+|---|---|
+| p74 scaffold beside `notes.txt` | Works (20): project in `mossmere/`, no refusal |
+| p68 roof check with candles and moss | Works (245, 264): `speckled roof 0%`, `shaped roof` 0% then 68% |
+| p61 one `player_test`, three views | Works (220, 377): three images, `view N (step S, at x,y,z, yaw)` captions, the other bot marked |
+| p69 `paint slope=` out of range | Not triggered: `slope=30-50` and `50-90` (151) |
+| p80 `until` after a cue already shown | Works (220, 377): `already shown at step 13 (tick 270)` |
+| p85 `save=` with misses | Works (328): `playtest not saved: step 7 ... no route: nobody can stand at 2,-54,4 (air)` with the step and a hint |
+| p79 and p81 two-bot report | Works (220): one block per bot, real ticks (130 and 125, not 0), 2,806 to 4,010 chars |
+| p89 the already reached line | Works (275, 372): `reached before the last code change (2026-11-30)` after a code change |
+| p90 test counts in `dev_cycle` | Not triggered: `tests: none in src/test` |
+| p94 a step placing nothing | Works (172): `step 21 decorate placed nothing: no top surface in its box (on=top needs the air above ...)` |
+| p83 speckle pairs | Works (317): `mostly coarse_dirt in gravel (49, e.g. -13,-61,3)` names the pair and a cell |
+| p95 wait 13 guide note | Not triggered: no combat |
+| p97 tool listing size | Not reported: the transcript init (line 5) lists 113 tools in all, no size for the MSC listing |
+| p101 fittings warning with `build_undo edit=<id>` | Not triggered: no weathering |
+| p100 `libs/stdlib/API.md` read whole | No: `grep` and `sed -n 875,900p` only (35, 46) |
+| p110 second `dev_cycle` after objectives, no code change | Not triggered: the only repeats (361 to 368) followed a failed build; 240 and 310 showed no objective block after a pass |
+| p111 build edit then `dev_cycle` replays; a second says `no code or world change since the last replay` | First half works (231: replay after a build edit, jar unchanged); second half not triggered (no repeat with no change) |
+| p112 dry-run notes with step lines | Not triggered: no dry run was sent; the real runs show notes with step numbers (165, 172) |
+| p113 `trim at=base` soil note | Not triggered: no `trim` step |
+| p114 held port | Triggered by a real process, not staged: cause shown (53); advice incomplete (F3) |
+| p116 damage fold | Not triggered: no damage |
+| p118 and A8 | Not triggered (Minestom spawns no mobs) |
+| p120 unnamed last `wait` joins no `MscTester` | Not triggered: every line in the saved route names its bot (the file ends `Ann: hud`) |
+| p123 bots join the announced port | Works (220, 377): server on 25575, bots there |
+| p124 Minestom held-port line names `SERVER_PORT` | Broken (53): names `server.start(...)`, not the variable (F3) |
+| p126 plan and objectives in one call | Not triggered: sent apart (37, 204) |
+| M3 floating pieces after `trim at=base` on a plateau | Not triggered: no `trim` step, so no box to save |
+| A1 `decorate on=edge` refusal | Not triggered: no `on=edge` step (the `on=top` note, 172, is clear) |
+| A2 `outline` on a one-layer box | Works now (165): the note says `walls gives the ring` |
+| A3 `clump=` with a single block | Not triggered |
+| A4 `trim at=base` over a hill | Open: advised over the whole hill by the land review (F4); not applied |
+| A5 saved route replay on an unchanged jar | Works for the replay (231) but on a used server (F1); the stray `MscTester` was not seen (all lines named) |
+| A6 foreign process on 25565 | Works in part (53): the cause is named; PID and name came from the tester's `PowerShell` (56) |
+| A7 unchanged jar reopens objectives | First half works (275, 372); the static walk check still contradicts a bot that reached them (F5) |
+
+**Not checked.** p110 and the second `dev_cycle` line of p111 (no clean repeat without a change), p112 dry runs, p113, M3 and A3
+(the tester never ran `trim`, `clump=` or a dry run), p116, p120, p126, how it looks in a real client, and the root cause of F2.
+Per-call timestamps are in MSC's log only. `MSC_CLIENT_JAR` was unset and no 26.x client jar exists on this PC, so views used
+MSC's approximate renderer.
