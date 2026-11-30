@@ -308,9 +308,9 @@ then stopped the server and pack host.
    only the hidden-room image. The playtester made separate spawn and halfway calls (lines 607–608, 613–616).
    Each call now returns up to four images with step captions and blocks sampled at the view step
    ([ADR 0152](adr/0152-player-test-view.md)).
-6. **Open. World-region argument names vary between tools.** `world_heightmap region=...` was rejected and worked
+6. **Fixed (proposal 57). World-region argument names vary between tools.** `world_heightmap region=...` was rejected and worked
    on retry with `area=...` (lines 67–71). `world_render`, `world_slice` and `world_summary` use `region`.
-   Fix area: accept a consistent argument name or show the distinction in the brief tool descriptions.
+   Fixed (proposal 57): `world_heightmap` takes `region` instead of `area`, and accepts both 2D and 3D corners (ignoring y). `area` is removed.
 
 **Probe results.**
 

@@ -27,6 +27,16 @@ class CoordsTest {
     void theWorldEdgesThemselvesAreAccepted() {
         assertThat(Coords.pos("-30000000,-1048576,30000000")).isEqualTo(new BlockPos(-30_000_000, -1_048_576, 30_000_000));
         assertThat(Coords.area("w", "30000000,0 -30000000,0").sizeX()).isEqualTo(60_000_001);
+        assertThat(Coords.area("w", "30000000,64,0 -30000000,100,0").sizeX()).isEqualTo(60_000_001);
+    }
+
+    @Test
+    void areaAcceptsBoth2DAnd3DCorners() {
+        Region r2d = Coords.area("w", "10,20 30,40");
+        Region r3d = Coords.area("w", "10,64,20 30,128,40");
+        assertThat(r2d).isEqualTo(r3d);
+        assertThat(r3d.min()).isEqualTo(new BlockPos(10, 0, 20));
+        assertThat(r3d.max()).isEqualTo(new BlockPos(30, 0, 40));
     }
 
     @Test
