@@ -158,7 +158,8 @@ public final class Bots {
      */
     static final class ChildFirst extends URLClassLoader {
         private static final Set<String> SHARED = Set.of(Bot.class.getName(),
-                Bot.StepResult.class.getName(), Bot.StepListener.class.getName(), BlockSource.class.getName(),
+                Bot.StepResult.class.getName(), Bot.StepListener.class.getName(), Bot.TurnReport.class.getName(),
+                Bot.Status.class.getName(), Bot.Timing.class.getName(), BlockSource.class.getName(),
                 RoutePlanner.class.getName(), WorldLocator.class.getName(), Screen.class.getName(),
                 Screen.Bar.class.getName(), Screen.Row.class.getName(), Screen.Entity.class.getName());
 

@@ -336,6 +336,14 @@ public final class TestPlayer implements Bot {
     @Override
     public <E extends Exception> String run(List<String> lines, String world, StepListener<E> onResult,
                                             LongSupplier serverAge) throws InterruptedException, E {
+        TurnReport report = runTurn(lines, world, onResult, serverAge);
+        String time = report.timing().line("", !lines.isEmpty());
+        return report.text() + report.status().line() + (time.isEmpty() ? "" : "\n" + time);
+    }
+
+    @Override
+    public <E extends Exception> TurnReport runTurn(List<String> lines, String world, StepListener<E> onResult,
+                                                    LongSupplier serverAge) throws InterruptedException, E {
         List<Script.Step> steps = new ArrayList<>();
         for (String line : lines) {
             steps.add(Script.parse(line));
@@ -369,9 +377,8 @@ public final class TestPlayer implements Bot {
         synchronized (this) {
             long serverEnd = steps.isEmpty() ? -1 : serverAge.getAsLong();
             long serverTicks = serverStart >= 0 && serverEnd >= serverStart ? serverEnd - serverStart : -1;
-            out.append(status()).append(timeLine(start, startTicks, !steps.isEmpty(), serverTicks));
+            return new TurnReport(out.toString(), playerStatus(), timing(start, startTicks, serverTicks));
         }
-        return out.toString();
     }
 
     /** Simulate movement in the world the player is in; {@code base} is the server's first world. */
@@ -550,43 +557,47 @@ public final class TestPlayer implements Bot {
         return timeLine(start, startTicks, stepped, -1);
     }
 
-    /** As above; {@code serverTicks} (-1 when unknown) is what the server's world age advanced, used when the packets say nothing. */
+    /** As above, with the server's world age used when available. */
     synchronized String timeLine(long start, long startTicks, boolean stepped, long serverTicks) {
+        String line = timing(start, startTicks, serverTicks).line("", stepped);
+        return line.isEmpty() ? "" : "\n" + line;
+    }
+
+    private Timing timing(long start, long startTicks, long serverTicks) {
         long endTicks = worldAge;
         long elapsed = clock.getAsLong() - start;
-        String ticks;
-        boolean packetsKnown = startTicks >= 0 && !(endTicks < startTicks
-                || (endTicks == startTicks && elapsed > Duration.ofSeconds(2).toNanos()));
-        if (!packetsKnown && serverTicks >= 0) {
-            ticks = serverTicks + " server ticks (from the server)";
+        long ticks = 0;
+        boolean fromServer = false;
+        String unknown = null;
+        if (serverTicks >= 0) {
+            ticks = serverTicks;
+            fromServer = true;
         } else if (startTicks < 0) {
-            ticks = "server ticks unknown (no world-time packet came before the call)";
+            unknown = "no world-time packet came before the call";
         } else if (endTicks < startTicks || (endTicks == startTicks && elapsed > Duration.ofSeconds(2).toNanos())) {
-            ticks = "server ticks unknown (the server's time updates did not advance)";
+            unknown = "the server's time updates did not advance";
         } else {
-            ticks = (endTicks - startTicks) + " server ticks";
+            ticks = endTicks - startTicks;
         }
-        StringBuilder line = new StringBuilder("\ntime: " + Hud.seconds(elapsed)
-                + " wall-clock, " + ticks + " in this call");
-        boolean more = false;
+        String afterJoin = null;
         if (joinedAt != null && !joinReported) {
             joinReported = true;
             String first = hud.firstSeen(joinedAt);
-            line.append("; after join: ").append(first.isEmpty() ? "no sidebar, title or chat yet" : first);
-            more = true;
+            afterJoin = first.isEmpty() ? "no sidebar, title or chat yet" : first;
         }
-        if (!deathsAt.isEmpty()) {
-            line.append("; deaths at ").append(String.join(", ", deathsAt.stream().map(t -> Hud.seconds(t - start))
-                    .toList()));
-            more = true;
-        }
-        return stepped || more ? line.toString() : "";
+        return new Timing(elapsed, ticks, fromServer, unknown, afterJoin,
+                deathsAt.stream().map(t -> t - start).toList());
     }
 
     String status() {
-        return String.format("%s at %.2f,%.2f,%.2f yaw %.0f pitch %.0f%s, %s, food %d%s", name, body.x,
-                body.y, body.z, yaw, pitch, body.onGround ? " on ground" : " in air", healthText(), food,
-                life.dead() ? ", dead" : "");
+        return playerStatus().line();
+    }
+
+    private Status playerStatus() {
+        return new Status(String.format("%s at %.2f,%.2f,%.2f", name, body.x, body.y, body.z),
+                String.format(" yaw %.0f pitch %.0f", yaw, pitch),
+                (body.onGround ? " on ground" : " in air") + ", " + healthText() + ", food " + food
+                        + (life.dead() ? ", dead" : ""));
     }
 
     /** The health as the server last sent it; a negative value is reported, not hidden, as the server's own. */
