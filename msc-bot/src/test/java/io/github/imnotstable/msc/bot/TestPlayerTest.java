@@ -265,7 +265,7 @@ class TestPlayerTest {
     void followsThePlayerIntoAnotherWorld() throws InterruptedException {
         FlatWorld blocks = new FlatWorld();
         List<String> planned = new ArrayList<>();
-        TestPlayer p = Players.at(blocks, (world, from, to) -> {
+        TestPlayer p = Players.at(blocks, (world, from, to, notes) -> {
             planned.add(world);
             return List.of(new int[] {0, 1, 0, 'w'}, new int[] {1, 1, 0, 'w'});
         }, 0.5, 1, 0.5);
