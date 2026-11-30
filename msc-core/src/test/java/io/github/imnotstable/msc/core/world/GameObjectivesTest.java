@@ -169,7 +169,7 @@ class GameObjectivesTest {
                 gate open: block 0,-58,6 air
                 """)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("two objectives named gate open: each line is one objective with one check; "
-                        + "give each its own name (gate open title, gate open block), "
+                        + "give each its own name (gate open 1, gate open 2), "
                         + "and the game is done when both are reached");
     }
 

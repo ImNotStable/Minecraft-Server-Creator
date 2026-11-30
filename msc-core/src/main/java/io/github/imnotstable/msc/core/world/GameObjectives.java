@@ -164,7 +164,7 @@ public final class GameObjectives {
             if (checks.put(name, check) != null) {
                 throw new IllegalArgumentException("two objectives named " + name
                         + ": each line is one objective with one check; give each its own name ("
-                        + name + " title, " + name + " block), and the game is done when both are reached");
+                        + name + " 1, " + name + " 2), and the game is done when both are reached");
             }
         }
         if (checks.isEmpty()) {

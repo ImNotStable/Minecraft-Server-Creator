@@ -53,7 +53,7 @@ PLAY IT
 - Fights: an attack lands at once; put wait 13 (a sword's full recharge; on Minestom only if your game adds a cooldown) between swings so mobs move and hit back as they would against a player.
 - A bot in until does nothing else: in a fight, alternate attack and wait, and use until only once the fight is over (the cue still counts, since until matches cues heard since the previous until).
 - server_wait, not polling; world_entities shows mobs and items; server_command "tick sprint 600" skips waits (not on Minestom).
-- The dev world is superflat, and in survival it spawns slimes and night mobs that can kill bots mid-route. If the game does not use them, server_command "difficulty peaceful" before player_test; if it does, test with them on purpose.
+- The dev world is superflat, and in survival it spawns slimes and night mobs (not on Minestom, which spawns none) that can kill bots mid-route. If the game does not use them, server_command "difficulty peaceful" before player_test; if it does, test with them on purpose.
 
 KEEP IT PLAYED THROUGH
 - Save a passing playthrough with player_test save=<name>. An attack without a target in reach counts as a miss. Replay reports how many swings missed. Use the same project= as dev_cycle, which replays it after deploy and restart.
