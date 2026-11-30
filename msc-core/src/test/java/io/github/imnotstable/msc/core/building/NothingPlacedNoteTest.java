@@ -15,7 +15,40 @@ class NothingPlacedNoteTest {
 
     private static List<String> notes(String steps) throws Exception {
         List<Step> parsed = new BuildScript("world", null).parse(steps);
-        return Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, NothingPlacedNoteTest::world).emptySteps();
+        return Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, NothingPlacedNoteTest::world).stepNotes();
+    }
+
+    @Test
+    void baseTrimOnBrickWallsAboveGrassAddsNoNote() throws Exception {
+        assertThat(notes("""
+                fill -1,-1,-1 4,-1,4 grass_block
+                fill 0,0,0 3,1,3 stone_bricks
+                trim 0,0,0 3,1,3 stone_brick_slab at=base
+                """)).isEmpty();
+    }
+
+    @Test
+    void baseTrimWarnsWhenItsBoxIncludesAHill() throws Exception {
+        List<Step> parsed = new BuildScript("world", null).parse("""
+                fill -2,-1,-1 4,-1,4 grass_block
+                fill 0,0,0 3,1,3 stone_bricks
+                fill -1,0,0 -1,0,3 dirt
+                fill -1,1,0 -1,1,3 grass_block
+                trim -1,0,0 3,1,3 stone_brick_slab at=base
+                """);
+        Canvas canvas = Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, NothingPlacedNoteTest::world);
+        assertThat(canvas.stepNotes()).containsExactly("step 5 trim at=base: 8 of its blocks land on ground, "
+                + "not on the building; set the box to the building's footprint");
+        assertThat(canvas.planned(-2, 0, -1)).contains("stone_brick_slab");
+    }
+
+    @Test
+    void baseTrimOnCobblestoneWallsAboveStoneAddsNoNote() throws Exception {
+        assertThat(notes("""
+                fill -1,-1,-1 4,-1,4 stone
+                fill 0,0,0 3,1,3 cobblestone
+                trim 0,0,0 3,1,3 stone_brick_slab at=base
+                """)).isEmpty();
     }
 
     @Test
@@ -65,16 +98,16 @@ class NothingPlacedNoteTest {
     @Test
     void outlineOnOneLayerBoxPointsAtWalls() throws Exception {
         assertThat(notes("fill 0,0,0 9,0,9 stone_bricks outline")).containsExactly(
-                "step 1: outline on a box 1 block high is the whole layer; walls gives the ring");
+                "step 1 outline on a box 1 block high is the whole layer; walls gives the ring");
         assertThat(notes("fill 0,0,0 0,5,9 stone_bricks outline")).containsExactly(
-                "step 1: outline on a box 1 block wide is the whole box; outline needs a box at least 3 thick on each side");
+                "step 1 outline on a box 1 block wide is the whole box; outline needs a box at least 3 thick on each side");
     }
 
     @Test
     void clumpWithOneBlockPointsAtMixesOnlyWithReplace() throws Exception {
         assertThat(notes("fill 0,0,0 3,3,3 stone clump=3")).isEmpty();
         assertThat(notes("fill 0,0,0 3,3,3 stone clump=3 replace=air")).singleElement().asString()
-                .startsWith("step 1: clump= arranges a mix; with one block every match is replaced");
+                .startsWith("step 1 clump= arranges a mix; with one block every match is replaced");
     }
 
     @Test
@@ -82,6 +115,6 @@ class NothingPlacedNoteTest {
         List<Step> parsed = new BuildScript("world", null).parse("fill 0,0,0 9,0,9 stone_bricks outline");
         Canvas canvas = Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, NothingPlacedNoteTest::world);
         assertThat(canvas.notes()).isEmpty();
-        assertThat(canvas.emptySteps()).hasSize(1);
+        assertThat(canvas.stepNotes()).hasSize(1);
     }
 }

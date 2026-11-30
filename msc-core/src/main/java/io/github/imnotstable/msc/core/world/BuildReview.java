@@ -735,8 +735,12 @@ public final class BuildReview {
                         if (b.contains("leaves") || land[r.index(x, y, z)]) {
                             break; // a tree canopy (ADR 0071) or the ground (ADR 0075, 0082) is not a roof
                         }
+                        boolean shapedTop = b.contains("stairs") || b.contains("slab");
+                        if (shapedTop && y > r.min().y() && land[r.index(x, y - 1, z)]) {
+                            break; // stairs and slabs lying directly on terrain surface belong to the ground
+                        }
                         tops++;
-                        shaped += b.contains("stairs") || b.contains("slab") ? 1 : 0;
+                        shaped += shapedTop ? 1 : 0;
                         height = Math.max(height, y - ground);
                         rgb[(z - r.min().z()) * r.sizeX() + x - r.min().x()] = BlockColors.top(b);
                         break;
