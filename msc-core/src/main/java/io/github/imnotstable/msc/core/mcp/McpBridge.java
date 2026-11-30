@@ -44,10 +44,10 @@ public final class McpBridge {
             + "reviews still failing). Textures: "
             + "draw every texture with texture rows= (copy= recolors one of yours), a .png name "
             + "writes a plain file; HUD glyphs, sounds and every other pack file: pack_asset; pack makes the zip with the right pack.mcmeta (file= saves a copy). "
-            + "Testing a game: server_setup mode=game, player_test to play it, world_entities, server_wait instead "
-            + "of polling, server_command \"tick sprint 600\" to skip ahead. Chunks with no player nearby do not "
-            + "tick: keep game areas loaded with forceload. Results are size-capped: narrow the request rather than "
-            + "raising maxChars. Wrong folder: msc_workspace.";
+            + "Testing a game: player_test to play it, world_entities, server_wait instead of polling; on a "
+            + "Minecraft server also server_setup mode=game, server_command \"tick sprint 600\" to skip ahead, "
+            + "and forceload so game areas keep ticking (Minestom: do these in your code). Results are "
+            + "size-capped: narrow the request rather than raising maxChars. Wrong folder: msc_workspace.";
 
     private McpBridge() {
     }

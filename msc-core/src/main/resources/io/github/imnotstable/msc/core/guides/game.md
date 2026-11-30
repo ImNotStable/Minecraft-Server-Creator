@@ -50,7 +50,7 @@ PLAY IT
 - A game for several players: up to 8 bots stay joined; "Ann: walk 10,1,5" and "Bob: attack Ann" run in order, one bot at a time (nothing happens at once: a waiting bot stands frozen, so a PvP timing result may be the test, not your game), and join= adds bots.
 - Earn each objective as a player would. A tp straight into the finish proves nothing: the walk check still reports a region no walkable path reaches from spawn.
 - Use until, not wait, for anything on a timer: "until title Round 1" ends when it shows and, if it never does, says what the screen showed.
-- Use server_command "tick sprint 600" to skip waits, server_wait instead of polling, world_entities to see mobs and items.
+- server_wait, not polling; world_entities shows mobs and items; server_command "tick sprint 600" skips waits (not on Minestom).
 
 KEEP IT PLAYED THROUGH
 - Save a passing playthrough with player_test save=<name>. Use the same project= as dev_cycle, which replays it after deploy and restart.
