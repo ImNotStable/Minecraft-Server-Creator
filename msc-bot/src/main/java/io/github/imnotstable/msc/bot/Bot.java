@@ -105,8 +105,9 @@ public interface Bot extends AutoCloseable {
             }
             String count = unknown != null ? "server ticks unknown (" + unknown + ")" : ticks + " server ticks"
                     + (fromServer ? " (from the server)" : "");
+            String scope = player.isEmpty() ? "in this call" : "in " + player.replaceAll(", *$", "") + "'s turns";
             StringBuilder line = new StringBuilder("time: ").append(player).append(Hud.seconds(elapsed))
-                    .append(" wall-clock, ").append(count).append(" in this call");
+                    .append(" wall-clock, ").append(count).append(" ").append(scope);
             if (afterJoin != null) {
                 line.append("; after join: ").append(afterJoin);
             }
