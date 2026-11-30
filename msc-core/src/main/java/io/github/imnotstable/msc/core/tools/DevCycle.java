@@ -334,7 +334,11 @@ final class DevCycle {
         StringBuilder out = new StringBuilder(unreadable == null ? "" : unreadable + "\n");
         // Whether or not this call restarts: a jar the running server already loaded is kept, not copied again with a
         // new time that makes the next dev_cycle restart for nothing, and a changed pack is still sent (#681).
-        if (wasRunning && loaded(build.jar(), target)
+        boolean jarLoaded = wasRunning && loaded(build.jar(), target);
+        // What the game loads at run time besides the jar: a structure written since the server started is not in the
+        // map it holds, so the server restarts although the jar is unchanged (#59).
+        List<String> structures = jarLoaded ? changedStructures(config.workspace(), server.startedAt()) : List.of();
+        if (jarLoaded && structures.isEmpty()
                 && (build.libs() == null || mirror(build.libs(), libs, server(), true) == 0)) {
             try {
                 ScanFolders.sweep(server(), ScanFolders.all(server()));
@@ -388,6 +392,10 @@ final class DevCycle {
             out.append(lost).append('\n');
         }
         out.append("build ok in ").append(LogText.seconds(build.millis()));
+        if (!structures.isEmpty()) {
+            out.append(restart ? ", restarted: structures changed (" : ", structures changed (")
+                    .append(String.join(", ", structures)).append(')');
+        }
         if (stopping) {
             t = System.nanoTime();
             steps.run(STOP, () -> run.end(true, false).own());
@@ -493,6 +501,39 @@ final class DevCycle {
     /** Ignoring case, as Windows and macOS file names do: {@code MSC-Agent-Paper.jar} is the agent jar there too. */
     static boolean isAgentJar(Platform platform, String fileName) {
         return fileName.equalsIgnoreCase(platform.agentJar());
+    }
+
+    /**
+     * The {@code .schem} files under {@code root} (build output and tool folders left out) written after {@code since},
+     * as paths relative to it, at most five named: structure_save writes one anywhere in the workspace.
+     */
+    static List<String> changedStructures(Path root, Instant since) throws IOException {
+        if (since == null || !Files.isDirectory(root)) {
+            return List.of();
+        }
+        try (var files = Files.walk(root, 8)) {
+            return files.filter(f -> f.getFileName().toString().endsWith(".schem") && Files.isRegularFile(f)
+                            && !skipped(root.relativize(f)) && newer(f, since))
+                    .map(f -> root.relativize(f).toString().replace('\\', '/')).sorted().limit(5).toList();
+        }
+    }
+
+    private static boolean skipped(Path relative) {
+        for (Path part : relative) {
+            String name = part.toString();
+            if (name.equals("build") || name.equals(".gradle") || name.equals(".git")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean newer(Path file, Instant since) {
+        try {
+            return Files.getLastModifiedTime(file).toInstant().isAfter(since);
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /**
