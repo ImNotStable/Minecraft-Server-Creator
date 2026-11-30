@@ -99,9 +99,9 @@ public final class BuildScript {
             entry("erode", List.of("mode", "faces", "times")),
             entry("blend", List.of("shape", "times")),
             entry("paint", List.of("faces", "depth", "slope", "chance", "clump", "grade")),
-            entry("river", List.of("w", "wander", "depth", "bank", "slope", "water", "bed", "shore", "clump", "grade")),
-            entry("tunnel", List.of("r", "rough", "clump", "grade")),
-            entry("cave", List.of("density", "scale", "roof", "clump", "grade")),
+            entry("river", List.of("w", "wander", "depth", "bank", "slope", "water", "bed", "shore", "clump")),
+            entry("tunnel", List.of("r", "rough")),
+            entry("cave", List.of("density", "scale", "roof")),
             entry("sign", List.of("text", "back", "color", "glow", "wax")),
             entry("banner", List.of("patterns")),
             entry("head", List.of("player", "texture", "skin")),
@@ -114,7 +114,7 @@ public final class BuildScript {
             entry("biome", List.of("only")),
             entry("light", List.of("on", "level", "clump", "grade")),
             entry("image", List.of("file", "plane", "palette", "w", "h", "dither")),
-            entry("weather", List.of("swap", "amount", "break", "chip", "clump", "grade")),
+            entry("weather", List.of("swap", "amount", "break", "chip")),
             entry("structure", List.of("file", "rotate", "face", "anchor", "air")),
             entry("copy", List.of("to", "rotate", "face", "anchor", "air")));
 
