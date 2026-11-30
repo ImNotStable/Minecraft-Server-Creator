@@ -270,4 +270,33 @@ class OpenReviewsTest {
         assertThat(open.line()).endsWith("\nre-check them in one call: world_summary world=msc:a "
                 + "region=\"0,60,0 10,70,10; 20,60,0 30,70,10\" review=true");
     }
+
+    /** Lanternfall: the same never-reviewed build printed in full each run as its block count grew (75054, 77488). */
+    @Test
+    void aGrowingBlockCountDoesNotMakeTheListChanged() {
+        WorldService world = new WorldService(null);
+        world.reviews().edited(Region.of("msc:a", 0, 60, 0, 10, 62, 30), 1000);
+        assertThat(world.openWorkForCycle()).contains("(1000 blocks placed)");
+        world.reviews().edited(Region.of("msc:a", 0, 60, 0, 10, 62, 30), 500);
+        assertThat(world.openWorkForCycle()).isEqualTo("1 build never reviewed (msc_status lists them): the work is "
+                + "not done (unchanged since your last dev_cycle)");
+    }
+
+    @Test
+    void anUnchangedListIsOneLineInDevCycleAndFullAgainOnChangeOrEveryFifthRun() {
+        WorldService world = new WorldService(null);
+        assertThat(world.openWorkForCycle()).isEmpty();
+        world.reviews().record(Region.of("msc:a", 0, 60, 0, 10, 70, 10), FAILED);
+        String full = world.openWorkForCycle();
+        assertThat(full).startsWith("reviews still failing (1;");
+        assertThat(world.openWorkForCycle()).isEqualTo("1 review still failing (msc_status lists them): the work is "
+                + "not done (unchanged since your last dev_cycle)");
+        world.reviews().record(Region.of("msc:b", 0, 60, 0, 10, 70, 10), FAILED);
+        assertThat(world.openWorkForCycle()).startsWith("reviews still failing (2;");
+        for (int i = 1; i < WorldService.REPEAT_EVERY; i++) {
+            assertThat(world.openWorkForCycle()).contains("unchanged since your last dev_cycle");
+        }
+        assertThat(world.openWorkForCycle()).startsWith("reviews still failing (2;");
+        assertThat(world.openWork()).startsWith("reviews still failing (2;");
+    }
 }
