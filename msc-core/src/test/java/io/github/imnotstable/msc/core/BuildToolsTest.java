@@ -222,7 +222,7 @@ class BuildToolsTest {
             Map.entry("stand", "stand 0,1,0 %s"),
             Map.entry("biome", "biome 0,0,0 63,31,31 plains %s"),
             Map.entry("light", "light 0,1,0 4,4,4 glowstone %s"),
-            Map.entry("image", "image 0,64,0 file=tmp.png %s"),
+            Map.entry("image", "image 0,64,0 file=tmp.png w=2 %s"),
             Map.entry("weather", "weather 0,64,0 8,64,8 %s"),
             Map.entry("structure", "structure 0,64,0 %s\nlegend: #=stone\ny=0\n#\nend"),
             Map.entry("copy", "copy 0,64,0 1,64,0 to=5,64,5 %s"));
