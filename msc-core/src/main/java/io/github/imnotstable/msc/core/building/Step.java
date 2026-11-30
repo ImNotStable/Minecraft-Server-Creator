@@ -413,6 +413,7 @@ public sealed interface Step {
         /**
          * What the land came to, measured from {@link #heights()}: the range and mean of the tops, the highest column,
          * the centre, and the rim. A top below {@code ground} is the dug-out bed; the water's surface is {@code water}.
+         * These heights are planned: with a mask or {@code replace=} they may differ from what was placed.
          */
         String summary() {
             int[] h = heights();
@@ -436,8 +437,7 @@ public sealed interface Step {
                     + (water == null ? "" : "; tops below ground= are the dug bed, water fills to y " + water)
                     + "); highest " + max + " at " + (lo.x() + at % sx) + "," + (lo.z() + at / sx)
                     + "; at the box centre " + cx + "," + cz + ": y " + h[(cz - lo.z()) * sx + cx - lo.x()]
-                    + (edge > 0 ? "; the rim eases to ground=" + ground : "; edge=0: the land fills to the box's sides")
-                    + ". The noise fills the box from its bottom up to its top, so ground= is only the rim.";
+                    + (edge > 0 ? "; the rim eases to ground=" + ground : "; edge=0: the land fills to the box's sides");
         }
 
         /** The noise's height at a column, 0 (the box's bottom) to 1 (its top). */
