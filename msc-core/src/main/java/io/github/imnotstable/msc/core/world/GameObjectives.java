@@ -43,7 +43,9 @@ public final class GameObjectives {
     private static final Pattern SCORE = Pattern.compile("(\\S+)\\s+([^\\s<>=]+)\\s*(>=|<=|=|>|<)\\s*(-?\\d+)");
     /** A check for one bot: "Ann: region ...", as a player_test action line names its bot. */
     private static final Pattern BY_BOT = Pattern.compile("([A-Za-z0-9_]{3,16}):\\s*(.+)");
-    private static final Pattern SCORE_ANSWER = Pattern.compile("has (-?\\d+) \\[");
+    private static final Pattern UNKNOWN_COMMAND =
+            Pattern.compile("(?i)unknown (or incomplete )?command|unrecognized command");
+    private static final Pattern SCORE_ANSWER =Pattern.compile("has (-?\\d+) \\[");
     private static final Pattern SEEN = Pattern.compile("(\\S+)\\s+\"(.+)\"");
     private static final Pattern CODES = Pattern.compile("§.");
     static final Set<String> CHANNELS = Set.of("title", "subtitle", "chat", "actionbar", "sidebar", "bossbar");
@@ -507,6 +509,9 @@ public final class GameObjectives {
             String answer = String.valueOf(probe.command("scoreboard players get " + who + " " + objective));
             Matcher m = SCORE_ANSWER.matcher(answer);
             if (!m.find()) {
+                if (UNKNOWN_COMMAND.matcher(answer).find()) {
+                    return "score checks need a scoreboard command, which this server has none of: check the sidebar or title text with a seen check instead";
+                }
                 return "no " + objective + " score for " + who;
             }
             int v = Integer.parseInt(m.group(1));
