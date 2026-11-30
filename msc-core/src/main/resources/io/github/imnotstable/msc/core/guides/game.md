@@ -34,7 +34,7 @@ FAIRNESS
 - Nothing a player can do breaks the game for others: spawn camping, leaving to dodge a loss, blocks placed or broken where they should not be.
 
 DECLARE OBJECTIVES FIRST
-- Before writing game code, save what a player must be able to do: msc_status objectives=, one line per objective, "name: check", in your game's own words. Add a "spawn: x,y,z [world]" line with where players start. A block, item or score objective counts only when the run changes it, so reset it before replaying (RESET BEFORE EACH PLAYTHROUGH).
+- Before writing game code, save what a player must be able to do: msc_status objectives= (with plan= in the same call if you save one), one line per objective, "name: check", in your game's own words. Add a "spawn: x,y,z [world]" line with where players start. A block, item or score objective counts only when the run changes it, so reset it before replaying (RESET BEFORE EACH PLAYTHROUGH).
 - Pick the check that proves the objective, not the easiest one to pass:
   - region x,y,z x,y,z [world]: the bot stood in that box during the run (the finish of a parkour course, the boss arena, the shop).
   - block x,y,z id[props] [world]: a block is in that state after the run (lever[powered=true], a door opened, an altar lit).
@@ -57,8 +57,8 @@ PLAY IT
 - The dev world is superflat, and in survival it spawns slimes and night mobs (not on Minestom, which spawns none) that can kill bots mid-route. If the game does not use them, server_command "difficulty peaceful" before player_test; if it does, test with them on purpose.
 
 KEEP IT PLAYED THROUGH
-- Save a passing playthrough with player_test save=<name>. An attack without a target in reach counts as a miss. Replay reports how many swings missed. Use the same project= as dev_cycle, which replays it after deploy and restart.
-- A dev_cycle that deploys a new jar is a code change (an unchanged jar or a failed build is not): it reopens every reached objective, and msc_status and dev_cycle list the open ones until a bot reaches them again. Replay after the last change, not before it.
+- Save a passing playthrough with player_test save=<name>. An attack without a target in reach counts as a miss. Replay reports how many swings missed. Use the same project= as dev_cycle, which replays it after deploy and restart. A saved route's until lines get a max from the ticks they waited: a replay stops at a cue that does not come within that max; raise it in the saved file if the wait may be longer.
+- A dev_cycle that deploys a new jar is a code change (an unchanged jar or a failed build is not; dev_cycle restart=true also restarts an unchanged jar): it reopens every reached objective, and msc_status and dev_cycle list the open ones until a bot reaches them again. Replay after the last change, not before it.
 - "no walkable path from spawn": a gap wider than a sprint jump, a drop that hurts, a wall or a door the route cannot open. Fix the level (or give the player the way you meant: a ladder, a bridge, a button that opens the door), then play again. "a bot walked it (date); the static check finds no path now": a bot did reach it, but the world is not the one it walked: rebuild what changed or play it again.
 - A jump the bot misses is hard for players too: widen it or say how in the game.
 

@@ -1,4 +1,4 @@
-UX GUIDE: how a server feels polished. The standard library the template ships (Gui, ItemBuilder, Sidebar, ParticleEffect, Text, PlayerData) does the plumbing; every look, sound and line of text is yours, designed for this server. It has no stock themes, sounds or messages.
+UX GUIDE: how a server feels polished. The standard library the template ships (Gui, ItemBuilder, Sidebar (Boards on Minestom), ParticleEffect, Text, PlayerData) does the plumbing; every look, sound and line of text is yours, designed for this server. It has no stock themes, sounds or messages.
 
 EVERY ACTION GETS FEEDBACK
 - Sound + text + (often) particles. Choose one sound per meaning for this server (click, success, failure, reward) and keep to it; a failure says why and what to do.
@@ -10,10 +10,10 @@ TEXT
 - Numbers formatted (Format: thousands, durations), symbols that fit the server's theme for quick reading.
 
 SIDEBAR
-- A few lines with a title, grouped: who you are, what you have, where you are, what to do next, in this game's terms. Update on change, not every tick.
+- On Minestom the per-player sidebar is Boards, not Sidebar. A few lines with a title, grouped: who you are, what you have, where you are, what to do next, in this game's terms. Update on change, not every tick.
 
 MENUS (Gui)
-- A menu is a screen you design: your own Gui.Theme (border, filler, click sound), a deliberate layout, an icon per entry (your own textures and models), a name and a few lore lines (what it is, what it costs, what a click does).
+- A menu is a screen you design: your own Gui.Theme on Paper (border, filler, click sound; elsewhere there is no Theme: set the border and filler items and play the click sound in the handler), a deliberate layout, an icon per entry (your own textures and models), a name and a few lore lines (what it is, what it costs, what a click does).
 - State shows on the icon: locked entries greyed with the requirement, owned ones glowing (ItemBuilder.glow()), the selected one marked.
 - Back and close buttons in the same slots on every page; paged menus (Gui.Nav with your buttons) for long lists; a confirm screen you lay out for spending.
 - Click sounds, and the menu refreshes in place instead of closing.
