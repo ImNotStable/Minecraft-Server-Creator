@@ -46,7 +46,7 @@ class TextTest {
         Text.useLang(Map.of("death.attack.mob", "%1$s was slain by %2$s"));
         Component death = Component.translatable("death.attack.mob", Component.text("Ann")); // Minestom: no killer
         assertThat(Text.plain(death)).startsWith("%1$s was slain by %2$s")
-                .endsWith("without its arguments; players see it so too: give them in your code)");
+                .endsWith(" (sent without its arguments: fix in your code)");
         Component full = Component.translatable("death.attack.mob", Component.text("Ann"), Component.text("Zombie"));
         assertThat(Text.plain(full)).isEqualTo("Ann was slain by Zombie");
     }

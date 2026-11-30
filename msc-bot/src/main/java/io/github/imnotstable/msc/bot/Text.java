@@ -129,7 +129,7 @@ final class Text {
     }
 
     private static final String NO_ARGUMENTS =
-            " (the server sent this translation without its arguments; players see it so too: give them in your code)";
+            " (sent without its arguments: fix in your code)";
 
     private static void append(Component c, StringBuilder out) {
         if (c instanceof TextComponent t) {
