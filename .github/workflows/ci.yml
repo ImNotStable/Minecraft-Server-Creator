@@ -42,6 +42,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # GitHub's main leaves out the paths in .private-paths (ADR 0156). A branch cut from it would delete them here
+      # when merged, so each listed path must still exist; a path removed on purpose leaves the list in the same PR.
+      - name: Private paths kept
+        run: |
+          missing=$(grep -v -e '^#' -e '^[[:space:]]*$' .private-paths | while read -r p; do [[ -e $p ]] || echo "$p"; done)
+          if [[ -n $missing ]]; then
+            echo "::error::Missing private paths (a branch cut from GitHub's main? rebase it onto Gitea's main): $missing"
+            exit 1
+          fi
+          bash scripts/ci/public-tree-selftest.sh
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

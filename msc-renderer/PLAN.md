@@ -2,7 +2,7 @@
 
 Phase: Post-MVP. Steps are in order; each ends with passing tests.
 
-- [x] Pick the rendering approach (software ray caster, no GPU): [ADR 0008](../msc-docs/docs/adr/0008-renderer.md).
+- [x] Pick the rendering approach (software ray caster, no GPU): ADR 0008.
 - [x] Top-down view, plus north/south/east/west elevations, with coordinate rulers.
 - [x] Isometric view from any corner.
 - [x] First-person camera.

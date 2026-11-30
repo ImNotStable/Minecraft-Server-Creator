@@ -26,7 +26,7 @@ jobs:
           set -euo pipefail
           git config --global user.name "msc-wiki-bot"
           git config --global user.email "wiki-bot@users.noreply.gitea.omen"
-          # publish <clone url> <dir> <rewrite github links to this server: yes/no>
+          # publish <clone url> <dir> <yes: rewrite GitHub links to this server; no: cut links to private paths>
           publish() {
             if ! git clone -q "$1" "$2"; then
               echo "::warning::Wiki $2 not created yet; create one page in its Wiki tab, then re-run this workflow"
@@ -37,6 +37,12 @@ jobs:
             if [[ $3 == yes ]]; then
               sed -i -e "s#https://github.com/ImNotStable/Minecraft-Server-Creator/blob/#$SERVER/$GITHUB_REPOSITORY/src/branch/#g" \
                 -e "s#https://github.com/ImNotStable/Minecraft-Server-Creator#$SERVER/$GITHUB_REPOSITORY#g" "$2"/*.md
+            else
+              # GitHub's copy of the repo leaves out the paths in .private-paths (ADR 0156): no links to them there.
+              for page in "$2"/*.md; do
+                perl scripts/ci/unlink-private.pl .private-paths "docs/wiki/${page##*/}" < "$page" > "$page.tmp"
+                mv "$page.tmp" "$page"
+              done
             fi
             git -C "$2" add -A
             git -C "$2" diff --cached --quiet && { echo "$2 already up to date"; return 0; }

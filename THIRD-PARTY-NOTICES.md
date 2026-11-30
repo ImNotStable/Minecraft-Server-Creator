@@ -1,7 +1,7 @@
 # Third-party notices
 
 Minecraft Server Creator (MSC) is licensed under the [Apache License 2.0](LICENSE). This file lists the third-party
-software it uses, where each one ends up, and its license. Decision and audit: [ADR 0115](msc-docs/docs/adr/0115-license.md).
+software it uses, where each one ends up, and its license. Decision and audit: ADR 0115.
 
 "Shipped" means the library is inside something MSC hands to users: the msc-core distribution (`installMsc`,
 release archives) or an agent jar. "Scaffolded" means projects that MSC scaffolds bundle it in their own jars.

@@ -1,9 +1,9 @@
 # msc-agent-fabric
 
-A server-side Fabric mod that runs inside the dev server and carries out the core's world and server operations, the same way `msc-agent-paper` does on Paper. It also runs on Quilt, which loads Fabric mods ([ADR 0027](../msc-docs/docs/adr/0027-more-platforms.md)).
+A server-side Fabric mod that runs inside the dev server and carries out the core's world and server operations, the same way `msc-agent-paper` does on Paper. It also runs on Quilt, which loads Fabric mods (ADR 0027).
 
 **Phase:** Post-MVP  
-**Status:** Built and unit tested on Minecraft 26.3 (Fabric Loader 0.20.1, Fabric API 0.166.0+26.3). Loads on a real Fabric 26.3 server. Design decisions: [ADR 0009](../msc-docs/docs/adr/0009-fabric-agent.md).
+**Status:** Built and unit tested on Minecraft 26.3 (Fabric Loader 0.20.1, Fabric API 0.166.0+26.3). Loads on a real Fabric 26.3 server. Design decisions: ADR 0009.
 
 ## What it does
 

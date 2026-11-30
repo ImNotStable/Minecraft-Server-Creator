@@ -1,6 +1,6 @@
 # msc-agent-neoforge
 
-A server-side NeoForge mod that runs inside the dev server and carries out the core's world and server operations, like the Paper and Fabric agents. Design: [ADR 0027](../msc-docs/docs/adr/0027-more-platforms.md).
+A server-side NeoForge mod that runs inside the dev server and carries out the core's world and server operations, like the Paper and Fabric agents. Design: ADR 0027.
 
 **Status:** Built for Minecraft 26.3. NeoForge finds it as a valid mod (`msc_agent`) on a real 26.3 server; its operations on a running world still need a check on a machine whose owner accepted the Minecraft EULA.
 

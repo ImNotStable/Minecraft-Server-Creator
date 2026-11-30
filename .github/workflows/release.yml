@@ -113,8 +113,10 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$GH_MIRROR_TOKEN" ]]; then echo "::warning::No GH_MIRROR_TOKEN secret; skipping the GitHub release"; exit 0; fi
-          git push "https://x-access-token:$GH_MIRROR_TOKEN@github.com/ImNotStable/Minecraft-Server-Creator.git" \
-            "$GITHUB_SHA:refs/tags/$TAG"
+          # The tag goes on the public commit, without the private paths (ADR 0156), never on the Gitea commit.
+          github="https://x-access-token:$GH_MIRROR_TOKEN@github.com/ImNotStable/Minecraft-Server-Creator.git"
+          git fetch -q "$github" main
+          git push "$github" "$(bash scripts/ci/public-commit.sh "$GITHUB_SHA" FETCH_HEAD):refs/tags/$TAG"
           gh_api=https://api.github.com/repos/ImNotStable/Minecraft-Server-Creator
           auth=(-H "Authorization: Bearer $GH_MIRROR_TOKEN" -H "Accept: application/vnd.github+json")
           id=$(jq 'del(.target_commitish)' release.json | curl -fsS -X POST "${auth[@]}" --data @- "$gh_api/releases" | jq -r .id)

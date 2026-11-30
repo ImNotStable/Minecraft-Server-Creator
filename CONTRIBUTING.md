@@ -27,7 +27,7 @@ Java 25 and the Gradle 9.9 wrapper (Gradle downloads Java 25 if it is missing):
 ## Rules for changes
 
 - Every change comes with tests (JUnit 6 and AssertJ), and keeps test output short.
-- **From scratch** ([ADR 0106](msc-docs/docs/adr/0106-from-scratch.md)): MSC gives the AI general primitives, guidance
+- **From scratch** (ADR 0106): MSC gives the AI general primitives, guidance
   and quality review checks. It never adds prefabs, presets, one-line builders, canned templates or stock assets
   (builds, interiors, landforms, textures, models, themes, sounds, canned text, sample code). `FromScratchTest` fails
   on new ones.
@@ -36,8 +36,6 @@ Java 25 and the Gradle 9.9 wrapper (Gradle downloads Java 25 if it is missing):
   with its license and where it ends up (`LicenseNoticesTest` checks this). Its license must be compatible with
   Apache-2.0 for the way MSC uses it.
 - Never ship Mojang code or assets, and never make MSC accept the Minecraft EULA by default ([TERMS.md](TERMS.md)).
-
-More conventions, for people and AI alike: [CLAUDE.md](CLAUDE.md).
 
 ## License of contributions
 

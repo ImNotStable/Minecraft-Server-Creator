@@ -54,4 +54,4 @@ Java 25, Gradle Kotlin DSL. No third-party libraries.
 
 ## More
 
-Design reasons are in [ADR 0008](../msc-docs/docs/adr/0008-renderer.md). See `PLAN.md` for this module's plan, and the project plan in `msc-docs` or [the shared plan doc](https://claude.ai/artifact/DLkdACibUcy9G29V9cjmUe).
+Design reasons are in ADR 0008. See `PLAN.md` for this module's plan, and the project plan in `msc-docs` or [the shared plan doc](https://claude.ai/artifact/DLkdACibUcy9G29V9cjmUe).

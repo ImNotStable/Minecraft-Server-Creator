@@ -1,11 +1,11 @@
 # msc-process
 
 Server process control that msc-core, msc-bench and msc-bot share (msc-bot uses the HTTP stall rule): the process tree kill
-([ADR 0031](../msc-docs/docs/adr/0031-process-tree-kill.md)), the RCON client
-([ADR 0032](../msc-docs/docs/adr/0032-one-rcon-client.md)), the `server.properties` reader and writer
-([ADR 0033](../msc-docs/docs/adr/0033-one-server-properties-file.md)) with the server address read from it, the HTTP
+(ADR 0031), the RCON client
+(ADR 0032), the `server.properties` reader and writer
+(ADR 0033) with the server address read from it, the HTTP
 stall rule, the atomic file writer
-([ADR 0034](../msc-docs/docs/adr/0034-one-atomic-file-writer.md)), and the UTF-8 console flags of a server's Java. It depends on nothing, so the bench can use it without
+(ADR 0034), and the UTF-8 console flags of a server's Java. It depends on nothing, so the bench can use it without
 depending on msc-core (ADR 0004).
 
 `ProcessTree.destroy(handle)` kills a command and every process it can prove descends from it, including a child

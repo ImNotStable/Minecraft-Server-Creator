@@ -3,7 +3,7 @@
 A Paper plugin that runs inside the dev server and carries out the core's world and server operations.
 
 **Phase:** MVP  
-**Status:** MVP built and unit tested. Design decisions: [ADR 0006](../msc-docs/docs/adr/0006-paper-agent.md).
+**Status:** MVP built and unit tested. Design decisions: ADR 0006.
 
 ## What it does
 

@@ -1,18 +1,18 @@
 # Core-to-agent protocol, version 3
 
-Source of truth is the code in `msc-protocol` (`io.github.imnotstable.msc.protocol`). This page is the overview; design reasons are in [ADR 0002](adr/0002-protocol.md).
+Source of truth is the code in `msc-protocol` (`io.github.imnotstable.msc.protocol`). This page is the overview; design reasons are in ADR 0002.
 
 ## Connection
 
 1. The core listens on `127.0.0.1` only, whatever host `MSC_CORE_ADDRESS` names (`CoreServer.start`), and starts the game server with two environment variables:
    - `MSC_CORE_ADDRESS`: `host:port` of the core
-   - `MSC_TOKEN`: a token for this workspace's servers (64 hex characters; never sent on the wire, see [Handshake](#handshake)): HMAC-SHA256 of the workspace under the session's token, so another workspace's core refuses it even on a fixed address ([ADR 0050](adr/0050-agent-belongs-to-its-workspace.md)). The core also takes the session's own token, for a server attached through `MSC_CORE_ADDRESS`
-2. The agent connects through `AgentLink` in `msc-agent-common` ([ADR 0024](adr/0024-agent-common.md)), which finds the core with `CoreAddress.resolve()`: the two environment variables, or else the system properties `msc.core.address` (`host:port`) and `msc.token` (or `msc.token.file`, a file holding the token) for servers started by hand and for tests. A system property is on the command line, which every user of the machine can see with `ps`; on a shared machine use `msc.token.file` with a file only you can read. If neither is set, the agent stays idle. `AgentLink` retries with backoff, reconnects when the core drops it, and sends `server.ready` once both the connection is up and the server has finished starting.
+   - `MSC_TOKEN`: a token for this workspace's servers (64 hex characters; never sent on the wire, see [Handshake](#handshake)): HMAC-SHA256 of the workspace under the session's token, so another workspace's core refuses it even on a fixed address (ADR 0050). The core also takes the session's own token, for a server attached through `MSC_CORE_ADDRESS`
+2. The agent connects through `AgentLink` in `msc-agent-common` (ADR 0024), which finds the core with `CoreAddress.resolve()`: the two environment variables, or else the system properties `msc.core.address` (`host:port`) and `msc.token` (or `msc.token.file`, a file holding the token) for servers started by hand and for tests. A system property is on the command line, which every user of the machine can see with `ps`; on a shared machine use `msc.token.file` with a file only you can read. If neither is set, the agent stays idle. `AgentLink` retries with backoff, reconnects when the core drops it, and sends `server.ready` once both the connection is up and the server has finished starting.
 3. Every frame is one JSON object on one line, UTF-8, ending in `\n`, at most 16 MiB (`Limits.MAX_FRAME_BYTES`). The `type` field names the message. See [Size limits](#size-limits) for what happens to a message that would not fit.
 
 ## Handshake
 
-Each side proves it holds the token without sending it ([ADR 0043](adr/0043-agent-link-auth.md)):
+Each side proves it holds the token without sending it (ADR 0043):
 
 ```
 agent -> core  {"type":"hello","protocolVersion":3,"nonce":"<Na>","agent":{"platform":"paper","platformVersion":"26.3.build.231-stable","minecraftVersion":"26.3","operations":["server.info","world.read"]}}
@@ -34,7 +34,7 @@ for their handshake at once, and a first line that is not JSON (such as an HTTP 
 ### Sealed frames (protocol 3)
 
 Every frame after the welcome, both ways, is `<mac> <frame>`: 64 hex characters, a space, then the JSON
-([ADR 0092](adr/0092-sealed-frames.md)). `mac` is HMAC-SHA256 under the session key
+(ADR 0092). `mac` is HMAC-SHA256 under the session key
 `HMAC-SHA256(token, "msc-session-key\n" + Na + "\n" + Nc)` over `"<direction>\n<seq>\n" + frame`, where direction is
 `agent>core` or `core>agent` and `seq` counts that direction's frames from 0 (`FrameSeal`). A frame that fails the
 check (injected, replayed, reordered, dropped before it, or sent back the other way) ends the connection with a
@@ -52,7 +52,7 @@ check (injected, replayed, reordered, dropped before it, or sent back the other 
 
 In the code a response's `result` and a request's `params` are a `RawJson`, the value's JSON text: `OpSpec` writes the
 record straight to text and reads it straight back, and the read loop only skips over it, so a large result or a large
-`world.write` never becomes a `JsonElement` tree ([ADR 0030](adr/0030-protocol-result-encoding.md)). A result that
+`world.write` never becomes a `JsonElement` tree (ADR 0030). A result that
 balances but is not valid JSON fails that call with `bad_frame`, and such params fail that request with
 `invalid_params`; both leave the connection open. A frame that does not balance closes it, like any bad frame.
 
@@ -107,8 +107,8 @@ A `world.write` that fails after changing blocks (its main-thread wait timed out
 - `blocks` is ordered Y, then Z, then X (X fastest): index = `((y - minY) * sizeZ + (z - minZ)) * sizeX + (x - minX)`.
 - In writes, `-1` leaves a block unchanged.
 - An entity is in a region when its position is (`Region.containsPoint`), not when its hitbox touches it, on every platform; so the pieces of a split read hold each entity once.
-- `includeBlockData` is left out of the frame when off, so a read without it is the same bytes as before ([ADR 0042](adr/0042-block-entity-data.md)); a palette entry without `{` is a plain state, as before.
-- `world.fill` and `world.setBlocks` were removed in [ADR 0019](adr/0019-smaller-tool-surface.md): a core and its agents come from one install, so the protocol version stays 1.
+- `includeBlockData` is left out of the frame when off, so a read without it is the same bytes as before (ADR 0042); a palette entry without `{` is a plain state, as before.
+- `world.fill` and `world.setBlocks` were removed in ADR 0019: a core and its agents come from one install, so the protocol version stays 1.
 - One call covers at most 1,048,576 blocks (`Limits.MAX_REGION_VOLUME`). The core splits larger jobs.
 
 ## Events (agent tells core)

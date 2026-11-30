@@ -71,4 +71,4 @@ Invalid values throw `IllegalArgumentException` when the variables are built, in
 
 ## Decisions
 
-See [ADR 0003](../msc-docs/docs/adr/0003-templates.md); the Fabric template in [ADR 0009](../msc-docs/docs/adr/0009-fabric-agent.md). Bare templates: [ADR 0073](../msc-docs/docs/adr/0073-bare-templates.md).
+See ADR 0003; the Fabric template in ADR 0009. Bare templates: ADR 0073.

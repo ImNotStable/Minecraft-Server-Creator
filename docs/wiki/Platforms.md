@@ -27,7 +27,7 @@ Best for most servers. Plugins use the Bukkit/Paper API.
 
 ### What a template contains
 
-Every template is bare project scaffolding, like the IntelliJ Minecraft Development plugin makes: the Gradle build (wrapper, settings, version catalog, `.gitignore`), the platform's standard Gradle plugins, the project metadata, and one empty entry point class. There is no sample code, no tests and no game framework, so the code Claude writes follows your instructions and not a pattern already in the project ([ADR 0073](https://github.com/ImNotStable/Minecraft-Server-Creator/blob/main/msc-docs/docs/adr/0073-bare-templates.md)).
+Every template is bare project scaffolding, like the IntelliJ Minecraft Development plugin makes: the Gradle build (wrapper, settings, version catalog, `.gitignore`), the platform's standard Gradle plugins, the project metadata, and one empty entry point class. There is no sample code, no tests and no game framework, so the code Claude writes follows your instructions and not a pattern already in the project (ADR 0073).
 
 `paper-plugin` builds with paperweight-userdev (Paper's server and Minecraft internals to compile against), writes `plugin.yml` with resource-factory and runs the dev server with run-paper.
 
@@ -56,7 +56,7 @@ Folia runs Paper plugins that say they support it, with the world split into reg
 
 1. Scaffold as for Paper, then add `folia-supported: true` to `plugin.yml` and use Folia's region and entity schedulers instead of `getScheduler()`.
 2. Accept the [EULA](https://aka.ms/MinecraftEULA) yourself, then: "server_setup platform=folia with acceptEula=true."
-3. Everything works as on Paper: `dev_cycle`, server, world, build and player tools. MSC runs each world edit or read on the region thread that owns its chunks, after loading them, so a build is safe on Folia too. Backups while it runs copy the world as Folia last autosaved it (Folia has no `save-all`); `build_undo` still undoes each edit. See [ADR 0100](https://github.com/ImNotStable/Minecraft-Server-Creator/blob/main/msc-docs/docs/adr/0100-folia-world-tools.md).
+3. Everything works as on Paper: `dev_cycle`, server, world, build and player tools. MSC runs each world edit or read on the region thread that owns its chunks, after loading them, so a build is safe on Folia too. Backups while it runs copy the world as Folia last autosaved it (Folia has no `save-all`); `build_undo` still undoes each edit. See ADR 0100.
 
 ## Velocity (proxy)
 
@@ -70,7 +70,7 @@ World and build tools do not apply to a proxy; use them in the backend's workspa
 
 ### A whole network in one workspace
 
-A proxy workspace can also run its own backends ([ADR 0088](https://github.com/ImNotStable/Minecraft-Server-Creator/blob/main/msc-docs/docs/adr/0088-proxy-networks.md)):
+A proxy workspace can also run its own backends (ADR 0088):
 
 1. "server_setup platform=velocity servers=lobby,game" (with `acceptEula=true` the first time: the backends are Paper servers). Each backend gets its own folder in `run/servers/`, its own port from 25566 and forwarding from the proxy; the proxy's config lists them, the first one is where players land.
 2. "Start the server." The proxy starts, then every backend. A `dev_cycle` of your proxy plugin restarts only the proxy.

@@ -3,7 +3,7 @@
 A library a Minestom server calls at startup so msc-core's world and server tools work on it, the same way `msc-agent-paper` does for Paper.
 
 **Phase:** Post-MVP  
-**Status:** Built and tested (Minestom `@EnvTest` tests, including a smoke test against a real core socket, plus an end-to-end run of the template's server jar against a protocol core). Design decisions: [ADR 0010](../msc-docs/docs/adr/0010-minestom-agent.md).
+**Status:** Built and tested (Minestom `@EnvTest` tests, including a smoke test against a real core socket, plus an end-to-end run of the template's server jar against a protocol core). Design decisions: ADR 0010.
 
 ## Use
 

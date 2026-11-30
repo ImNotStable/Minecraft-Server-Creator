@@ -39,4 +39,4 @@ Java 25, Gradle Kotlin DSL. `./gradlew :msc-textures:test`.
 
 ## More
 
-Design decisions are in [ADR 0007](../msc-docs/docs/adr/0007-textures.md). See `PLAN.md` for what is left.
+Design decisions are in ADR 0007. See `PLAN.md` for what is left.

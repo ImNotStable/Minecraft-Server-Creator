@@ -34,7 +34,11 @@ jobs:
             if gh=$(curl -fsS "${auth[@]}" "$gh_api/releases/tags/$tag" 2>/dev/null); then
               id=$(jq -r .id <<<"$gh"); echo "$tag: on GitHub (release $id), checking files"
             else
-              git ls-remote --exit-code --tags "$gh_repo" "refs/tags/$tag" >/dev/null || git push "$gh_repo" "refs/tags/$tag"
+              # A missing tag goes on a public commit, without the private paths (ADR 0156).
+              if ! git ls-remote --exit-code --tags "$gh_repo" "refs/tags/$tag" >/dev/null; then
+                git fetch -q "$gh_repo" main
+                git push "$gh_repo" "$(bash scripts/ci/public-commit.sh "refs/tags/$tag" FETCH_HEAD):refs/tags/$tag"
+              fi
               echo "$tag: creating on GitHub"
               id=$(jq '{tag_name, name, body, prerelease}' <<<"$r" | curl -fsS -X POST "${auth[@]}" --data @- "$gh_api/releases" | jq -r .id)
               gh='{"assets":[]}'

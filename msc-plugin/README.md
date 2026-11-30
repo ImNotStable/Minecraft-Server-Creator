@@ -1,6 +1,6 @@
 # msc-plugin
 
-The `msc` Claude Code plugin ([ADR 0021](../msc-docs/docs/adr/0021-plugin-install.md)). The repo root's
+The `msc` Claude Code plugin (ADR 0021). The repo root's
 `.claude-plugin/marketplace.json` lists it, so `/plugin marketplace add <repo folder or ImNotStable/Minecraft-Server-Creator>`
 then `/plugin install msc@msc` adds it.
 

@@ -1,6 +1,6 @@
 # msc-agent-vanilla
 
-The Minecraft side every mod-loader agent shares: worlds, server access, block states and the tick-driven main thread, written against vanilla Minecraft classes only. Minecraft 26.x is unobfuscated, so the same sources compile unchanged on Fabric, Quilt, NeoForge and Forge. Design: [ADR 0027](../msc-docs/docs/adr/0027-more-platforms.md).
+The Minecraft side every mod-loader agent shares: worlds, server access, block states and the tick-driven main thread, written against vanilla Minecraft classes only. Minecraft 26.x is unobfuscated, so the same sources compile unchanged on Fabric, Quilt, NeoForge and Forge. Design: ADR 0027.
 
 This is a **source folder, not a Gradle project**. `msc-agent-fabric`, `msc-agent-neoforge` and `msc-agent-forge` each add `src/main/java` to their own source set and compile it against their own Minecraft. The tests in `src/test/java` run in `msc-agent-fabric` (`./gradlew :msc-agent-fabric:test`), where Fabric Loader bootstraps Minecraft.
 

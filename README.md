@@ -2,7 +2,7 @@
 
 A toolset that helps an AI develop custom Minecraft servers on any platform. This is one git repo (a monorepo); each folder is a module. It targets the latest stable Minecraft release on Paper, Purpur, Folia, Fabric, Quilt, NeoForge, Forge and Minestom, and the Velocity proxy ([Platforms](docs/wiki/Platforms.md)).
 
-The AI creates everything from scratch: every build, interior, landscape, texture, model, config and line of code. MSC gives it only general primitives, guidance and quality reviews, never prefabs, presets, templates of content or stock assets ([ADR 0106](msc-docs/docs/adr/0106-from-scratch.md)).
+The AI creates everything from scratch: every build, interior, landscape, texture, model, config and line of code. MSC gives it only general primitives, guidance and quality reviews, never prefabs, presets, templates of content or stock assets (ADR 0106).
 
 ## Quick start (Claude Code)
 
@@ -41,11 +41,11 @@ Install msc-core as in step 1, then register the plugin's launcher as an MCP ser
   { "mcpServers": { "msc": { "command": "java", "args": ["/path/to/Minecraft-Server-Creator/msc-plugin/launcher/io/github/imnotstable/msc/plugin/MscLauncher.java"] } } }
   ```
 
-Start the client in an empty folder, as in step 3. MSC's guidance reaches every client through the MCP server's instructions and `guide`, so no `AGENTS.md` or `GEMINI.md` is needed ([ADR 0068](msc-docs/docs/adr/0068-quality-bar-for-any-agent.md)). After `installMsc`, restart the client to pick up the new install.
+Start the client in an empty folder, as in step 3. MSC's guidance reaches every client through the MCP server's instructions and `guide`, so no `AGENTS.md` or `GEMINI.md` is needed (ADR 0068). After `installMsc`, restart the client to pick up the new install.
 
 The resource pack is served on `127.0.0.1` by default, so only a game on the same machine downloads it. For friends on your network, set `MSC_PACK_HOST` to your machine's LAN address in the MCP server's environment.
 
-Every dev server except Minestom and the Velocity proxy (Paper, Purpur, Folia, Fabric, Quilt, NeoForge, Forge) needs your agreement to the Minecraft EULA (https://aka.ms/MinecraftEULA). Nothing accepts it by default. To turn on automatic acceptance for your machine, install with `./gradlew :msc-core:installMsc -Pmsc.acceptEula=true`, or say yes once when the AI asks (it passes `acceptEula=true`). Either one confirms that you read and accept Mojang's EULA, as set out in [TERMS.md](TERMS.md), and from then on MSC writes `eula=true` for every such dev server on that machine ([ADR 0020](msc-docs/docs/adr/0020-machine-eula.md)).
+Every dev server except Minestom and the Velocity proxy (Paper, Purpur, Folia, Fabric, Quilt, NeoForge, Forge) needs your agreement to the Minecraft EULA (https://aka.ms/MinecraftEULA). Nothing accepts it by default. To turn on automatic acceptance for your machine, install with `./gradlew :msc-core:installMsc -Pmsc.acceptEula=true`, or say yes once when the AI asks (it passes `acceptEula=true`). Either one confirms that you read and accept Mojang's EULA, as set out in [TERMS.md](TERMS.md), and from then on MSC writes `eula=true` for every such dev server on that machine (ADR 0020).
 
 Step-by-step guide: [Wiki](https://github.com/ImNotStable/Minecraft-Server-Creator/wiki) (source in `docs/wiki/`).
 
@@ -79,12 +79,10 @@ Java 25 and Gradle 9.9 (wrapper). Gradle downloads Java 25 if it is not installe
 ./gradlew build
 ```
 
-Working conventions for humans and AI are in [CLAUDE.md](CLAUDE.md).
-
-The full plan is in [msc-docs/docs/plan.md](msc-docs/docs/plan.md). To report a bug or propose a change, see [CONTRIBUTING.md](CONTRIBUTING.md); security problems go through [SECURITY.md](SECURITY.md).
+To report a bug or propose a change, see [CONTRIBUTING.md](CONTRIBUTING.md); security problems go through [SECURITY.md](SECURITY.md).
 
 ## License
 
-Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). The third-party libraries MSC ships, the ones scaffolded projects bundle and their licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) ([ADR 0115](msc-docs/docs/adr/0115-license.md)). The code MSC scaffolds and the code the AI writes in your project are yours.
+Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). The third-party libraries MSC ships, the ones scaffolded projects bundle and their licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) (ADR 0115). The code MSC scaffolds and the code the AI writes in your project are yours.
 
 MSC is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft. It ships no Mojang code or assets; the Minecraft servers it runs are downloaded from their official sources and run under the [Minecraft EULA](https://aka.ms/MinecraftEULA) ([TERMS.md](TERMS.md)).
