@@ -232,9 +232,11 @@ class BuildToolsTest {
         for (Map.Entry<String, List<String>> e : BuildScript.stepOptions()) {
             String template = MINIMAL_STEPS.get(e.getKey());
             assertThat(template).as("minimal step for " + e.getKey()).isNotNull();
-            assertThat(h.call("build_batch", "steps", template.formatted("zzz=1")).text())
-                    .as(e.getKey() + " minimal step reaches the option check")
-                    .contains(e.getKey() + " does not take zzz=");
+            String control = h.call("build_batch", "steps", template.formatted("zzz=1")).text();
+            if (!control.contains(e.getKey() + " does not take zzz=")) {
+                wrong.add("MINIMAL STEP " + e.getKey() + ": " + control);
+                continue;
+            }
             for (String key : e.getValue()) {
                 // grade= only reads on a gradient block, so give the step one.
                 String step = key.equals("grade") ? template.replace(" stone", " stone>glass") : template;
