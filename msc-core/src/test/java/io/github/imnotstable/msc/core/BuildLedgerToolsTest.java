@@ -37,9 +37,21 @@ class BuildLedgerToolsTest {
     }
 
     @Test
+    void msc_statusTakesPlanAndObjectivesTogether() throws Exception {
+        String res = h.ok("msc_status", "plan", "smithy: by the ford\ninn: on the rise",
+                "objectives", "key: item tripwire_hook\nvault: region 0,1,0 4,3,4");
+        assertThat(res).contains("2 builds named (smithy, inn)\n\n")
+                .contains(": key, vault\n");
+        assertThat(Files.readString(workspace.resolve(".msc").resolve(BuildLedger.FILE))).contains("by the ford");
+        assertThat(h.ok("msc_status", "builds", true))
+                .contains("plan:\nsmithy: by the ford")
+                .contains("- vault (region 0,1,0 4,3,4): never reached");
+    }
+
+    @Test
     void ledgerArgumentsAreRefusedWhereTheyDoNotFit() {
-        assertThat(h.error("msc_status", "plan", "a: b", "objectives", "win: item diamond"))
-                .isEqualTo("error: plan and objectives go in separate calls: msc_status takes one of guide, plan, objectives, builds, source or stats per call");
+        assertThat(h.error("msc_status", "guide", "build", "plan", "a: b"))
+                .isEqualTo("error: guide and plan go in separate calls: msc_status takes one of guide, plan, objectives, builds, source or stats per call");
         assertThat(h.error("msc_status", "guide", "build", "plan", "a: b", "stats", true))
                 .isEqualTo("error: guide, plan and stats go in separate calls: msc_status takes one of guide, plan, objectives, builds, source or stats per call");
         assertThat(h.error("msc_status", "builds", true, "stats", true))

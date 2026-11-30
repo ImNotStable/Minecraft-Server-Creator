@@ -152,12 +152,29 @@ public final class MetaTools {
                             givenModes.add(mode);
                         }
                     }
-                    if (givenModes.size() > 1) {
+                    boolean planAndObjectives = givenModes.size() == 2
+                            && givenModes.contains("plan") && givenModes.contains("objectives");
+                    if (givenModes.size() > 1 && !planAndObjectives) {
                         String conflicting = givenModes.size() == 2
                                 ? givenModes.get(0) + " and " + givenModes.get(1)
                                 : String.join(", ", givenModes.subList(0, givenModes.size() - 1)) + " and " + givenModes.getLast();
                         throw new ToolException(conflicting + " go in separate calls: msc_status takes one of "
                                 + "guide, plan, objectives, builds, source or stats per call");
+                    }
+                    if (planAndObjectives) {
+                        String planResult;
+                        try {
+                            planResult = ledger.plan(String.join("\n", args.strings("plan")));
+                        } catch (IllegalArgumentException e) {
+                            throw new ToolException(e.getMessage());
+                        }
+                        String objectivesResult;
+                        try {
+                            objectivesResult = objectives.declare(String.join("\n", args.strings("objectives")));
+                        } catch (IllegalArgumentException e) {
+                            throw new ToolException(e.getMessage());
+                        }
+                        return planResult + "\n\n" + objectivesResult;
                     }
                     if (args.bool("source", false)) {
                         // A list only (ADR 0133): it leaves dev_cycle's last review as it was (ADR 0149).
