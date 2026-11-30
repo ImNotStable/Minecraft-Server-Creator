@@ -157,7 +157,8 @@ abstract class PackTemplates : DefaultTask() {
                 // For agents (ADR 0066): one API index, the sources to read by line, and the graph to query.
                 val stage = temporaryDir.resolve(platform).apply { deleteRecursively(); mkdirs() }
                 val api = stage.resolve("API.md")
-                api.writeText(repos.joinToString("\n") { repo ->
+                val header = "# msc-stdlib API: about 60k characters. Grep this file for a type or method name; do not read it whole. api_search finds the same entries.\n"
+                api.writeText(header + repos.joinToString("\n") { repo ->
                     repo.walkTopDown().single { it.name.endsWith("-API.md") }.readText()
                 })
                 files["libs/stdlib/API.md"] = api
