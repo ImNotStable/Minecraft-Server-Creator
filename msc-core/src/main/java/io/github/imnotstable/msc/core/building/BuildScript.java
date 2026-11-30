@@ -50,8 +50,8 @@ public final class BuildScript {
             start=0 north)
             bands X,Y,Z [h=H] R1=B R2=B ... [jitter=J]   (flat rings)
             terrain X,Y,Z X,Y,Z B [top=B under=B depth=3 cliff=B bed=B noise=fbm|ridged|terraced|waves scale=N edge=N \
-            ground=Y water=Y]   (noise land in the box; rim eases to ground= over edge= blocks; below ground= digs, \
-            water= fills; guide=build)
+            ground=Y water=Y]   (noise land in the box; rim eases to ground= over edge= blocks, 0 fills the box; \
+            below ground= digs, water= fills; guide=build)
             path X,Y,Z X,Y,Z ... B [w=3 wander=N depth=N bed=B]   (curved way; depth= digs a stream)
             scatter X,Y,Z X,Y,Z B|file=PATH,PATH [spacing=8 chance=100 on=B sink=N]   (on the ground, one per cell)
             trim X,Y,Z X,Y,Z B at=top|base|band|corners|sills|lintels|shutters|frames [out=1 level=Y]

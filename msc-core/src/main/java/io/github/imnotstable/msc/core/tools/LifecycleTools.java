@@ -103,7 +103,7 @@ public final class LifecycleTools {
                         .opt("install", "strings", "modrinth:<slug>, hangar:<slug>, spigot:<number>"),
                 plugins::run);
         registry.add("server_start", "Start the dev server and wait until it is ready. Returns startup errors only.",
-                Schema.of().range("timeoutSeconds", 1, ServerRun.MAX_START_SECONDS, "Default 180").opt("acceptEula", "boolean", "As in server_setup"),
+                Schema.of().range("timeoutSeconds", 1, ServerRun.MAX_START_SECONDS, "Default 180").opt("acceptEula", "boolean", EulaPrompts.EULA_ARG),
                 run::start);
         registry.add("server_stop", "Stop the dev server.", Schema.of(), run::stop);
         registry.add("server_detach",
