@@ -50,4 +50,14 @@ class DetailHitsTest {
         assertThat(line.split(",1,0", -1).length - 1).isLessThanOrEqualTo(5);
         assertThat(line).contains("lantern").contains(" fittings in all)");
     }
+
+    @Test
+    void fullBlocksWithAFittingSubstringAreNotDetail() {
+        assertThat(DetailHits.detail("minecraft:bedrock")).isFalse();
+        assertThat(DetailHits.detail("minecraft:sea_lantern")).isFalse();
+        assertThat(DetailHits.detail("minecraft:white_bed[part=head]")).isTrue();
+        assertThat(DetailHits.detail("minecraft:soul_lantern")).isTrue();
+        assertThat(DetailHits.detail("minecraft:heavy_weighted_pressure_plate")).isTrue();
+        assertThat(DetailHits.detail("minecraft:oak_trapdoor")).isTrue();
+    }
 }

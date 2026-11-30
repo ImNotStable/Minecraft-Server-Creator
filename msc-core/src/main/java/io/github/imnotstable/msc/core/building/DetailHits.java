@@ -13,11 +13,12 @@ import java.util.Map;
  */
 final class DetailHits {
     private static final int POSITIONS = 5;
-    // shortcut: matched by name, since the core has no block-entity list; a new kind of fitting is one more word here.
+    // shortcut: matched by name words (not substrings: bedrock is not a bed), since the core has no block-entity list;
+    // a new kind of fitting is one more word here.
     private static final List<String> DETAIL = List.of("candle", "lantern", "torch", "sign", "chest", "barrel",
             "furnace", "smoker", "shulker_box", "hopper", "dropper", "dispenser", "door", "button", "lever",
             "pressure_plate", "head", "skull", "banner", "bed", "flower_pot", "campfire", "chain", "bell", "brewing",
-            "lectern", "anvil", "rod");
+            "lectern", "anvil", "rod", "trapdoor");
 
     private record Hit(int x, int y, int z, String id) {
     }
@@ -40,7 +41,11 @@ final class DetailHits {
 
     static boolean detail(String state) {
         String id = Joins.id(state);
-        return !BlockNames.isAir(state) && DETAIL.stream().anyMatch(id::contains);
+        if (BlockNames.isAir(state) || id.endsWith("sea_lantern")) {
+            return false; // a full block
+        }
+        String words = "_" + id.substring(id.indexOf(':') + 1) + "_";
+        return DETAIL.stream().anyMatch(w -> words.contains("_" + w + "_"));
     }
 
     /** Remember the fittings in the step's box as the canvas holds them now. */

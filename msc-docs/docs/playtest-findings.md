@@ -290,6 +290,7 @@ then stopped the server and pack host.
    passes also crossed the lantern posts, which had to be rebuilt (lines 407–408, 436–437). The broken altar
    delayed entry until it was rebuilt (lines 530–531, 562). Fix area: show removals and moved blocks in dry runs
    per step, and document how to exclude gameplay blocks when weathering or smoothing a built area.
+   Known gaps: `decorate` is not covered; steps nested in `repeat` or `group` are not reported.
 2. **Open. Saved map edits can leave the running Minestom world stale.** After `structure_save` saved a revised map,
    `dev_cycle` kept the running world because the jar was unchanged (lines 539–548). The tester had to stop and start
    manually. The stop still said 26 blocks were gone and asked for another save even though the saved bounds covered
