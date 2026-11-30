@@ -49,6 +49,17 @@ dependencyResolutionManagement {
                 includeGroupByRegex("net\\.lenni0451(\\..*)?")
             }
         }
+        // Same, from the releases repository: the main group repository has dropped some jars (text-serializer-nbt 0.2.1).
+        maven("https://repo.opencollab.dev/maven-releases/") {
+            name = "opencollabReleases"
+            content {
+                includeGroupByRegex("org\\.geysermc(\\..*)?")
+                includeGroupByRegex("org\\.cloudburstmc(\\..*)?")
+                includeGroupByRegex("com\\.nukkitx(\\..*)?")
+                includeGroupByRegex("net\\.raphimc(\\..*)?")
+                includeGroupByRegex("net\\.lenni0451(\\..*)?")
+            }
+        }
     }
 }
 
