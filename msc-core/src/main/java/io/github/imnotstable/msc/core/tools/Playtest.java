@@ -15,9 +15,9 @@ import java.util.regex.Pattern;
 /** A project's saved action list, and the first failure observed while executing it. */
 final class Playtest {
     private static final String SUFFIX = ".txt";
-    private static final Pattern SEEN = Pattern.compile("seen at tick (\d+) .*");
-    private static final Pattern UNTIL = Pattern.compile("(?i)\s*until(\s.*)?");
-    private static final Pattern MAX = Pattern.compile("(?i).*\bmax\s+\d+.*");
+    private static final Pattern SEEN = Pattern.compile("seen at tick (\\d+) .*");
+    private static final Pattern UNTIL = Pattern.compile("(?i)\\s*until(\\s.*)?");
+    private static final Pattern MAX = Pattern.compile("(?i).*\\bmax\\s+\\d+.*");
     private static final int MIN_MAX = 100;
     private static final int TICK_LIMIT = 20 * 60;
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-]{1,48}");
