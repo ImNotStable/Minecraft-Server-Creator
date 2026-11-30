@@ -311,7 +311,7 @@ public final class BuildLedger {
         return null;
     }
 
-    /** The block ids a plan line names that the build holds none of. */
+    /** The block ids or materials a plan line names that the build holds none of. */
     static List<String> missing(String planLine, BlockGrid grid) {
         Set<String> here = new LinkedHashSet<>();
         for (String state : grid.palette()) {
@@ -320,8 +320,12 @@ public final class BuildLedger {
         Set<String> out = new LinkedHashSet<>();
         Matcher m = BLOCK_ID.matcher(planLine.toLowerCase(Locale.ROOT));
         while (m.find()) {
-            if (!here.contains(m.group(1))) {
-                out.add(m.group(1));
+            String word = m.group(1);
+            String prefix = word + "_";
+            String singularPrefix = word.endsWith("s") ? word.substring(0, word.length() - 1) + "_" : prefix;
+            if (!here.contains(word) && here.stream().noneMatch(id -> id.startsWith(prefix)
+                    || id.startsWith(singularPrefix))) {
+                out.add(word);
             }
         }
         return List.copyOf(out);
