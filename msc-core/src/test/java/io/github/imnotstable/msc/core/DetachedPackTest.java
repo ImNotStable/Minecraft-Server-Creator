@@ -64,8 +64,25 @@ class DetachedPackTest {
         return h.ok("texture", "name", "item/dot", "palette", List.of("a=#" + color), "rows", List.of("a"));
     }
 
-    /** True when {@code url} serves the pack now (a 200). */
+    /** True when {@code url} serves the pack, waiting up to 15 s for a host that is still starting on a loaded runner. */
     private static boolean serves(String url) {
+        long end = System.nanoTime() + 15_000_000_000L;
+        while (!servesOnce(url)) {
+            if (System.nanoTime() > end) {
+                return false;
+            }
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** True when {@code url} serves the pack now (a 200). */
+    private static boolean servesOnce(String url) {
         try {
             HttpURLConnection c = (HttpURLConnection) URI.create(url).toURL().openConnection(Proxy.NO_PROXY);
             c.setConnectTimeout(2000);
