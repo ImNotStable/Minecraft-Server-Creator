@@ -5,9 +5,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.imnotstable.msc.bot.Footing;
 import io.github.imnotstable.msc.core.tool.ToolException;
+import io.github.imnotstable.msc.protocol.world.BlockGrid;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 
 class WalkTest {
@@ -192,5 +199,78 @@ class WalkTest {
                 + "D=oak_door[half=upper,open=false]\ny=0\n##########\ny=1\n.....d....\ny=2\n.....D....\n");
         Walk walk = new Walk(TextGrid.parse(text.toString(), "world", new BlockPos(0, 0, 0)));
         assertThat(walk.path(FROM, TO)).endsWith("oak_door at 5,1,0 (closed; a walk opens nothing)");
+    }
+
+
+    @Test
+    void walksUpTheMossmereHillFromTheFlatFloor() throws IOException {
+        // The schematic the tester pasted at -16,-61,-3 on a flat floor at y -61; spawn and plate A as in its rerun.
+        BlockGrid world = pasteOnFloor("mossmere-hill.schem", new BlockPos(-16, -61, -3),
+                Region.of("world", -20, -61, -12, 20, -40, 44));
+        assertThat(new Walk(world).path(new BlockPos(2, -60, -8), new BlockPos(0, -52, 7))).startsWith("reachable");
+    }
+
+    /** A flat stone floor at {@code at.y()} under open air in {@code area}, with a gzipped Sponge v2 schematic pasted in. */
+    private static BlockGrid pasteOnFloor(String resource, BlockPos at, Region area) throws IOException {
+        List<String> palette = new ArrayList<>(List.of("minecraft:stone"));
+        int[] blocks = new int[(int) area.volume()];
+        palette.add("minecraft:air");
+        for (int y = at.y() + 1; y <= area.max().y(); y++) {
+            for (int z = area.min().z(); z <= area.max().z(); z++) {
+                for (int x = area.min().x(); x <= area.max().x(); x++) {
+                    blocks[area.index(x, y, z)] = 1;
+                }
+            }
+        }
+        try (DataInputStream in = new DataInputStream(new GZIPInputStream(
+                WalkTest.class.getResourceAsStream(resource)))) {
+            in.readByte();
+            in.readUTF(); // the root compound and its name
+            int width = 0;
+            int length = 0;
+            Map<Integer, Integer> map = new HashMap<>();
+            byte[] data = null;
+            for (byte type; (type = in.readByte()) != 0; ) {
+                String name = in.readUTF();
+                switch (name) {
+                    case "Width" -> width = in.readShort();
+                    case "Length" -> length = in.readShort();
+                    case "Palette" -> {
+                        for (byte t; (t = in.readByte()) != 0; ) {
+                            String state = in.readUTF();
+                            map.put(in.readInt(), palette.size());
+                            palette.add(state);
+                        }
+                    }
+                    case "BlockData" -> {
+                        data = new byte[in.readInt()];
+                        in.readFully(data);
+                    }
+                    case "Version", "PaletteMax", "DataVersion" -> in.readInt();
+                    case "Height" -> in.readShort();
+                    case "BlockEntities" -> {
+                        in.readByte();
+                        in.readInt();
+                    }
+                    default -> throw new IOException("unexpected " + name + " of type " + type);
+                }
+            }
+            int i = 0;
+            for (int n = 0; i < data.length; n++) {
+                int v = 0;
+                for (int shift = 0; ; shift += 7) {
+                    int b = data[i++];
+                    v |= (b & 0x7f) << shift;
+                    if ((b & 0x80) == 0) {
+                        break;
+                    }
+                }
+                int x = at.x() + n % width;
+                int z = at.z() + n / width % length;
+                int y = at.y() + n / (width * length);
+                blocks[area.index(x, y, z)] = map.get(v);
+            }
+        }
+        return new BlockGrid(area, palette, blocks);
     }
 }

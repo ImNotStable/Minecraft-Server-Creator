@@ -203,7 +203,7 @@ public final class GameObjectives {
         for (Objective o : data.objectives()) {
             out.append("\n- ").append(o.name()).append(" (").append(o.check()).append("): ").append(state(o));
             if (o.walk() != null) {
-                out.append("; no walkable path from spawn: ").append(firstLine(o.walk()));
+                out.append("; ").append(walkNote(o.reached(), o.walk()));
             }
         }
         return out.toString();
@@ -241,7 +241,7 @@ public final class GameObjectives {
             Objective o = open.get(i);
             out.append("\n- ").append(o.name()).append(": ").append(o.open() ? state(o) : "reached");
             if (o.walk() != null) {
-                out.append("; no walkable path from spawn: ").append(firstLine(o.walk()));
+                out.append("; ").append(walkNote(o.reached(), o.walk()));
             }
         }
         return out.toString();
@@ -299,6 +299,12 @@ public final class GameObjectives {
         return check.perBot() && !(check instanceof ByBot);
     }
 
+    /** The walk finding; softer when a bot did walk to the objective, since the world may have changed since. */
+    private static String walkNote(String reached, String walk) {
+        return reached == null ? "no walkable path from spawn: " + firstLine(walk) : "a bot walked it (" + reached
+                + "); the static check finds no path now: the world may differ from the walked one";
+    }
+
     private static String perBot(String objective, Probe probe) {
         return objective + "@" + probe.player().toLowerCase(Locale.ROOT);
     }
@@ -345,8 +351,9 @@ public final class GameObjectives {
                     try {
                         walk = probe.walk(spawn, r.region());
                         if (walk != null) {
-                            findings.add(o.name() + ": no walkable path from spawn " + data.spawn() + ": "
-                                    + firstLine(walk));
+                            findings.add(o.name() + ": " + (miss == null || o.reached() != null
+                                    ? walkNote(miss == null ? today() : o.reached(), walk)
+                                    : "no walkable path from spawn " + data.spawn() + ": " + firstLine(walk)));
                         }
                     } catch (Walk.Unchecked e) {
                         walk = null; // cannot tell: no finding rather than a wrong one
