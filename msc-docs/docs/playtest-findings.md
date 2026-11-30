@@ -11,11 +11,7 @@ install and workspace. `server_command` was called 81 times, mostly to poll game
 
 ## Still open
 
-Triaged against main on 2026-11-29; every other item below is Fixed or Dropped.
-
-- Lanternfall 1: build dry runs miss collateral damage from weathering and smoothing.
-- Lanternfall 3: schematic-load guidance leaves a silent Minestom startup stall.
-- Lanternfall 6: spatial tools use different arguments for their regions.
+Triaged against main on 2026-11-30: nothing is open. Every item below is Fixed or Dropped.
 
 ## Where the time went
 
@@ -295,11 +291,13 @@ then stopped the server and pack host.
    distinguish protected edits from unsaved ones before shutdown. Fixed: `dev_cycle` restarts on an unchanged jar when
    a `.schem` under the workspace was written since the server started ("restarted: structures changed (...)"), and a
    `structure_save` counts the earlier edits wholly inside its region as saved, so the stop no longer lists them.
-3. **Open. Schematic-load guidance leads to a silent Minestom startup stall.** The generated standard library index
+3. **Fixed (ADR 0150, `Structures` javadoc, Minestom `CLAUDE.md`, `ServerRun` hint). Schematic-load guidance leads to a silent Minestom startup stall.** The generated standard library index
    omitted `IOException` from `Structures.place` (line 50), which cost a compile retry (line 311).
    Waiting for `Structures.place(...).join()` before `server.start` then returned “server not ready after 180s”
    with no logs (lines 324, 331). Moving the load after start recovered. The next cycle spent another 30.1 s
-   stopping the stuck process (lines 335–339). Fix area: show the checked exception and chunk-loading order in the
+   stopping the stuck process (lines 335–339). Fixed: `Structures.place` declares `IOException` and its javadoc and the Minestom
+   `CLAUDE.md` say to wait for placement only after `server.start`, off the tick thread; a start that times out with only a JVM option banner
+   in the console says the main method may be blocked before `server.start`. Fix area: show the checked exception and chunk-loading order in the
    API index and Minestom startup guide, and surface a startup phase when the console is empty.
 4. **Fixed. The Minestom playtest timeline always reported zero server ticks.** Every `player_test` result said
    `0 server ticks`, including a 26.8 s route with the title at 21.8 s (line 608). The wall-clock timeline was usable.

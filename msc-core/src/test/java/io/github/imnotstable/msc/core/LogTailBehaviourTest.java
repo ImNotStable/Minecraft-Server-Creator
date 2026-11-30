@@ -63,12 +63,14 @@ class LogTailBehaviourTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"MINESTOM, false, true", "MINESTOM, true, false", "PAPER, false, false"})
+    @CsvSource({"MINESTOM, false, true, false", "MINESTOM, true, false, false", "PAPER, false, false, false",
+            "MINESTOM, false, true, true"})
     void givesTheStartupHintOnlyWhenMinestomTimesOutWithoutConsoleOutput(
-            Platform platform, boolean writesLog, boolean expectHint) throws Exception {
+            Platform platform, boolean writesLog, boolean expectHint, boolean banner) throws Exception {
         Platform.remember(CoreConfig.forWorkspace(workspace), platform);
         List<String> command = List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-cp", System.getProperty("java.class.path"), StalledServer.class.getName(), Boolean.toString(writesLog));
+                "-cp", System.getProperty("java.class.path"), StalledServer.class.getName(), Boolean.toString(writesLog),
+                Boolean.toString(banner));
         try (CoreHarness h = new CoreHarness(workspace, c -> c.withServerCommand(command))) {
             String start = h.ok("server_start", "timeoutSeconds", 5);
             assertThat(start).startsWith("server not ready after 5s");
@@ -82,6 +84,9 @@ class LogTailBehaviourTest {
 
     public static final class StalledServer {
         public static void main(String[] args) throws Exception {
+            if (Boolean.parseBoolean(args[1])) {
+                System.out.println("NOTE: Picked up _JAVA_OPTIONS: x"); // only a JVM option banner: still no real output
+            }
             if (Boolean.parseBoolean(args[0])) {
                 System.out.println("Still initializing the world");
             }

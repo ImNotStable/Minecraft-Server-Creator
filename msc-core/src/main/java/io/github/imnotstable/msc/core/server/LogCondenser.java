@@ -33,6 +33,9 @@ public final class LogCondenser {
      * Velocity's, #656), and the system report's oshi errors and warnings on some Windows machines. Dropped so a clean
      * start reads {@code no errors or warnings}. Minestom logs its offline note at INFO.
      */
+    /** The JVM option banner printed on start when environment variables set options (a log line, not a problem). */
+    public static final Pattern JVM_BANNER =
+            Pattern.compile("^(NOTE: )?Picked up (JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS):.*");
     private static final List<Pattern> EXPECTED = List.of(
             Pattern.compile("^\\*+$"),
             Pattern.compile("^YOU ARE (RUNNING THIS SERVER AS AN ADMINISTRATIVE OR ROOT USER|OPENING YOURSELF UP TO).*"),
@@ -63,7 +66,7 @@ public final class LogCondenser {
             Pattern.compile("^Waterfall has reached end of life and is no longer maintained\\..*"),
             Pattern.compile("^The (server|backend) channel initializer has been replaced by .*"),
             // JVM option banner printed on start when environment variables are set in the cloud or container.
-            Pattern.compile("^(NOTE: )?Picked up (JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS):.*"));
+            JVM_BANNER);
     /**
      * Netty probing the macOS and Linux native transports on another OS (NeoForge and Forge log the failed probe
      * with its trace). Matched anywhere in an entry together with {@link #NETTY_UNSUPPORTED}.
