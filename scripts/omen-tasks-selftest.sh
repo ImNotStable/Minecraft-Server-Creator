@@ -10,7 +10,7 @@ check template-doc "msc-templates/minestom-server/CLAUDE.md" ":msc-templates:tes
 check stdlib-java "msc-stdlib-minestom/src/main/java/A.java" ":msc-stdlib-minestom:test :msc-templates:test :msc-core:repoChecks
 reminder: run scripts/stdlib-graph.sh on omen and commit graph.json + sources.sha256"
 check tool "msc-core/src/main/java/io/github/imnotstable/msc/core/tools/X.java" ":msc-core:test :msc-core:checkToolDocs :msc-core:repoChecks
-reminder: regenerate tools.md on omen (toolDocs)"
+reminder: regenerate tools.md on omen (toolDocs); while omen is down, hand-match the row: Linux CI's checkToolDocs fails on any difference"
 check build "gradle/libs.versions.toml
 msc-docs/docs/plan.md" ":msc-core:repoChecks"
 check script "scripts/foo.sh" ":msc-core:repoChecks"
