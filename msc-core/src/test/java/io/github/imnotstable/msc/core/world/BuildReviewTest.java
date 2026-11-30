@@ -231,11 +231,9 @@ class BuildReviewTest {
 
     /** A 25x25 stone-floored box with a house on grass: walls of {@code wall}, a solid roof, a door gap. */
     private static String houseOnGrass(String wall) {
-        StringBuilder text = new StringBuilder("legend: g=grass_block w=" + wall + "
-");
+        StringBuilder text = new StringBuilder("legend: g=grass_block w=" + wall + "\n");
         for (int y = 0; y <= 8; y++) {
-            text.append("y=").append(y).append('
-');
+            text.append("y=").append(y).append('\n');
             for (int z = 0; z < 25; z++) {
                 StringBuilder row = new StringBuilder();
                 for (int x = 0; x < 25; x++) {
@@ -243,8 +241,7 @@ class BuildReviewTest {
                     boolean shell = in && (y == 8 || x == 5 || x == 19 || z == 5 || z == 19) && !(z == 5 && x == 12 && y <= 2);
                     row.append(y == 0 ? 'g' : shell ? 'w' : '.');
                 }
-                text.append(row).append('
-');
+                text.append(row).append('\n');
             }
         }
         return ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0)));
@@ -260,11 +257,9 @@ class BuildReviewTest {
     @Test
     void aStoneHutOnAGrassHillIsStillJudged() {
         // A grass floor, a dirt hill topped with grass, and a stone hut on its top.
-        StringBuilder text = new StringBuilder("legend: g=grass_block d=dirt s=stone
-");
+        StringBuilder text = new StringBuilder("legend: g=grass_block d=dirt s=stone\n");
         for (int y = 0; y <= 8; y++) {
-            text.append("y=").append(y).append('
-');
+            text.append("y=").append(y).append('\n');
             for (int z = 0; z < 25; z++) {
                 StringBuilder row = new StringBuilder();
                 for (int x = 0; x < 25; x++) {
@@ -273,8 +268,7 @@ class BuildReviewTest {
                             && (y == 8 || x == 9 || x == 15 || z == 9 || z == 15);
                     row.append(y == 0 ? 'g' : hut ? 's' : hill ? (y == 3 ? 'g' : 'd') : '.');
                 }
-                text.append(row).append('
-');
+                text.append(row).append('\n');
             }
         }
         String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0)));
