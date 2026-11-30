@@ -424,9 +424,16 @@ final class ServerRun {
             Ops.HeightmapResult h = hub.call(Ops.WORLD_HEIGHTMAP,
                     new Ops.HeightmapParams(world, new BlockPos(-GROUND_RADIUS, 0, -GROUND_RADIUS),
                             new BlockPos(GROUND_RADIUS - 1, 0, GROUND_RADIUS - 1)));
-            int yAtOrigin = 0;
-            if (h.heights().length == (2 * GROUND_RADIUS) * (2 * GROUND_RADIUS)) {
-                yAtOrigin = h.heights()[GROUND_RADIUS * (2 * GROUND_RADIUS) + GROUND_RADIUS];
+            Integer yAtOrigin = null;
+            if (h.sizeX() > 0 && h.sizeZ() > 0 && h.heights().length == h.sizeX() * h.sizeZ()) {
+                int originX = 0 - h.minX();
+                int originZ = 0 - h.minZ();
+                if (originX >= 0 && originX < h.sizeX() && originZ >= 0 && originZ < h.sizeZ()) {
+                    int idx = originZ * h.sizeX() + originX;
+                    if (idx >= 0 && idx < h.heights().length) {
+                        yAtOrigin = h.heights()[idx];
+                    }
+                }
             }
             return "\n" + formatGroundLine(world, h.heights(), yAtOrigin);
         } catch (InterruptedException e) {
@@ -440,9 +447,9 @@ final class ServerRun {
     /**
      * Formats the ground line for a world based on heights around 0,0.
      * When flat (>=90% of heights within 1 block of the mode), reports the mode height.
-     * Otherwise reports shaped land with top range, height at 0,0, and heightmap hint.
+     * Otherwise reports shaped land with top range, most common height, height at 0,0 (if known), and heightmap hint.
      */
-    static String formatGroundLine(String world, int[] heights, int yAtOrigin) {
+    static String formatGroundLine(String world, int[] heights, Integer yAtOrigin) {
         if (heights.length == 0) {
             return "";
         }
@@ -465,8 +472,9 @@ final class ServerRun {
             return "world " + world + ": ground is y=" + mode + " (most common top block around 0,0; build from y="
                     + (mode + 1) + ")";
         }
-        return "world " + world + ": shaped land around 0,0: tops y " + min + ".." + max + ", y " + yAtOrigin
-                + " at 0,0; read world_heightmap before placing builds";
+        String originPart = yAtOrigin != null ? ", y " + yAtOrigin + " at 0,0" : "";
+        return "world " + world + ": shaped land around 0,0: tops y " + min + ".." + max + " (most common " + mode
+                + ")" + originPart + "; read world_heightmap before placing builds";
     }
 
     /** The most common height; the lower one on a tie, since builds stand on the ground. */

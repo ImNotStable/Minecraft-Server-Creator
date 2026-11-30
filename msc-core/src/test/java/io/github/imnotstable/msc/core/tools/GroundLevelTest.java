@@ -29,7 +29,7 @@ class GroundLevelTest {
 
     @Test
     void hillArrayGivesRangeAndOriginHeightAndHeightmapHint() {
-        // Hill/shaped land: tops -58..-33, -41 at 0,0
+        // Hill/shaped land: tops -58..-33 (most common -58), -41 at 0,0
         int[] shaped = new int[64 * 64];
         // 50% at -58 (flat rim), 50% shaped up to -33
         for (int i = 0; i < shaped.length / 2; i++) {
@@ -39,6 +39,14 @@ class GroundLevelTest {
             shaped[i] = -33;
         }
         assertThat(ServerRun.formatGroundLine("world", shaped, -41))
-                .isEqualTo("world world: shaped land around 0,0: tops y -58..-33, y -41 at 0,0; read world_heightmap before placing builds");
+                .isEqualTo("world world: shaped land around 0,0: tops y -58..-33 (most common -58), y -41 at 0,0; read world_heightmap before placing builds");
+    }
+
+    @Test
+    void shapedLandOmitsOriginHeightWhenOriginNotInMap() {
+        // Hill/shaped land without origin height (e.g. yAtOrigin is null)
+        int[] shaped = new int[] {-58, -33, -40, -50};
+        assertThat(ServerRun.formatGroundLine("world", shaped, null))
+                .isEqualTo("world world: shaped land around 0,0: tops y -58..-33 (most common -58); read world_heightmap before placing builds");
     }
 }
