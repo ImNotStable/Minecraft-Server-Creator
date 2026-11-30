@@ -55,11 +55,10 @@ public final class TextureTools {
                                 CoreConfig config, OpenReviews reviews) {
         PackSource source = pack.source();
         registry.add("texture",
-                "Add a texture to the workspace's resource pack, no server needed: draw it as text "
-                        + "(palette, rows) or recolor a pack texture of your own (copy, color). "
+                "Add a texture to the workspace's resource pack, no server needed. "
                         + "animate animates it; with only name and animate, the texture already there.",
                 Schema.of().req("name", "string", "Texture name such as item/ruby or myplugin:block/ruby_ore, or a .png path for a file outside the pack")
-                        .opt("palette", "strings", "Draw: symbol=#rrggbb or #rrggbbaa entries, for example \"r=#d4263a\". \".\" is transparent")
+                        .opt("palette", "strings", "Draw: symbol=#rrggbb or #rrggbbaa entries; \".\" is transparent")
                         .opt("rows", "strings", "Draw: pixel rows, top first, all the same length (16 is standard)")
                         .opt("copy", "string", "Recolor: the pack texture to copy onto shades of color, keeping its shading")
                         .opt("color", "string", "Base color #rrggbb, for copy")

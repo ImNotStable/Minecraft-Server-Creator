@@ -58,7 +58,7 @@ public final class LifecycleTools {
         DevCycle cycle = new DevCycle(config, server, builder, run, warmup, background, players);
         registry.add("project_scaffold",
                 "Create a bare project from a template (Gradle KTS build, dev server task, empty entry point). Target directory must be empty.",
-                Schema.of().req("name", "string", "Project name, for example MyPlugin")
+                Schema.of().req("name", "string", "Project name")
                         .opt("dir", "string", "Folder in the workspace. Default: the workspace")
                         .opt("template", "string", "paper-plugin (default), fabric-mod (also Quilt), neoforge-mod, forge-mod, minestom-server, velocity-plugin or waterfall-plugin")
                         .opt("package", "string", "Java package. Default com.example.<name>")
@@ -103,7 +103,7 @@ public final class LifecycleTools {
                         .opt("install", "strings", "modrinth:<slug>, hangar:<slug>, spigot:<number>"),
                 plugins::run);
         registry.add("server_start", "Start the dev server and wait until it is ready. Returns startup errors only.",
-                Schema.of().range("timeoutSeconds", 1, ServerRun.MAX_START_SECONDS, "Default 180").opt("acceptEula", "boolean", EulaPrompts.EULA_ARG),
+                Schema.of().range("timeoutSeconds", 1, ServerRun.MAX_START_SECONDS, "Default 180").opt("acceptEula", "boolean", "As in server_setup"),
                 run::start);
         registry.add("server_stop", "Stop the dev server.", Schema.of(), run::stop);
         registry.add("server_detach",

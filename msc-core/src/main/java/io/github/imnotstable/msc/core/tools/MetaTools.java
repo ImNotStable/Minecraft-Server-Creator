@@ -118,19 +118,16 @@ public final class MetaTools {
     public static void register(ToolRegistry registry, CoreConfig config, AgentHub hub, ServerManager server,
                                 ToolLog log, ApiTools api, BooleanSupplier closed, Supplier<String> openReviews,
                                 BuildLedger ledger, GameObjectives objectives) {
-        registry.add("msc_status", "Where things stand: workspace, platform, server, agent, API index. stats=true: this "
-                        + "session's calls, errors, time and result tokens per tool instead. guide=build, textures, pack, ux, "
-                        + "atmosphere or game: how to do that work well. plan= and builds=true: the build ledger, what was "
-                        + "built where and why. source=true: "
-                        + "review the workspace's src/main/java now, without a build.",
-                Schema.of().opt("stats", "boolean", "Show call stats")
+        registry.add("msc_status", "Where things stand: workspace, platform, server, agent, API index. "
+                        + "stats, guide, plan, builds, source and objectives each give their own result instead.",
+                Schema.of().opt("stats", "boolean", "This session's calls, errors, time and result tokens per tool")
                         .opt("guide", "string", String.join(", ", GUIDES))
                         .range("page", 1, 20, "Guide page")
                         .opt("section", "string", "With guide: one section, by name")
-                        .opt("plan", "strings", "Save the site plan before building: a line for the site, then one per "
-                                + "build, \"name: place, size, palette, roof, what sets it apart\". Kept in the build ledger")
+                        .opt("plan", "strings", "Save the site plan before building: a line for the site, then \"name: ...\" per "
+                                + "build (guide=build). Kept in the build ledger")
                         .opt("builds", "boolean", "List the build ledger: plan, each reviewed build, planned ones not yet built")
-                        .opt("source", "boolean", "Review the workspace project's source as dev_cycle does, without a build")
+                        .opt("source", "boolean", "Review src/main/java as dev_cycle does, without a build")
                         .opt("objectives", "strings", "Game objectives player_test checks, \"name: check\" per line; "
                                 + "see guide=game"),
                 args -> {
