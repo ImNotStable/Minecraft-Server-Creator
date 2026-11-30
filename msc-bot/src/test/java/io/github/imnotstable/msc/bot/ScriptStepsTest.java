@@ -37,6 +37,17 @@ class ScriptStepsTest {
     }
 
     @Test
+    void reportsStepFailureSeparatelyFromItsText() throws InterruptedException {
+        TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        Script.Step failed = Script.parse("click 1");
+        assertThat(drive(p, failed, 20)).isEqualTo("no menu open");
+        assertThat(failed.await(java.time.Duration.ZERO).ok()).isFalse();
+        Script.Step success = Script.parse("look 0 0");
+        assertThat(drive(p, success, 20)).isEqualTo("ok");
+        assertThat(success.await(java.time.Duration.ZERO).ok()).isTrue();
+    }
+
+    @Test
     void jumpRisesAndLands() {
         TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
         assertThat(drive(p, Script.parse("jump"), 100)).isEqualTo("rose 1.25, landed at y=1.00");

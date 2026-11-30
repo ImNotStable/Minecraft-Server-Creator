@@ -16,8 +16,6 @@ Triaged against main on 2026-11-29; every other item below is Fixed or Dropped.
 - Lanternfall 1: build dry runs miss collateral damage from weathering and smoothing.
 - Lanternfall 2: saved schematic edits can leave the running Minestom map stale.
 - Lanternfall 3: schematic-load guidance leaves a silent Minestom startup stall.
-- Lanternfall 4: the Minestom playtest timeline reports zero server ticks.
-- Lanternfall 5: a batched playthrough returns only the last view.
 - Lanternfall 6: spatial tools use different arguments for their regions.
 
 ## Where the time went
@@ -301,17 +299,18 @@ then stopped the server and pack host.
    with no logs (lines 324, 331). Moving the load after start recovered. The next cycle spent another 30.1 s
    stopping the stuck process (lines 335–339). Fix area: show the checked exception and chunk-loading order in the
    API index and Minestom startup guide, and surface a startup phase when the console is empty.
-4. **Open. The Minestom playtest timeline always reported zero server ticks.** Every `player_test` result said
+4. **Fixed. The Minestom playtest timeline always reported zero server ticks.** Every `player_test` result said
    `0 server ticks`, including a 26.8 s route with the title at 21.8 s (line 608). The wall-clock timeline was usable.
-   Fix area: report elapsed Minestom ticks from the agent, or show that the counter is unavailable.
-5. **Open. A batched playthrough returns only its last view.** The final run asked for four views and returned
+   On Omen, Minestom 26.2 sent no newer world-age sample during 3.7 s calls on either a bare scaffold or a game
+   with the day clock paused. The paused-clock game's world age still rose from 20 to 120. Calls over two seconds
+   now report that ticks are unknown when the received world age stays the same.
+5. **Fixed. A batched playthrough returned only its last view.** The final run asked for four views and returned
    only the hidden-room image. The playtester made separate spawn and halfway calls (lines 607–608, 613–616).
-   The caption further says blocks are sampled at the end of the call, so an earlier snapshot could not show
-   them as they were at that step. Fix area: make view timing clear in the action help and return per-step images
-   within a bounded limit.
-6. **Open. World-region argument names vary between tools.** `world_heightmap region=...` was rejected and worked
+   Each call now returns up to four images with step captions and blocks sampled at the view step
+   ([ADR 0152](adr/0152-player-test-view.md)).
+6. **Fixed (proposal 57). World-region argument names vary between tools.** `world_heightmap region=...` was rejected and worked
    on retry with `area=...` (lines 67–71). `world_render`, `world_slice` and `world_summary` use `region`.
-   Fix area: accept a consistent argument name or show the distinction in the brief tool descriptions.
+   Fixed (proposal 57): `world_heightmap` takes `region` instead of `area`, and accepts both 2D and 3D corners (ignoring y). `area` is removed.
 
 **Probe results.**
 
