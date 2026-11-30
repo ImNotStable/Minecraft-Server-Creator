@@ -15,8 +15,8 @@ import java.util.regex.Pattern;
  * "port already in use" names the process instead of leaving the AI to find it. It only names; it never stops anything.
  */
 public final class PortOwner {
-    private static final Pattern NETSTAT = Pattern.compile("^\s*TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s+(\d+)\s*$");
-    private static final Pattern SS = Pattern.compile("^LISTEN\s+\S+\s+\S+\s+\S*:(\d+)\s.*\bpid=(\d+)");
+    private static final Pattern NETSTAT = Pattern.compile("^\\s*TCP\\s+\\S+:(\\d+)\\s+\\S+\\s+LISTENING\\s+(\\d+)\\s*$");
+    private static final Pattern SS = Pattern.compile("^LISTEN\\s+\\S+\\s+\\S+\\s+\\S*:(\\d+)\\s.*\\bpid=(\\d+)");
 
     private PortOwner() {
     }
@@ -32,7 +32,7 @@ public final class PortOwner {
     }
 
     private static OptionalLong find(Pattern line, String text, int port) {
-        for (String l : text.split("\R")) {
+        for (String l : text.split("\\R")) {
             Matcher m = line.matcher(l);
             if (m.find() && Integer.parseInt(m.group(1)) == port) {
                 return OptionalLong.of(Long.parseLong(m.group(2)));
