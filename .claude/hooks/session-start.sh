@@ -52,6 +52,10 @@ MSC_JDK_HOME="$jdk" bash .claude/hooks/agent-tools.sh
 if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
   echo "export JAVA_HOME=$jdk" >> "$CLAUDE_ENV_FILE"
   echo "export PATH=$jdk/bin:\$PATH" >> "$CLAUDE_ENV_FILE"
+  # graphify in its own venv (omen: no uv, PEP 668) must win over any other graphify on the session PATH.
+  if [ -x "$HOME/.venvs/graphify/bin/graphify" ]; then
+    echo "export PATH=$HOME/.venvs/graphify/bin:\$PATH" >> "$CLAUDE_ENV_FILE"
+  fi
 fi
 
 # 4. Warm Gradle: every dependency, the Gradle distribution, Loom's and ModDevGradle's/ForgeGradle's Minecraft setup
