@@ -142,8 +142,7 @@ class WayArgsBehaviourTest {
         Map<String, String> refusals = Map.of(
                 "version", "error: version is for the Minecraft servers MSC installs; minestom and a proxy without "
                         + "servers= do not take one, leave it out",
-                "mode", "error: mode is for a Minecraft server's world; minestom sets it in its own code and "
-                        + "a proxy has no world, leave it out",
+                "mode", "error: mode is for a Minecraft server's world; a proxy has no world, leave it out",
                 "acceptEula", "error: acceptEula is for a server with a Minecraft EULA; minestom and a proxy without "
                         + "servers= have none, leave it out");
         Map<String, Object> values = Map.of("version", "26.3", "mode", "game", "acceptEula", false);
@@ -151,14 +150,19 @@ class WayArgsBehaviourTest {
         try (CoreHarness h = new CoreHarness(ws)) {
             for (String platform : List.of("minestom", "velocity")) {
                 for (Map.Entry<String, String> e : refusals.entrySet()) {
+                    if (platform.equals("minestom") && e.getKey().equals("mode")) {
+                        continue; // Minestom runs the setup and notes it (below).
+                    }
                     assertThat(h.error("server_setup", "platform", platform, e.getKey(), values.get(e.getKey())))
                             .as("%s %s", platform, e.getKey()).isEqualTo(e.getValue());
                 }
             }
             assertThat(ws.resolve("run")).as("a refusal changes nothing").doesNotExist();
             // The workspace's platform is the way when none is given.
-            h.ok("server_setup", "platform", "minestom");
-            assertThat(h.error("server_setup", "mode", "build")).isEqualTo(refusals.get("mode"));
+            assertThat(h.ok("server_setup", "platform", "minestom", "mode", "game"))
+                    .contains("mode ignored: Minestom has no server.properties; set the game mode in your join "
+                            + "handler (player.setGameMode) and the difficulty in your own code");
+            assertThat(h.error("server_setup", "platform", "velocity", "mode", "build")).isEqualTo(refusals.get("mode"));
         }
     }
 
