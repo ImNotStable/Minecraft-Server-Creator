@@ -10,6 +10,10 @@ only adds what Claude Code gets from its plugins and hooks and you do not.
   what the codebase has, then the standard library, then an installed dependency. No new abstraction, option or
   dependency nobody asked for. Never cut tests, validation, error handling or anything the task asked for. New logic
   comes with a test.
-- **Serena** and the **msc** tools are MCP servers set up for Claude Code. If you do not have them, use Read with
-  line ranges and grep for code, and say in your report that they were missing.
+- **Serena** (symbol lookups in Java) is set up for you in this repository: Codex reads `.codex/config.toml`,
+  Antigravity reads `.agents/plugins/serena/`. Its tools may sit behind tool search; the first Java call takes one to
+  three minutes. Use it as `CLAUDE.md`'s token rules say. If it fails, say so in your report.
+- The **msc** tools are for building a Minecraft server with MSC (playtests and dogfooding), not for editing this
+  repository. In a playtest folder register the launcher as `README.md` says ("Codex, Gemini CLI and other MCP
+  clients"); for Antigravity put it in that folder's `.agents/plugins/msc/`.
 - End your report with one line: which of graphify, ponytail, Serena and msc you used, and which were unreachable.

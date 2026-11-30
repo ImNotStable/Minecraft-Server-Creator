@@ -36,7 +36,11 @@ Before this, work outside Claude ran as detached shell lanes started by hand (`S
 6. The hard rules of `CLAUDE.md` are in every standing order: from scratch, commit author, no force-push, ADRs
    instead of questions, graphify and ponytail, no EULA commit, Gitea as home. Jeremiah is asked only for sign-ins
    and paid plans.
-7. The settings live outside the repository: missions in the app's floor `config.json` (a copy from before the change
+7. Agents on other engines get the same tools as Claude Code: `AGENTS.md` sends them to `CLAUDE.md` and states the
+   graphify and ponytail rules; Serena is registered per project in `.codex/config.toml` (Codex) and
+   `.agents/plugins/serena/` (Antigravity). The msc tools stay per playtest folder, as `README.md` describes. Every
+   report ends with a line naming the tools used or unreachable.
+8. The settings live outside the repository: missions in the app's floor `config.json` (a copy from before the change
    is beside it as `config.json.bak-2026-11-29`), the deputy in `roster.json`. Nothing of Munder Difflin is committed.
 
 ## Consequences
