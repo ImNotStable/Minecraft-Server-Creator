@@ -1,5 +1,6 @@
 package io.github.imnotstable.msc.bot;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.LongSupplier;
@@ -42,6 +43,55 @@ public interface Bot extends AutoCloseable {
     default <E extends Exception> String run(List<String> lines, String world, StepListener<E> result,
                                              LongSupplier serverAge) throws InterruptedException, E {
         return run(lines, world, result);
+    }
+
+    /** Report a turn with its status and timing separate from actions and events. */
+    default <E extends Exception> TurnReport runTurn(List<String> lines, String world, StepListener<E> result,
+                                                    LongSupplier serverAge) throws InterruptedException, E {
+        return new TurnReport(run(lines, world, result, serverAge), null, null);
+    }
+
+    record TurnReport(String text, Status status, Timing timing) {
+    }
+
+    record Status(String position, String facing, String condition) {
+        public boolean sameState(Status other) {
+            return other != null && position.equals(other.position) && condition.equals(other.condition);
+        }
+
+        public String line() {
+            return position + facing + condition;
+        }
+    }
+
+    /** Timing of one turn, or of several turns by the same player. Death offsets use that player's active time. */
+    record Timing(long elapsed, long ticks, boolean fromServer, String unknown, String afterJoin, List<Long> deaths) {
+        public Timing plus(Timing next) {
+            List<Long> combined = new ArrayList<>(deaths);
+            for (long death : next.deaths) {
+                combined.add(elapsed + death);
+            }
+            return new Timing(elapsed + next.elapsed, ticks + next.ticks, fromServer && next.fromServer,
+                    unknown != null ? unknown : next.unknown,
+                    afterJoin != null ? afterJoin : next.afterJoin, combined);
+        }
+
+        public String line(String player, boolean stepped) {
+            if (!stepped && afterJoin == null && deaths.isEmpty()) {
+                return "";
+            }
+            String count = unknown != null ? "server ticks unknown (" + unknown + ")" : ticks + " server ticks"
+                    + (fromServer ? " (from the server)" : "");
+            StringBuilder line = new StringBuilder("time: ").append(player).append(Hud.seconds(elapsed))
+                    .append(" wall-clock, ").append(count).append(" in this call");
+            if (afterJoin != null) {
+                line.append("; after join: ").append(afterJoin);
+            }
+            if (!deaths.isEmpty()) {
+                line.append("; deaths at ").append(String.join(", ", deaths.stream().map(Hud::seconds).toList()));
+            }
+            return line.toString();
+        }
     }
 
     /**
