@@ -1,6 +1,7 @@
 package io.github.imnotstable.msc.core.building;
 
 import io.github.imnotstable.msc.core.world.BlockNames;
+import io.github.imnotstable.msc.core.world.LandReview;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
 import java.util.ArrayList;
@@ -181,7 +182,7 @@ final class Brushes {
                 step(g, false, e.mode().equals("fill") ? e.faces() : Math.min(6, e.faces() + 1));
             }
         }
-        write(c, g, start, mask);
+        writeBrushChanges(c, g, start, mask, false);
     }
 
     private static void step(Grid g, boolean melt, int faces) {
@@ -225,7 +226,9 @@ final class Brushes {
         return best;
     }
 
-    private static void write(Canvas c, Grid g, String[] start, Canvas.Mask mask) {
+    private static int writeBrushChanges(Canvas c, Grid g, String[] start, Canvas.Mask mask,
+            boolean countNonGround) {
+        int nonGround = 0;
         for (int y = 1; y < g.sy - 1; y++) {
             for (int z = 1; z < g.sz - 1; z++) {
                 for (int x = 1; x < g.sx - 1; x++) {
@@ -236,11 +239,16 @@ final class Brushes {
                         int wz = g.box.min().z() + z - 1;
                         if (mask.allows(wx, wy, wz)) {
                             c.set(wx, wy, wz, g.cells[i]);
+                            if (countNonGround && !BlockNames.isAir(start[i]) && !Surface.fluid(start[i])
+                                    && !LandReview.isNaturalGround(Joins.id(start[i]))) {
+                                nonGround++;
+                            }
                         }
                     }
                 }
             }
         }
+        return nonGround;
     }
 
     /**
@@ -284,7 +292,11 @@ final class Brushes {
             }
             System.arraycopy(next, 0, g.cells, 0, next.length);
         }
-        write(c, g, start, mask);
+        int nonGround = writeBrushChanges(c, g, start, mask, true);
+        if (nonGround > 0) {
+            c.noteStep("blend changed " + nonGround + (nonGround == 1 ? " block" : " blocks")
+                    + " outside natural ground. Build after blend or protect blocks with replace=.");
+        }
     }
 
     // ------------------------------------------------------------------ paint

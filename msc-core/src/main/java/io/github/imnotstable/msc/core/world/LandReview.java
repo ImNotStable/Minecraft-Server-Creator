@@ -42,6 +42,11 @@ public final class LandReview {
         return SOIL.contains(id);
     }
 
+    /** Whether a block (brief id) is natural ground, including rock and ore. */
+    public static boolean isNaturalGround(String id) {
+        return land(id) || id.endsWith("_ore");
+    }
+
     /** Whether a block (brief id) is land: soil, rock or terracotta of any colour (not glazed). */
     static boolean land(String id) {
         return SOIL.contains(id) || ROCK.contains(id) || id.endsWith("_terracotta") && !id.contains("glazed");

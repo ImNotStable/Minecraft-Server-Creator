@@ -90,17 +90,39 @@ class BrushStepsTest {
         Canvas.WorldReader flat = land((x, z) -> 4);
         Canvas c = draw("set 5,2,5 dirt\nblend 3,0,3 7,4,7", flat);
         assertThat(at(c, flat, 5, 2, 5)).isEqualTo("minecraft:stone");
+        assertThat(c.stepNotes()).isEmpty();
     }
 
     @Test
     void blendOverBuiltBlocksRewritesThem() throws Exception {
-        // Built stone_bricks pad on top of grass ground: blend reshapes the box, rewriting built blocks into air/grass/stone.
         Canvas.WorldReader flat = land((x, z) -> 4);
         Canvas c = draw("""
                 fill 4,5,4 6,5,6 stone_bricks
                 blend 3,4,3 7,6,7
                 """, flat);
-        assertThat(at(c, flat, 5, 5, 5)).isNotEqualTo("minecraft:stone_bricks");
+        assertThat(at(c, flat, 4, 5, 4)).isEqualTo("minecraft:air");
+        assertThat(at(c, flat, 5, 5, 5)).isEqualTo("minecraft:stone_bricks");
+        assertThat(c.stepNotes()).containsExactly("step 2 blend changed 8 blocks outside natural ground. "
+                + "Build after blend or protect blocks with replace=.");
+    }
+
+    @Test
+    void blendOmitsTheWarningForBuiltBlocksExcludedByReplace() throws Exception {
+        Canvas.WorldReader flat = land((x, z) -> 4);
+        Canvas c = draw("""
+                fill 4,5,4 6,5,6 stone_bricks
+                set 5,2,5 dirt
+                blend 3,1,3 7,6,7 replace=dirt
+                """, flat);
+        assertThat(at(c, flat, 4, 5, 4)).isEqualTo("minecraft:stone_bricks");
+        assertThat(at(c, flat, 5, 2, 5)).isEqualTo("minecraft:stone");
+        assertThat(c.stepNotes()).isEmpty();
+    }
+
+    @Test
+    void blendHelpExplainsHowToProtectBuiltBlocks() {
+        assertThat(BuildScript.HELP).contains(
+                "blend reshapes the whole box: build after it, or keep built blocks out with replace=");
     }
 
     @Test

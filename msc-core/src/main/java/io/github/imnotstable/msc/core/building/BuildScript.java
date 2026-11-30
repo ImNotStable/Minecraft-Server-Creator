@@ -59,6 +59,7 @@ public final class BuildScript {
             weather X,Y,Z X,Y,Z [amount=30 swap=a>b break=N chip=B]   (guide=build)
             flora X,Y,Z X,Y,Z B [chance=35 soil=B]   (guide=build)
             smooth|erode|blend X,Y,Z X,Y,Z   paint X,Y,Z X,Y,Z B [slope=A-B]   (guide=build)
+            blend reshapes the whole box: build after it, or keep built blocks out with replace=
             river|tunnel X,Y,Z X,Y,Z ...   cave X,Y,Z X,Y,Z   (guide=build)
             sign|banner|head|book|container X,Y,Z B text="a|b"|patterns=|player=|pages=|items=
             entity X,Y,Z TYPE [data={} still=true]  frame X,Y,Z item= facing=  stand X,Y,Z [head= mainhand=]
