@@ -111,7 +111,8 @@ public final class TextureReview {
         }
     }
 
-    /** Share of opaque pixels whose colour differs from every neighbour inside the texture. */
+    /** Share of opaque pixels whose colour differs from every orthogonal neighbour inside the texture, not counting
+     *  pixels in a same-colour diagonal run of 3 or more (a drawn stroke). */
     static double speckle(Texture t, int opaque) {
         int lone = 0;
         int[][] ortho = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
