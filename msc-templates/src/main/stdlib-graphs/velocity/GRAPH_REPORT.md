@@ -51,7 +51,7 @@
 - RateLimiter
 - Phase
 
-## God Nodes (most connected - your core abstractions)
+## Hub nodes (most connected - your core abstractions)
 1. `Vec3` - 76 edges
 2. `Game` - 45 edges
 3. `Database` - 43 edges

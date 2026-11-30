@@ -26,7 +26,8 @@ for platform in $platforms; do
   mkdir -p "$out/$platform"
   cp "$dir/graphify-out/graph.json" "$out/$platform/graph.json"
   # Drop the date line so an unchanged library gives an unchanged file.
-  grep -v '^# Graph Report' "$dir/graphify-out/GRAPH_REPORT.md" > "$out/$platform/GRAPH_REPORT.md"
+  # Graphify heading "God Nodes" is renamed in our copies (ADR 0158); this step keeps the rename on every regeneration.
+  grep -v '^# Graph Report' "$dir/graphify-out/GRAPH_REPORT.md" | sed 's/^## God Nodes (/## Hub nodes (/' > "$out/$platform/GRAPH_REPORT.md"
   # What StdlibGraphTest compares with the sources a template ships, to catch a stale graph.
   python3 - "$dir/src" > "$out/$platform/sources.sha256" <<'PY'
 import hashlib, os, sys
