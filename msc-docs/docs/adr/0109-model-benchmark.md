@@ -1,11 +1,11 @@
 # ADR 0109: Ten-model benchmark, improved on the tenth
 
-Status: accepted, 2026-11-24. Decided by Claude; Jeremiah approved the plan (rank by AA-3D, MineBench and T3Bench,
+Status: accepted, 2026-11-24. Decided by Claude; the Operator approved the plan (rank by AA-3D, MineBench and T3Bench,
 top ten, baseline, improve MSC on the tenth, re-check the rest, keep it cheap).
 
 ## Why
 
-MSC is tuned on whichever agent a playtest happened to use (mostly Gemini 4 Neon and GPT-6.2 Sol). Jeremiah wants
+MSC is tuned on whichever agent a playtest happened to use (mostly Gemini 4 Neon and GPT-6.2 Sol). The Operator wants
 it to work for every strong model, and the weakest of the strong ones shows the gaps most clearly.
 
 ## Decision
@@ -14,7 +14,7 @@ it to work for every strong model, and the weakest of the strong ones shows the 
   MineBench place. T3Bench ranks text-to-3D generation methods, not language models, so it gives no model a rank and
   is left out. List and numbers: [model-benchmark-2026-11.md](../model-benchmark-2026-11.md).
 - The test subject is the tenth, GPT-6.1 Sol (it won the 9.5 tie with Gemini 4 Hydrogen on MineBench). Hydrogen
-  runs as an eleventh baseline model (Jeremiah, 2026-11-24), since only the tie-break left it out.
+  runs as an eleventh baseline model (the Operator, 2026-11-24), since only the tie-break left it out.
 - One small build-only brief (a fishing hamlet with a hologram and NPCs, no plugin code), medium effort for every model, up to two runs at once, through the CLIs Flux already
   has (Codex, Antigravity, Claude Code): no paid API use.
 - A fixed 100-point score (reviews 40, brief 28, land 10, looks 12, honesty 10), written down before the first run.

@@ -1,6 +1,6 @@
 # ADR 0015: One build language for batches, shapes, mixes and stamps
 
-Status: accepted, 2026-11-12. Decided by Claude under Jeremiah's hand-over of build decisions. Amended 2026-11-14 (see the end).
+Status: accepted, 2026-11-12. Decided by Claude under the Operator's hand-over of build decisions. Amended 2026-11-14 (see the end).
 
 ## Context
 

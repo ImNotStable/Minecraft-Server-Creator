@@ -1,12 +1,12 @@
 # ADR 0060: plugin.yml from resource-factory in the Paper templates
 
-Status: accepted, 2026-11-21, decided by Claude on Jeremiah's request.
+Status: accepted, 2026-11-21, decided by Claude on the Operator's request.
 
 ## Context
 
 The Paper templates shipped a hand-written `src/main/resources/plugin.yml`, with `version` filled in by
 `processResources`. A mistake in it (a wrong `main`, a typo'd key, an unquoted `Yes`) only showed when the server
-loaded the plugin. ADR 0057 had left resource-factory out as a replacement for a six-line file; Jeremiah asked for it.
+loaded the plugin. ADR 0057 had left resource-factory out as a replacement for a six-line file; the Operator asked for it.
 
 ## Decision
 

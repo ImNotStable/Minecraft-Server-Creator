@@ -1,6 +1,6 @@
 # ADR 0131: Textures and the pack get a review, list only
 
-Status: accepted, 2026-11-29. Decided by Claude, on Jeremiah's hand-over of design decisions (card MSC-3, from Ryan's
+Status: accepted, 2026-11-29. Decided by Claude, on the Operator's hand-over of design decisions (card MSC-3, from Ryan's
 proposal). Builds on [ADR 0084](0084-failing-reviews-block-done.md) in shape; [ADR 0106](0106-from-scratch.md) holds.
 
 ## Context

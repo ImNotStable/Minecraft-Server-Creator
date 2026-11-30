@@ -1,13 +1,13 @@
 # ADR 0099: Boats and harbours
 
 Status: decisions 1-3 superseded by [ADR 0101](0101-no-prefab-boats-or-harbours.md) (no generators); decision 4
-(review checks) accepted, 2026-11-24. Decided by Claude, from Jeremiah's open list after the Shattered Meridian
+(review checks) accepted, 2026-11-24. Decided by Claude, from the Operator's open list after the Shattered Meridian
 screenshots.
 
 ## Context
 
 ADR 0094 left boats and harbours out ("no number yet; the tour puts them in front of the agent"). Run 6's harbour, as
-Jeremiah's in-game screenshots show it: the boat was a box of planks laid on the water with a three-block stump of a
+The Operator's in-game screenshots show it: the boat was a box of planks laid on the water with a three-block stump of a
 mast and no sail, and the harbour a square pit dug into the land with sheer dirt sides. The other shapes in those
 screenshots (trees through walls, solid wool awnings, leaf pillars, trapdoor clumps) are ADR 0094's checks, already on
 main. `build_batch` had no step that makes a hull, rig or basin, so an agent had to place every block of a ship by

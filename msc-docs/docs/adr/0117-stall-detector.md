@@ -1,6 +1,6 @@
 # ADR 0117: Stalled reviews are called out while the run is going
 
-Status: accepted, 2026-11-25. Decided by Claude after Jeremiah's "pay close attention to wasted usage. If that happens
+Status: accepted, 2026-11-25. Decided by Claude after the Operator's "pay close attention to wasted usage. If that happens
 again and it's not caught until later on, you very seriously need to rethink the process of review."
 
 ## What went wrong

@@ -1,6 +1,6 @@
 # ADR 0104: msc-stdlib for BungeeCord and Waterfall
 
-Status: accepted, 2026-11-24. Decided by Claude, from Jeremiah's open list (ADR 0088's "not done": a msc-stdlib
+Status: accepted, 2026-11-24. Decided by Claude, from the Operator's open list (ADR 0088's "not done": a msc-stdlib
 adapter for BungeeCord).
 
 ## Context

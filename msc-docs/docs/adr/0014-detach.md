@@ -1,10 +1,10 @@
 # ADR 0014: Detach the dev server so the user can play
 
-Status: accepted, 2026-11-12. Decided by Claude under Jeremiah's hand-over of build decisions. Amended by [ADR 0037](0037-server-belongs-to-its-live-core.md): a detached server keeps the detaching session as its owner, so other sessions refuse to touch it until that session ends. Amended by [ADR 0050](0050-agent-belongs-to-its-workspace.md): point 4's random address does not hold with a fixed `MSC_CORE_ADDRESS`; a detached server's agent carries its workspace's own token, so another workspace refuses it.
+Status: accepted, 2026-11-12. Decided by Claude under the Operator's hand-over of build decisions. Amended by [ADR 0037](0037-server-belongs-to-its-live-core.md): a detached server keeps the detaching session as its owner, so other sessions refuse to touch it until that session ends. Amended by [ADR 0050](0050-agent-belongs-to-its-workspace.md): point 4's random address does not hold with a fixed `MSC_CORE_ADDRESS`; a detached server's agent carries its workspace's own token, so another workspace refuses it.
 
 ## Context
 
-The Lumen Siege playtest built a full game through MSC, then had to leave it running for Jeremiah to play. The dev server stopped when the MCP process exited, because the core's shutdown hook stops it. The resource pack host is an HTTP server inside the core, so it stopped too, and players who had been sent the pack could no longer download it. The playtest had to run both by hand as standalone processes.
+The Lumen Siege playtest built a full game through MSC, then had to leave it running for the Operator to play. The dev server stopped when the MCP process exited, because the core's shutdown hook stops it. The resource pack host is an HTTP server inside the core, so it stopped too, and players who had been sent the pack could no longer download it. The playtest had to run both by hand as standalone processes.
 
 ## Decision
 

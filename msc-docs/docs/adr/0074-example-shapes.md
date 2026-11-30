@@ -1,12 +1,12 @@
 # ADR 0074: Texture shapes are examples, not starts
 
-Status: accepted, 2026-11-22. Decided by Claude, on Jeremiah's ask. Supersedes decision 2 of
+Status: accepted, 2026-11-22. Decided by Claude, on the Operator's ask. Supersedes decision 2 of
 [ADR 0072](0072-shaded-presets-to-customise.md). Superseded by [ADR 0106](0106-from-scratch.md): shapes and patterns are gone; every texture is drawn.
 
 ## Context
 
 ADR 0072 told agents to take a `kind=` item shape (gem, ingot, orb, sword, pickaxe, food) and customise a few of its
-rows, because drawing 256 pixels from scratch made texture tasks 2-3 times slower. Jeremiah: the template shapes are
+rows, because drawing 256 pixels from scratch made texture tasks 2-3 times slower. The Operator: the template shapes are
 meant to be examples and inspiration, not recommended for use. Every server that asks for a gem gets the same gem,
 and an edited preset still reads as the preset, the same reason ADR 0073 removed sample code from the templates.
 

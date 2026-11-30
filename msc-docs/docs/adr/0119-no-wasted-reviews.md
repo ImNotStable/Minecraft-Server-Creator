@@ -1,6 +1,6 @@
 # ADR 0119: No wasted reviews
 
-Status: accepted, 2026-11-26. Decided by Claude after Jeremiah asked "What are we doing about those wasted calls?"
+Status: accepted, 2026-11-26. Decided by Claude after the Operator asked "What are we doing about those wasted calls?"
 
 ## What went wrong
 

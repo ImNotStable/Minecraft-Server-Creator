@@ -1,6 +1,6 @@
 # ADR 0062: Toolset token overruns in the 2026-11-21 bench run
 
-Status: accepted, 2026-11-21, decided by Claude on Jeremiah's request.
+Status: accepted, 2026-11-21, decided by Claude on the Operator's request.
 
 ## Context
 

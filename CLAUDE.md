@@ -40,7 +40,7 @@ server. One Gradle monorepo. The plan is `msc-docs/docs/plan.md`, decisions are 
 - **Libraries.** None without a catalog entry and a row in `THIRD-PARTY-NOTICES.md`; Apache-2.0 compatible.
 - **Decisions.** A notable decision gets an ADR in `msc-docs/docs/adr/` and a row in `decisions.md`: use the `adr` skill.
   Accepted ADRs bind; superseded ones say so in their status line.
-- **Autonomy.** Jeremiah hands over build and design decisions: decide, record notable ones in an ADR, don't ask.
+- **Autonomy.** The Operator hands over build and design decisions: decide, record notable ones in an ADR, don't ask.
 
 ## Area rules and skills (ADR 0128)
 
@@ -85,12 +85,12 @@ order. If graphify, Serena or ponytail is missing, say so in your reply instead 
 
 ## Git and where work happens (ADR 0063, ADR 0127)
 
-- Gitea (on Jeremiah's LAN) is the working home: branches, pull requests, most CI, Renovate. GitHub carries only
+- Gitea (on the Operator's LAN) is the working home: branches, pull requests, most CI, Renovate. GitHub carries only
   `main`, releases and the wiki, mirrored from Gitea; pull requests on GitHub are off. A merge needs Linux CI green;
   Windows red does not block (ADR 0056).
 - Work on a branch in small commits with clear messages, never directly on `main`. Cloud sessions can't reach Gitea:
   push the branch to GitHub and say so, so it can be mirrored to Gitea for the PR.
-- Credit Jeremiah on every commit, without changing git config (ADR 0129). On his machines (Flux, omen):
+- Credit the Operator on every commit, without changing git config (ADR 0129). On his machines (Flux, omen):
   `git commit --author="ImNotStable <51060503+ImNotStable@users.noreply.github.com>"`. In cloud sessions, whose commits
   are signed with Claude's key, leave `--author` out and add the trailer
   `Co-Authored-By: ImNotStable <51060503+ImNotStable@users.noreply.github.com>` instead.

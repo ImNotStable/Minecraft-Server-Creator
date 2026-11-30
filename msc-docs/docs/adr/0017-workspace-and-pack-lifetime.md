@@ -1,6 +1,6 @@
 # ADR 0017: Switch workspace at runtime, keep the pack offered past the session, small playtest fixes
 
-Status: accepted, 2026-11-12. Decided by Claude under Jeremiah's hand-over of build decisions. Follows the playtest findings (`playtest-findings.md`, items 12, 14, 17, 18, 19 and 20). Amended 2026-11-14 and 2026-11-15 (see the end).
+Status: accepted, 2026-11-12. Decided by Claude under the Operator's hand-over of build decisions. Follows the playtest findings (`playtest-findings.md`, items 12, 14, 17, 18, 19 and 20). Amended 2026-11-14 and 2026-11-15 (see the end).
 
 ## Context
 

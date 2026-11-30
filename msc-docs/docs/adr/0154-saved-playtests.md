@@ -1,6 +1,6 @@
 # ADR 0154: Save passing playthroughs with the game
 
-Status: accepted, 2026-11-29. Decided by Andy on Jeremiah’s ask to implement Ryan’s proposal 54. Amended 2026-11-29 for explicit step outcomes.
+Status: accepted, 2026-11-29. Decided by Andy on the Operator’s ask to implement Ryan’s proposal 54. Amended 2026-11-29 for explicit step outcomes.
 
 ## Context
 

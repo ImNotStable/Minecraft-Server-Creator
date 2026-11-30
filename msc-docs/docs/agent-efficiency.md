@@ -13,13 +13,13 @@ session finds a tool or habit that saves tokens, it checks it against the rules 
 | ponytail | Claude Code plugin. A SessionStart hook turns on "smallest complete change" mode; `/ponytail-review`, `/ponytail-audit`, `/ponytail-debt`. About 640 tokens per session | PC: user settings (`enabledPlugins`, marketplace `DietrichGebert/ponytail`). Cloud: `agent-tools.sh` installs it at user scope |
 | graphify | Code graph of the repo (AST only, no API key). `graphify query --budget 800`, `explain`, `path`, `affected` return a scoped subgraph instead of a pile of grep hits and whole files; `graphify section "<heading>"` prints one section of a long doc | PC: CLI, graph in the main checkout's `graphify-out/`. Cloud: `agent-tools.sh` installs a pinned version and builds the graph in the checkout (about 25 s) |
 | Cloud setup | The cloud environment's setup script runs `.claude/hooks/session-start.sh` before Claude starts: JDK 25, Gradle warm-up, then `agent-tools.sh`, which also copies this repo's hooks into the user settings because threads start outside the checkout and never load `.claude/settings.json` | Environment setup script (claude.ai, Default environment); `.claude/hooks/agent-tools.sh`, `user-hook.sh` |
-| Serena | Semantic Java tools over JDTLS: a file's outline, one symbol's body, exact references, renames. Which tool when: CLAUDE.md's Token rules table | Jeremiah's claude.ai plugin (cloud and desktop sessions); `.claude/settings.json` enables `serena@claude-plugins-official` for CLI sessions in the repo. `agent-tools.sh` sets the Java import up for this build ([ADR 0120](adr/0120-tool-choice-rules-and-serena.md)); `.serena/project.yml` |
+| Serena | Semantic Java tools over JDTLS: a file's outline, one symbol's body, exact references, renames. Which tool when: CLAUDE.md's Token rules table | The Operator's claude.ai plugin (cloud and desktop sessions); `.claude/settings.json` enables `serena@claude-plugins-official` for CLI sessions in the repo. `agent-tools.sh` sets the Java import up for this build ([ADR 0120](adr/0120-tool-choice-rules-and-serena.md)); `.serena/project.yml` |
 | Quiet Gradle hook | Adds `-q` to `./gradlew` runs; failures, warnings and failed tests still print. `MSC_GRADLE_VERBOSE=1` opts out | `.claude/hooks/gradle-quiet.sh` |
 | graphify guard hook | Before a Grep, a search command, or a Read/Glob of source, adds a short note pointing at the graph with the nodes it already has for that call. Advisory, never blocks, at most 5 notes per agent | `.claude/hooks/graphify-guard.sh`, registered in `.claude/settings.json` |
 | Path-scoped rules | `.claude/rules/<area>.md` with `paths:` globs: area knowledge (ADRs, build files, tests, from-scratch files, agents, the Claude setup) loads only when a session reads or edits a matching file, so root `CLAUDE.md` stays short. Verified in a cloud thread: a rule loads on the first Read of a matching file | `.claude/rules/` ([ADR 0128](adr/0128-claude-code-rules-skills-and-checks.md)) |
 | Project skills | `adr` (next free number across branches, file, decisions.md row), `ship` (checks, review, author, push, Gitea hand-over), `minecraft-source` (search and print Minecraft's classes, decompiled locally by Loom, instead of guessing a signature). Only each description sits in context until one is used | `.claude/skills/`; cloud threads discover them in the checkout |
 | Tests Stop hook | When a session stops with production code changed on its branch and no test file changed, asks once to add a test or say why none is needed | `.claude/hooks/tests-check.sh`; self-check `python3 .claude/hooks/hooks-selftest.py` |
-| Permissions allowlist | `allow` for `./gradlew`, `graphify`, read-only git and the skill scripts; `deny` for force pushes and `git config`. Fewer prompts on the PC | `.claude/settings.json` `permissions` (Jeremiah approved, ADR 0128) |
+| Permissions allowlist | `allow` for `./gradlew`, `graphify`, read-only git and the skill scripts; `deny` for force pushes and `git config`. Fewer prompts on the PC | `.claude/settings.json` `permissions` (the Operator approved, ADR 0128) |
 | Deferred tool loading | MCP tool schemas load only when used | User settings `ENABLE_TOOL_SEARCH` |
 | MSC's own output caps | msc tools cap their results and ask for a narrower request instead of more characters | msc-core (`Budget`, `Output`) |
 
@@ -49,7 +49,7 @@ follows the model tier, so match the tier to the task, not to habit. As it appli
 | Finding code, renames, boilerplate | Haiku | `Agent` with `subagent_type: Explore` and `model: haiku`; ask graphify first |
 | Building a module feature, writing tests | Sonnet | Thread sessions for routine module work |
 | Planning a feature, a security change (agent link auth, pack hosting) | Opus or Fable, high effort | The session's own model; Plan subagent for a second plan |
-| A bug that resists two tries | Opus, max effort | Ask Jeremiah to raise effort; never set it on your own |
+| A bug that resists two tries | Opus, max effort | Ask the Operator to raise effort; never set it on your own |
 | Review | Opus, in a session that did not write the code | `/code-review`, `/ponytail-review` in a fresh session |
 
 ## Habits that save the most
@@ -83,7 +83,7 @@ follows the model tier, so match the tier to the task, not to habit. As it appli
 | Formatter hook (Spotless, google-java-format) on Edit/Write | Reformat each edited file | No formatter is configured; adopting one reformats every module in one diff that conflicts with every open branch. `-Xlint:all -Werror` already catches what matters |
 | Minecraft source MCP servers (`@mcdxai/minecraft-dev-mcp`, `mcdev-mcp`) | Decompile and search Minecraft classes as MCP tools | Node servers from single maintainers, mcdev-mcp is client-only; Loom already decompiles the server for `msc-agent-fabric`, so the `minecraft-source` skill reads that with no new dependency |
 | Context7 MCP | Current library docs on request | Sends queries to a third party, and Paper, Fabric and Minestom docs change less than their jars, which are already local (`javap`) |
-| `AGENTS.md` | Tool-neutral instructions file | Jeremiah uses Claude Code only; `CLAUDE.md` plus rules is the native form |
+| `AGENTS.md` | Tool-neutral instructions file | The Operator uses Claude Code only; `CLAUDE.md` plus rules is the native form |
 
 ## Adding a tool
 

@@ -1,6 +1,6 @@
 # Decisions
 
-Product decisions were made by Jeremiah on 2026-11-10. Build and design decisions were made by Claude on 2026-11-10, after Jeremiah handed over day-to-day decisions; each links to its ADR where there is one.
+Product decisions were made by the Operator on 2026-11-10. Build and design decisions were made by Claude on 2026-11-10, after the Operator handed over day-to-day decisions; each links to its ADR where there is one.
 
 | Area | Decision | Record |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ Product decisions were made by Jeremiah on 2026-11-10. Build and design decision
 | Town tours from the streets (2026-11-28) | A town-sized `world_tour` spends two thirds of its stops on street views of each building, largest first, then inside doors; village tours were six wall close-ups that the blind judge marked "bare walls" | [ADR 0126](adr/0126-town-tours-from-the-streets.md) |
 | CLAUDE.md refresh (2026-11-28) | Work happens on branches with Gitea PRs, not on `main`; the foundation-thread rule gives way to own-commit changes of shared files; module map, EULA, library, ADR numbering and commit-author rules added | [ADR 0127](adr/0127-claude-md-refresh.md) |
 | Claude Code rules, skills and checks (2026-11-28) | Area knowledge in path-scoped `.claude/rules/`; skills `adr`, `ship`, `minecraft-source`; superseded ADRs marked and checked by `DecisionsIndexTest`; tests Stop hook; quiet Gradle hook leaves heredocs alone | [ADR 0128](adr/0128-claude-code-rules-skills-and-checks.md) |
-| Signed agent commits (2026-11-29) | Cloud commits are already signed and Verified; Flux keeps Jeremiah's GPG key plus a noreply identity; omen gets its own SSH signing key; private keys never leave their machine; Gitea web merges out of scope | [ADR 0129](adr/0129-signed-commits.md) |
+| Signed agent commits (2026-11-29) | Cloud commits are already signed and Verified; Flux keeps the Operator's GPG key plus a noreply identity; omen gets its own SSH signing key; private keys never leave their machine; Gitea web merges out of scope | [ADR 0129](adr/0129-signed-commits.md) |
 | Review gate everywhere (2026-11-29) | `server_command` block edits gated and tracked; undo, backup restore and `world_create remove` update reviews; failing reviews reload from the ledger; `dev_cycle` refreshes a Minestom project's agent; pack host stays loopback (documented); proxy-backend agents deferred; Codex and Gemini setup in the README | [ADR 0130](adr/0130-review-gate-holds-everywhere.md) |
 | Texture and pack review (2026-11-29) | `TextureReview` measures speckle, flat fill, colour count, contrast, alpha holes, tiling seams, unreferenced files, missing ids and tall glyphs; findings name their fix, show in `texture`, `pack` and the open-review list; list only, no gate | [ADR 0131](adr/0131-texture-and-pack-review.md) |
 | Playthrough review (2026-11-29) | The agent declares game objectives (`msc_status objectives=`, its own words and checks: region, block, item, score); `player_test` records which a bot reached; `dev_cycle` reopens them; `msc_status` and `dev_cycle` list the unplayed ones and regions no walk reaches from spawn; list only, no gate; `guide=game` | [ADR 0132](adr/0132-a-game-is-done-when-a-bot-reached-each-objective.md) |
@@ -171,3 +171,4 @@ Product decisions were made by Jeremiah on 2026-11-10. Build and design decision
 | Saved playtests (2026-11-29) | `player_test` saves passing actions in the project; `dev_cycle` replays them after a successful deploy and restart | [ADR 0154](adr/0154-saved-playtests.md) |
 | Unchanged open work is one line (2026-11-29) | `dev_cycle` prints the full open-work list only when it changed since the last one, and every 5th run; otherwise the count | [ADR 0155](adr/0155-unchanged-open-work-is-one-line.md) |
 | Builder temp handover (2026-11-30) | Temps report commits on a named branch with a clean git status. The manager checks the Git log before acceptance and pushes when the temp lacks permission | [ADR 0157](adr/0157-builder-temps-hand-over-committed-branches.md) |
+| No personal name in the repo (2026-11-30) | Text says "the Operator"; `NoPersonalNameTest` fails on the first name in any text file; stdlib graph reports say "Hub nodes" | [ADR 0158](adr/0158-no-personal-first-name-in-the-repository.md) |

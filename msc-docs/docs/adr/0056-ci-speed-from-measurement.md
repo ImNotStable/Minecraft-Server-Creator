@@ -1,10 +1,10 @@
 # ADR 0056: CI speed comes from measurement, not a checklist
 
-Status: accepted, 2026-11-19, decided by Claude at Jeremiah's request.
+Status: accepted, 2026-11-19, decided by Claude at the Operator's request.
 
 ## Context
 
-Jeremiah handed over two long lists of CI and Gradle optimizations (runner images, cache servers, Gradle flags, JVM
+The Operator handed over two long lists of CI and Gradle optimizations (runner images, cache servers, Gradle flags, JVM
 flags, Isolated Projects, test sharding and more) and asked that they be followed. Both were checked against this repo
 and omen's runner before anything changed, and against a baseline.
 

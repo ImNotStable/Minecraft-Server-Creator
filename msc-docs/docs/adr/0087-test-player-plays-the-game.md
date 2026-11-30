@@ -1,6 +1,6 @@
 # ADR 0087: The test player clicks menus, NPCs and chat buttons, and checks the served pack
 
-Status: accepted, 2026-11-23. Decided by Claude, item 1 of Jeremiah's gap list: "nothing joins a generated server as a
+Status: accepted, 2026-11-23. Decided by Claude, item 1 of the Operator's gap list: "nothing joins a generated server as a
 player, so minigames, NPCs, commands, the resource pack and builds have never been verified in game".
 
 ## Context
@@ -36,7 +36,7 @@ missing from the pack.
 
 ## Consequences
 
-- A game's GUIs, NPC dialogues and resource pack can be checked in play by the AI, not only by Jeremiah.
+- A game's GUIs, NPC dialogues and resource pack can be checked in play by the AI, not only by the Operator.
 - Shortcut: a ttf, unihex or reference font provider counts as drawing every glyph; glyphs in a non-default font are
   checked against all the pack's fonts together.
 - Still not covered: rendering (models, shaders, how text looks), which needs a real client and a GPU.

@@ -1,6 +1,6 @@
 # ADR 0124: Why Claude spends more tokens than Codex, and fewer turns
 
-Status: accepted, 2026-11-27. Decided by Claude; Jeremiah asked why Codex villages used 3 to 5 times fewer tokens than
+Status: accepted, 2026-11-27. Decided by Claude; the Operator asked why Codex villages used 3 to 5 times fewer tokens than
 Claude's (1.5-6.9M against 9-30M) and for Claude to get the same savings, cheaply.
 
 ## What the runs show

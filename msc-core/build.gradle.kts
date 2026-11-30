@@ -230,7 +230,7 @@ val repoCheckClasses = listOf("io.github.imnotstable.msc.core.DocumentedCommands
     "io.github.imnotstable.msc.core.RepoInputsTest", "io.github.imnotstable.msc.core.EulaWritersTest",
     "io.github.imnotstable.msc.core.ServerPropertiesAccessTest", "io.github.imnotstable.msc.core.DecisionsIndexTest",
     "io.github.imnotstable.msc.core.DocumentedResultLinesTest", "io.github.imnotstable.msc.core.FromScratchTest",
-    "io.github.imnotstable.msc.core.LicenseNoticesTest")
+    "io.github.imnotstable.msc.core.LicenseNoticesTest", "io.github.imnotstable.msc.core.NoPersonalNameTest")
 val repoChecks = tasks.register<Test>("repoChecks") {
     description = "Runs the tests that scan the whole repository (documented commands, test-source reads, EULA writers, " +
         "server.properties access, ADR index, the from-scratch rule)."
@@ -274,6 +274,14 @@ repoInputs.on(repoChecks).set("decisions", rootProject.fileTree(rootDir) {
 // LicenseNoticesTest: the license files and the version catalog, checked that every library is in the notices (ADR 0115).
 repoInputs.on(repoChecks).set("licensing", rootProject.fileTree(rootDir) {
     include("LICENSE", "NOTICE", "THIRD-PARTY-NOTICES.md", "licenses/*.txt", "gradle/libs.versions.toml")
+})
+
+// NoPersonalNameTest: every text file of the repository (ADR 0158), outside build output, run and IDE folders.
+repoInputs.on(repoChecks).set("operatorName", rootProject.fileTree(rootDir) {
+    include("**/*.md", "**/*.java", "**/*.kt", "**/*.kts", "**/*.txt", "**/*.json", "**/*.yml", "**/*.yaml",
+        "**/*.properties", "**/*.sh", "**/*.toml", "**/*.xml", "**/*.gradle")
+    exclude("**/build/**", "**/.gradle/**", "run/**", "*/run/**", "out/**", "*/out/**", "**/node_modules/**",
+        "graphify-out/**", "**/graphify-out/**", "**/.git/**", "CLAUDE.local.md")
 })
 
 // DocumentedResultLinesTest: tools.md's result line counts, checked against real tool results (#419).

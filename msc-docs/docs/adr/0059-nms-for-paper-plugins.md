@@ -1,6 +1,6 @@
 # ADR 0059: Minecraft internals (NMS) in Paper projects
 
-Status: accepted, 2026-11-20, decided by Claude on Jeremiah's request ("ensure NMS is also usable by AI; extremely
+Status: accepted, 2026-11-20, decided by Claude on the Operator's request ("ensure NMS is also usable by AI; extremely
 customizable").
 
 ## Context

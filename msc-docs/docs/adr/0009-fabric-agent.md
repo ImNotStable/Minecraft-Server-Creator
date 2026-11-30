@@ -1,6 +1,6 @@
 # ADR 0009: Fabric agent and Fabric template
 
-Status: accepted, 2026-11-11. Decided by Claude under Jeremiah's hand-over of build decisions. Amended 2026-11-14 (see the end).
+Status: accepted, 2026-11-11. Decided by Claude under the Operator's hand-over of build decisions. Amended 2026-11-14 (see the end).
 
 ## Context
 

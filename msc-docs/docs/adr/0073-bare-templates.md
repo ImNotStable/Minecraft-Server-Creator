@@ -1,10 +1,10 @@
 # ADR 0073: Bare project templates
 
-Status: accepted, 2026-11-22. Asked for by Jeremiah; the details below decided by Claude.
+Status: accepted, 2026-11-22. Asked for by the Operator; the details below decided by Claude.
 
 ## Context
 
-Jeremiah: the templates are too opinionated and dictate how code is written. Models copy the patterns in their
+The Operator: the templates are too opinionated and dictate how code is written. Models copy the patterns in their
 context, so example classes, managers and framework code in a scaffold bias everything generated after it. ADR 0072
 showed it: Sky Sprint's agent needed no lookups because the template code already held every Minestom call the task
 used.
@@ -48,7 +48,7 @@ template with conventions, recipes and an msc-stdlib tour telling the AI how to 
 
 ## Addendum: the wrapper lives in each template (2026-11-22)
 
-Jeremiah asked for the Gradle wrapper in the templates themselves. Each project template folder now holds
+The Operator asked for the Gradle wrapper in the templates themselves. Each project template folder now holds
 `gradlew`, `gradlew.bat` and `gradle/wrapper/`, so a template reads as the whole project it scaffolds.
 `packTemplates` no longer adds the repository's wrapper; it fails when a template's copy differs from it, so a
 wrapper upgrade updates all of them together.

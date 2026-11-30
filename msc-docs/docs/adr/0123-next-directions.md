@@ -1,6 +1,6 @@
 # ADR 0123: Next directions after the village benchmark
 
-Status: accepted, 2026-11-27. Decided by Claude; Jeremiah asked for a fresh brainstorm, decided without questions.
+Status: accepted, 2026-11-27. Decided by Claude; the Operator asked for a fresh brainstorm, decided without questions.
 Everything from the 2026-11-25 brainstorm is built (ADRs 0113, 0114, 0115, 0118). The Codex-vs-Claude token gap is
 investigated in its own thread and left out here.
 

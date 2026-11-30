@@ -1,6 +1,6 @@
 # ADR 0025: Pull requests run the Ubuntu build only
 
-Status: accepted, 2026-11-12. Decided by Claude (integrator and coordinator) under Jeremiah's hand-over of build decisions.
+Status: accepted, 2026-11-12. Decided by Claude (integrator and coordinator) under the Operator's hand-over of build decisions.
 
 ## Context
 

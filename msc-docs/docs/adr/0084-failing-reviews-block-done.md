@@ -1,7 +1,7 @@
 # ADR 0084: Failing reviews block "done", natural rock is ground, builds clear their drops
 
 Status: accepted, 2026-11-23. Decided by Claude. After the fifth Antigravity run of "The Shattered Meridian"
-Jeremiah asked (through the project coordinator) for failing reviews to block "done" more firmly, a guide that pushes
+The Operator asked (through the project coordinator) for failing reviews to block "done" more firmly, a guide that pushes
 decorate, trim at=base, terrain and scatter, and cover for dropped items and underwater builds.
 
 ## What the fifth run did

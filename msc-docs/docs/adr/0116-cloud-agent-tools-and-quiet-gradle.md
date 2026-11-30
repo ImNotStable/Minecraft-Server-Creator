@@ -1,10 +1,10 @@
 # ADR 0116: Token-saving tools in cloud threads, quiet Gradle, and required use
 
-Status: accepted, 2026-11-25, decided by Claude at Jeremiah's request.
+Status: accepted, 2026-11-25, decided by Claude at the Operator's request.
 
 ## Context
 
-Jeremiah asked for more ways to save Claude's usage through tools like graphify, without slowing work down, and for
+The Operator asked for more ways to save Claude's usage through tools like graphify, without slowing work down, and for
 CLAUDE.md to require the tools. ADR 0055 set up graphify, ponytail and the graphify guard on his PC only.
 
 What was found on 2026-11-25:

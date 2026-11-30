@@ -1,6 +1,6 @@
 # ADR 0068: A quality bar any agent reads, and numbers to check builds against
 
-Status: accepted, 2026-11-22. Decided by Claude. Jeremiah tested MSC with Google's Antigravity (Gemini 4 Argon,
+Status: accepted, 2026-11-22. Decided by Claude. The Operator tested MSC with Google's Antigravity (Gemini 4 Argon,
 medium) on "The Shattered Meridian", a 37 KB server design, and found the result plain: boxy builds on a flat
 grass plane, generic textures, a basic chest menu, plain scoreboard and bars. He asked why, and for changes so
 agents (Claude or not) go above and beyond while spending fewer tokens.

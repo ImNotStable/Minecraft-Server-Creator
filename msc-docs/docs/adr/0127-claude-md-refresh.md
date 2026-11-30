@@ -1,6 +1,6 @@
 # ADR 0127: CLAUDE.md matches how work happens now
 
-Status: accepted, 2026-11-28. Decided by Claude; Jeremiah asked for the repository's CLAUDE.md to be improved.
+Status: accepted, 2026-11-28. Decided by Claude; the Operator asked for the repository's CLAUDE.md to be improved.
 
 ## Context
 
@@ -21,7 +21,7 @@ Every claim in `CLAUDE.md` was checked against the build, the hooks and the ADRs
 
 1. `CLAUDE.md` gets a short module map, the build commands with the one-module command first and `repoChecks` named,
    a Rules section (from scratch, EULA, code, libraries, decisions, autonomy) and a Git section that describes Gitea as
-   the working home, branch work, crediting Jeremiah on every commit without changing git config (how: ADR 0129), and no force pushes.
+   the working home, branch work, crediting the Operator on every commit without changing git config (how: ADR 0129), and no force pushes.
 2. The foundation-thread rule is replaced: shared files change only when a task needs it, in their own commit, after
    checking open branches for a conflicting change. Module work still stays in its own folder.
 3. An ADR takes the next number not used on `main` or on any open branch, since parallel threads open ADRs at once.

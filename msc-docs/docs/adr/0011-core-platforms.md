@@ -1,6 +1,6 @@
 # ADR 0011: Fabric and Minestom in the core's lifecycle tools
 
-Status: accepted, 2026-11-11. Decided by Claude under Jeremiah's hand-over of build decisions. Amended 2026-11-14 (see the end).
+Status: accepted, 2026-11-11. Decided by Claude under the Operator's hand-over of build decisions. Amended 2026-11-14 (see the end).
 
 ## Context
 
@@ -20,7 +20,7 @@ The Fabric agent ([ADR 0009](0009-fabric-agent.md)) and the Minestom agent ([ADR
 
 - Minestom, end to end in the cloud on a real Minestom `2026.10.07-26.2` server through MCP: scaffold `minestom-server`, `dev_cycle` (real Gradle build, 17 s, server ready in 1.8 s with the agent connected), `server_command`, `world_summary`, `build_fill`, `world_slice`, `world_render`, `build_undo`, `api_search` on the Minestom jar, `server_logs`, `server_stop`.
 - Fabric: `project_scaffold fabric-mod` and `server_setup` against the real Fabric services (launcher for 26.3 with loader 0.20.1, Fabric API 0.166.0+26.3, agent in `mods/`), and `server_start` refusing without the EULA.
-- Not yet run: starting a Fabric server and `dev_cycle` on a Fabric mod. That starts Mojang's server, so it needs the accepted `eula.txt` on Jeremiah's PC.
+- Not yet run: starting a Fabric server and `dev_cycle` on a Fabric mod. That starts Mojang's server, so it needs the accepted `eula.txt` on the Operator's PC.
 
 ## Consequences
 

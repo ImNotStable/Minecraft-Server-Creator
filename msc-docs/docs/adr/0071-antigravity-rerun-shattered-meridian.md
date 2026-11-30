@@ -1,6 +1,6 @@
 # ADR 0071: Antigravity rerun of The Shattered Meridian, and what it still needed
 
-Status: accepted, 2026-11-22. Decided by Claude. Jeremiah asked for a second Antigravity run of "The Shattered
+Status: accepted, 2026-11-22. Decided by Claude. The Operator asked for a second Antigravity run of "The Shattered
 Meridian" (the 37 KB design of ADR 0068) on current MSC, to measure whether the quality bar of ADR 0068 (guides,
 `world_summary review=true`, texture warnings) and msc-stdlib 2.3.0 make the result better.
 
@@ -25,7 +25,7 @@ Meridian" (the 37 KB design of ADR 0068) on current MSC, to measure whether the 
 | | Run 1 (ADR 0068) | Run 2 |
 |---|---|---|
 | Core | 11 days old, pre-ADR 0019 tools | current |
-| Time | 23 min, then 3 more prompts from Jeremiah | 36 min, no prompt |
+| Time | 23 min, then 3 more prompts from the Operator | 36 min, no prompt |
 | Model tokens | 896k in + 7.7M cached, 125k out | 315k in + 8.8M cached, 182k out (+30k thinking) |
 | MSC calls (failed) | 115 (5) | 147 (3) |
 | Guides read | none existed | build, textures, ux |
@@ -52,12 +52,12 @@ model: every point of its "what the agent did" list is gone.
 3. **Three "fix first" reviews were never re-checked.** The fix list now ends "then review this region again".
 4. **Unknown texture symbols came one per call** (two failed draws). Like odd-width rows in ADR 0068, every unknown
    symbol and its rows are now named at once.
-5. **Every Claude Code session on Flux runs the 11-day-old core too.** Jeremiah's `~/.claude.json` still has the
+5. **Every Claude Code session on Flux runs the 11-day-old core too.** The Operator's `~/.claude.json` still has the
    user-scope `claude mcp add msc -- java -cp ~/.msc/core/lib/* ...` line from before the plugin (ADR 0021), and the
    flat `~/.msc/core/lib` cannot be refreshed while any session holds its jars ("Could not refresh the older
    install", seen at this install). The flat install never warned: `newerInstall` looked only beside an install,
    and the versioned installs sit inside the flat folder. It now looks inside too and says to run
-   `claude mcp remove msc -s user` and use the plugin. Removing the line is Jeremiah's call; this ADR does not.
+   `claude mcp remove msc -s user` and use the plugin. Removing the line is the Operator's call; this ADR does not.
 
 ## Not done
 

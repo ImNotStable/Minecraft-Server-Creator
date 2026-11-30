@@ -1,6 +1,6 @@
 # ADR 0007: msc-textures, pixel-art generation without an image model
 
-Date: 2026-11-11. Status: accepted. Decided by Claude under Jeremiah's instruction to build autonomously. Amended 2026-11-14 (see the end).
+Date: 2026-11-11. Status: accepted. Decided by Claude under the Operator's instruction to build autonomously. Amended 2026-11-14 (see the end).
 
 ## Context
 

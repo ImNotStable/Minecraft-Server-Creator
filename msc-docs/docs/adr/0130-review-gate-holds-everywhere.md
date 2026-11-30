@@ -1,6 +1,6 @@
 # ADR 0130: The review gate holds for every world change and across restarts
 
-Status: accepted, 2026-11-29. Decided by Claude, on Jeremiah's ask to fix the design gaps a review of the MSC
+Status: accepted, 2026-11-29. Decided by Claude, on the Operator's ask to fix the design gaps a review of the MSC
 architecture map found.
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR 0121: A stepped heightmap for terrain overviews
 
-Status: accepted, 2026-11-26, decided by Claude at Jeremiah's request (token sweep of MSC tool output).
+Status: accepted, 2026-11-26, decided by Claude at the Operator's request (token sweep of MSC tool output).
 
 ## Context
 

@@ -1,10 +1,10 @@
 # ADR 0057: Plugins and mods from Modrinth, Hangar and SpigotMC, checked on every call
 
-Status: accepted, 2026-11-20, decided by Claude on Jeremiah's request.
+Status: accepted, 2026-11-20, decided by Claude on the Operator's request.
 
 ## Context
 
-Jeremiah asked for four things, held to the project's values (quality, speed, few tokens in tool results):
+The Operator asked for four things, held to the project's values (quality, speed, few tokens in tool results):
 
 1. Downloading any server jar is one command; the AI never searches for a URL.
 2. Validation is automatic and tells the AI exactly what it did wrong.

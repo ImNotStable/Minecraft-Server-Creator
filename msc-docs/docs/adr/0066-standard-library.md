@@ -1,6 +1,6 @@
 # ADR 0066: A standard library for the plugins and mods MSC makes
 
-Status: accepted, 2026-11-22. Decided by Claude. Jeremiah asked for a standard library that every plugin or mod
+Status: accepted, 2026-11-22. Decided by Claude. The Operator asked for a standard library that every plugin or mod
 the AI creates uses, listed in the templates' `gradle/libs.versions.toml`, covering databases that are flexible
 and configurable, particles, GUIs and the other tools servers commonly need, and asked Claude to make the design
 calls. Partly superseded by [ADR 0106](0106-from-scratch.md): the stock looks, sounds and messages are gone.

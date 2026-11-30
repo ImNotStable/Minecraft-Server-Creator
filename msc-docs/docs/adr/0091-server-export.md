@@ -1,6 +1,6 @@
 # ADR 0091: server_export for Docker and Pterodactyl, with backups and updates
 
-Status: accepted, 2026-11-23. Decided by Claude, item 5 of Jeremiah's gap list: "shipping: Docker/Pterodactyl export,
+Status: accepted, 2026-11-23. Decided by Claude, item 5 of the Operator's gap list: "shipping: Docker/Pterodactyl export,
 scheduled backups, update handling".
 
 ## Context

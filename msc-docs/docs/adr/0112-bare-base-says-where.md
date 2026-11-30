@@ -1,6 +1,6 @@
 # ADR 0112: A bare base says where it is and what to try
 
-Status: accepted, 2026-11-25. Decided by Claude; Jeremiah asked whether MSC was being improved to prevent run 34's
+Status: accepted, 2026-11-25. Decided by Claude; the Operator asked whether MSC was being improved to prevent run 34's
 failures.
 
 ## What run 34 did

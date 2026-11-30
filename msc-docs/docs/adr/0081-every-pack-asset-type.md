@@ -1,6 +1,6 @@
 # ADR 0081: A tool, a check and a guide for every resource pack file
 
-Status: accepted, 2026-11-23. Decided by Claude, on Jeremiah's ask for proper MSC tools for every resource pack asset
+Status: accepted, 2026-11-23. Decided by Claude, on the Operator's ask for proper MSC tools for every resource pack asset
 type, comprehensive rather than minimal, targeting the current pack format, with no decision cards.
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR 0078: What the fourth Shattered Meridian run got past the review
 
-Status: accepted, 2026-11-23. Decided by Claude. Jeremiah asked for a review of the fourth Antigravity run (Gemini 4
+Status: accepted, 2026-11-23. Decided by Claude. The Operator asked for a review of the fourth Antigravity run (Gemini 4
 Argon High, IDE, 2026-11-22, on the core with ADR 0075 and 0077) with MSC's own tools, fixes for what comes from MSC
 rather than the agent, and decisions without decision cards.
 

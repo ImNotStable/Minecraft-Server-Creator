@@ -1,6 +1,6 @@
 # ADR 0102: Pterodactyl eggs for NeoForge, Forge, Quilt and Minestom
 
-Status: accepted, 2026-11-24. Decided by Claude, from Jeremiah's open list (ADR 0091's "not done").
+Status: accepted, 2026-11-24. Decided by Claude, from the Operator's open list (ADR 0091's "not done").
 
 ## Context
 

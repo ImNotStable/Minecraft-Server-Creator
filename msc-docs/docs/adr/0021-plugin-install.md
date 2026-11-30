@@ -1,6 +1,6 @@
 # ADR 0021: MSC as a Claude Code plugin
 
-Status: accepted, 2026-11-12. Decided by Claude under Jeremiah's hand-over of build decisions. Roadmap item N2.
+Status: accepted, 2026-11-12. Decided by Claude under the Operator's hand-over of build decisions. Roadmap item N2.
 (0019 and 0020 are taken by open PRs #34 and #35.)
 
 ## Context

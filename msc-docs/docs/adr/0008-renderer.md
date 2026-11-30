@@ -1,6 +1,6 @@
 # ADR 0008: msc-renderer design
 
-Date: 2026-11-11. Status: accepted. Decided by Claude under Jeremiah's instruction to build autonomously.
+Date: 2026-11-11. Status: accepted. Decided by Claude under the Operator's instruction to build autonomously.
 
 ## Context
 

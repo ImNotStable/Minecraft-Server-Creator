@@ -1,6 +1,6 @@
 # ADR 0090: server_profile, a flight-recorder profile with what to tune
 
-Status: accepted, 2026-11-23. Decided by Claude, item 4 of Jeremiah's gap list: "performance profiling and config
+Status: accepted, 2026-11-23. Decided by Claude, item 4 of the Operator's gap list: "performance profiling and config
 tuning".
 
 ## Context

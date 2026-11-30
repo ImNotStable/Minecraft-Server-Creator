@@ -1,6 +1,6 @@
 # ADR 0113: The build ledger is the world's memory, and plans come first
 
-Status: accepted, 2026-11-25. Decided by Claude; Jeremiah chose the direction in the 2026-11-25 brainstorm ("a memory
+Status: accepted, 2026-11-25. Decided by Claude; the Operator chose the direction in the 2026-11-25 brainstorm ("a memory
 of the world ... every build having an ID ... what builds are actually here", "design before building", "better
 instructions for AIs", "protect usage as much as possible") and asked for the details to be decided autonomously.
 
@@ -11,7 +11,7 @@ instructions for AIs", "protect usage as much as possible") and asked for the de
   `world_summary` and `world_slice` to learn what it had built, and could not learn why.
 - Benchmark and loop runs built towns house by house with no plan: look-alike buildings (ADR 0111) and a layout that
   grew one plot at a time. The build guide asked for a 3-line plan per build but nothing kept it or checked it.
-- Jeremiah asked whether WorldGuard should hold this. WorldGuard runs only on Paper (and Folia forks), is GPLv3, and its
+- The Operator asked whether WorldGuard should hold this. WorldGuard runs only on Paper (and Folia forks), is GPLv3, and its
   regions hold flags and owners, not a description, a review status or a plan. MSC serves Fabric, NeoForge, Forge,
   Minestom and Vanilla too.
 

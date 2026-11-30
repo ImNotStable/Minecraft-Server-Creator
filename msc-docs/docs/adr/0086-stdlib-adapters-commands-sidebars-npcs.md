@@ -1,6 +1,6 @@
 # ADR 0086: Commands, sidebars, NPCs, recipes, permissions and Vault in the stdlib adapters
 
-Status: accepted, 2026-11-23. Decided by Claude, finishing the standard library half of Jeremiah's gap list: "commands
+Status: accepted, 2026-11-23. Decided by Claude, finishing the standard library half of the Operator's gap list: "commands
 and sidebars exist only on Paper", "no NPCs", "no permissions, loot tables or recipes", "no Vault bridge for economy",
 "Forge and NeoForge are nearly empty". Verified against main first: Forge and NeoForge were not empty (they compile
 the shared msc-stdlib-vanilla code, as Fabric does) and Minestom already had sidebars (`Boards`); what was missing was

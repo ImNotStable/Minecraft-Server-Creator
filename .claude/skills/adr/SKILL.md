@@ -1,11 +1,11 @@
 ---
 name: adr
-description: Use when a notable decision needs recording in this repository (a design choice, a policy, a rule from Jeremiah, a tool adopted or left out). Takes the next free ADR number across all branches, writes msc-docs/docs/adr/NNNN-title.md in the house shape, adds the decisions.md row, marks superseded ADRs, and runs DecisionsIndexTest.
+description: Use when a notable decision needs recording in this repository (a design choice, a policy, a rule from the Operator, a tool adopted or left out). Takes the next free ADR number across all branches, writes msc-docs/docs/adr/NNNN-title.md in the house shape, adds the decisions.md row, marks superseded ADRs, and runs DecisionsIndexTest.
 ---
 
 # Record a decision (ADR)
 
-Jeremiah hands decisions over: decide, then record the notable ones here instead of asking. Format rules live in
+The Operator hands decisions over: decide, then record the notable ones here instead of asking. Format rules live in
 `.claude/rules/adr.md` (they load when you open an ADR).
 
 1. Number: `bash .claude/skills/adr/next-adr-number.sh`. It fetches gitea (where open branches live), then checks the
@@ -17,7 +17,7 @@ Jeremiah hands decisions over: decide, then record the notable ones here instead
    ```markdown
    # ADR NNNN: <the decision, as a short sentence>
 
-   Status: accepted, YYYY-MM-DD. Decided by Claude, on Jeremiah's ask ("<his words, if they set the rule>").
+   Status: accepted, YYYY-MM-DD. Decided by Claude, on the Operator's ask ("<his words, if they set the rule>").
    <Supersedes [ADR NNNN](NNNN-x.md) ... when it replaces one.>
 
    ## Context
@@ -40,4 +40,4 @@ Jeremiah hands decisions over: decide, then record the notable ones here instead
    `grep -n "adr/0" msc-docs/docs/decisions.md | tail -n 2`, then Edit after it):
    `| <Topic> (YYYY-MM-DD) | <decision in one line> | [ADR NNNN](adr/NNNN-x.md) |`
 5. Check: `./gradlew :msc-core:repoChecks --tests '*DecisionsIndexTest*'`.
-6. Commit the ADR with the change it records, crediting Jeremiah as the `ship` skill says.
+6. Commit the ADR with the change it records, crediting the Operator as the `ship` skill says.

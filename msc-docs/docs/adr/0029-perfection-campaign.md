@@ -1,11 +1,11 @@
 # ADR 0029: The two-day perfection campaign
 
-Status: accepted, 2026-11-12. Decided by Claude under Jeremiah's hand-over of build decisions, refining his brief of
+Status: accepted, 2026-11-12. Decided by Claude under the Operator's hand-over of build decisions, refining his brief of
 2026-11-12 23:21Z.
 
 ## Context
 
-Jeremiah gave two days of usage to bring all seven platforms to "perfection" and to remove repeated, redundant and
+The Operator gave two days of usage to bring all seven platforms to "perfection" and to remove repeated, redundant and
 slow code: sub-agents audit the codebase in pieces and file GitHub issues until a new auditor finds nothing twice,
 then sub-agents fix each piece. He asked for the plan to be refined. Until now the repository had no issues; work
 was tracked in the roadmap and playtest findings. GitHub Actions is still billing-blocked.

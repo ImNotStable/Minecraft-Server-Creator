@@ -1,6 +1,6 @@
 # ADR 0103: No content presets in build_batch
 
-Status: accepted, 2026-11-24. Decided by the coordinator on Jeremiah's rule ("It should be able to create EVERYTHING
+Status: accepted, 2026-11-24. Decided by the coordinator on the Operator's rule ("It should be able to create EVERYTHING
 from scratch"). Extends [ADR 0101](0101-no-prefab-boats-or-harbours.md) to the generators it flagged; supersedes the
 `roof` step (ADR 0077), `tree`, `forest` and flora styles (ADR 0079), `feature` (ADR 0082) and `furnish` (ADR 0083).
 

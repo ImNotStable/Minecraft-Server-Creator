@@ -1,6 +1,6 @@
 # ADR 0093: Usable doors, glazed windows and fence lines that join
 
-Status: accepted, 2026-11-23. Decided by Claude. Jeremiah walked the sixth Antigravity run of "The Shattered
+Status: accepted, 2026-11-23. Decided by Claude. The Operator walked the sixth Antigravity run of "The Shattered
 Meridian" (ADR 0084) in game and found a plank house whose doors showed only their bottom half, with the floor inside
 level with the door's top so no one could walk in, window holes with no glass, and a fence of separate posts. Every
 review of that area had passed.
@@ -31,7 +31,7 @@ review of that area had passed.
 
 ## Also from the 16 later screenshots
 
-Jeremiah's further screenshots (Havenfall, 06:46-06:49) showed, besides the doors: villager names shown as raw JSON,
+The Operator's further screenshots (Havenfall, 06:46-06:49) showed, besides the doors: villager names shown as raw JSON,
 rooms empty and dark, a spider in town, trapdoor clusters as facades (one across a doorway), a ladder that starts in
 mid-air, a cherry tree pushed through two houses, wool awnings on posts, a hedge that is a pillar of leaves, a boxy
 boat with a stump mast and no sail, the harbour cut as a square pit with sheer walls, and a few one-block window bars.

@@ -1,6 +1,6 @@
 # ADR 0105: Codex as the second agent, and the failing count where it is read
 
-Status: accepted, 2026-11-24. Decided by Claude; the agent and its effort were Jeremiah's choice ("You can utilize
+Status: accepted, 2026-11-24. Decided by Claude; the agent and its effort were the Operator's choice ("You can utilize
 Codex as well Terra or Sol", "On medium").
 
 ## Codex in the Shattered Meridian loop
@@ -9,10 +9,10 @@ The loop (ADR 0094-0098) ran Antigravity's CLI (Gemini 4 Neon XHigh); run 11 sto
 runs alongside it:
 
 - Binary: the `codex` CLI bundled in the Codex app (`...\WindowsApps\OpenAI.Codex_<version>\app\resources\codex.exe`,
-  0.171). The standalone CLI under `%LOCALAPPDATA%\OpenAI\Codex\bin` (0.129) cannot read Jeremiah's
+  0.171). The standalone CLI under `%LOCALAPPDATA%\OpenAI\Codex\bin` (0.129) cannot read the Operator's
   `~/.codex/config.toml` (`service_tier = "default"` is newer than it).
 - `codex exec --json --skip-git-repo-check -m gpt-6.2-sol -c model_reasoning_effort="medium"`, MSC added with
-  `-c mcp_servers.msc.command/args/env` pointing at the project's own launcher, from the project folder. Jeremiah's
+  `-c mcp_servers.msc.command/args/env` pointing at the project's own launcher, from the project folder. The Operator's
   config already sets `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`; no flag overrides them.
 - Prompt: the same task as the Gemini runs, naming the design file in words (`@file` is Gemini's syntax).
 - Schedule: Gemini and Codex take turns, and Codex runs when Gemini reports "Individual quota reached".

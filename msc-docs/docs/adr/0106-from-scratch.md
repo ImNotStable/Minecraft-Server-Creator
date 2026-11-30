@@ -1,6 +1,6 @@
 # ADR 0106: Everything from scratch, everywhere, and a check that keeps it so
 
-Status: accepted, 2026-11-24. Decided on Jeremiah's rule ("the AI using MSC must create EVERYTHING from scratch").
+Status: accepted, 2026-11-24. Decided on the Operator's rule ("the AI using MSC must create EVERYTHING from scratch").
 Supersedes [ADR 0072](0072-shaded-presets-to-customise.md) and [ADR 0074](0074-example-shapes.md) (texture shapes and
 patterns), the terrain styles of [ADR 0075](0075-land-and-generated-worlds.md), and the stock looks, sounds and messages of the
 standard library ([ADR 0066](0066-standard-library.md) onward). Extends [ADR 0101](0101-no-prefab-boats-or-harbours.md)
@@ -8,7 +8,7 @@ and [ADR 0103](0103-no-content-presets.md) from `build_batch` to the whole repos
 
 ## Context
 
-ADRs 0101 and 0103 removed the prefab builds from `build_batch`. Jeremiah asked for the rule to hold in every corner
+ADRs 0101 and 0103 removed the prefab builds from `build_batch`. The Operator asked for the rule to hold in every corner
 of MSC: the agent creates structures, interiors, terrain, textures, models, code and configs itself; MSC gives only
 general primitives, guidance and quality review checks, never prefabs, presets, one-line builders, canned templates or
 default assets. An audit of the repository found presets outside `build_batch` too:

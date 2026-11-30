@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Use when a change in this repository is done and needs to leave the session, to finish a branch the house way. Runs the checks that match what changed, reviews the diff with ponytail, commits crediting Jeremiah, pushes the branch to GitHub with retries, and reports it for mirroring to Gitea, where the pull request lives.
+description: Use when a change in this repository is done and needs to leave the session, to finish a branch the house way. Runs the checks that match what changed, reviews the diff with ponytail, commits crediting the Operator, pushes the branch to GitHub with retries, and reports it for mirroring to Gitea, where the pull request lives.
 ---
 
 # Ship a branch
@@ -13,7 +13,7 @@ description: Use when a change in this repository is done and needs to leave the
    - A failure you didn't cause (cloud-only `MainTest` locale banner, a flaky e2e): say so with the failing line, don't
      hide it.
 3. Review: `/ponytail-review` on the diff (`git diff --stat origin/main...` first). Fix what it finds that matters.
-4. Commit: small commits with clear messages, each crediting Jeremiah, without changing git config (ADR 0129).
+4. Commit: small commits with clear messages, each crediting the Operator, without changing git config (ADR 0129).
    On his machines (Flux, omen) he is the author:
 
    ```bash
@@ -35,5 +35,5 @@ description: Use when a change in this repository is done and needs to leave the
    && git merge --no-edit FETCH_HEAD`) and push again.
 6. Report: pull requests live on Gitea (ADR 0063, 0127), and GitHub's are off, so don't open one there. Reply with the
    branch name, the commits (`git log --oneline origin/main..`), what the checks showed, and that it needs mirroring
-   to Gitea for the pull request. On Jeremiah's own machines (the PC or omen) push to the `gitea` remote and open the
+   to Gitea for the pull request. On the Operator's own machines (the PC or omen) push to the `gitea` remote and open the
    pull request there instead.

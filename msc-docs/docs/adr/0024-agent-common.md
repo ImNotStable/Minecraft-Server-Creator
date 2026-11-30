@@ -1,6 +1,6 @@
 # ADR 0024: Shared agent code in msc-agent-common
 
-Status: accepted, 2026-11-12. Decided by Claude under Jeremiah's hand-over of build decisions. Roadmap round 2 item R2. Amended 2026-11-14 (see the end).
+Status: accepted, 2026-11-12. Decided by Claude under the Operator's hand-over of build decisions. Roadmap round 2 item R2. Amended 2026-11-14 (see the end).
 (0022 and 0023 are taken by #47 and #49.)
 
 ## Context
