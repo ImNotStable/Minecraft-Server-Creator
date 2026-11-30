@@ -11,7 +11,15 @@ install and workspace. `server_command` was called 81 times, mostly to poll game
 
 ## Still open
 
-Triaged against main on 2026-11-30: nothing is open. Every item below is Fixed or Dropped.
+Earlier playtests were triaged against main on 2026-11-30.
+
+- Emberfall 1: out-of-reach combat actions prevent saving a replay.
+- Emberfall 2: long two-bot reports hide their final state and objective evidence.
+- Emberfall 3: terrain paint previews miss damage to finished builds.
+- Emberfall 4: ground speckle reviews omit the materials behind the score and keep overlapping open records.
+- Emberfall 5: bots cannot act while waiting for a combat cue.
+- Emberfall 6: combined status updates return a generic rejection.
+- Emberfall 7: green dev cycles report test duration without counts.
 
 ## Where the time went
 
@@ -330,3 +338,93 @@ then stopped the server and pack host.
 rejection came from the mandated transcript file already being in the workspace; scaffolding into a subfolder worked.
 The playtester used built-in file and shell tools in the generated project. The trace shows no reads of the MSC
 repository, architecture decision records or prior playtest findings.
+
+## Playtest: Emberfall Arena on Minestom (2026-11-29)
+
+Claude Code with Sonnet 5.5 ran on Flux against MSC installed from Gitea main
+`581c9d33daa8716f228f038725addb87c7ede101`, after #184 and #186–#189 merged.
+The playtest began at 22:36 Central time (04:36 UTC on November 30) in an empty folder.
+Claude received the game brief and used the MSC plugin and file tools scoped to the workspace.
+The transcript was written beside the workspace. `MSC_CLIENT_JAR` was initially unset and was set
+for this run to a verified Minecraft 26.2 client jar. Minestom ran without accepting the EULA.
+
+| Measure | Hollowroot | Lanternfall | Emberfall |
+|---|---|---|---|
+| Start to finish | 25 min | 13 min 59 s | 13 min 22 s to exit, 12 min 55 s to both bots seeing victory on the final build (line 535) |
+| MSC calls | 120 | 108 | 96. Top six were 17 `player_test`, 13 `msc_status`, 12 `build_batch`, 9 `api_search`, 9 `api_class`, and 8 `dev_cycle`. |
+| Errors and refusals | 3 errors | 5 tool errors, 2 red cycles, 0 permission refusals | 4 tool errors (lines 14, 44, 115, 492), 1 red cycle, and 0 permission refusals. Combat actions could miss inside a successful tool response. |
+| Tool time | 633 s, 512 s in `player_test` | 382.1 s summed call to result, 117.6 s in `player_test` | 360.4 s summed call to result (359.6 s in MSC's log), 311.4 s in `player_test`. The four slowest were all `player_test`: 91.8 s (513–517), 54.2 s (435–438), 27.4 s (448–449), and 24.9 s (532–533). The slowest other call was the first `dev_cycle` at 19.7 s (53–54). |
+| Result text | 80k chars, 49k from `player_test` | 71,761 chars, 19,381 from `player_test` | 124,886 chars, 63,436 from `player_test` (3,732 per call on average, range 825–5,986). The five largest results were combat calls: 5,986 (438), 5,985 (449), 5,982 (517), 5,962 (533), and 5,958 chars (409). Text counts include image references. |
+| Building and textures | 6 batches, 5 texture calls | 22 batches, 93,147 placements, 3 texture calls | 12 batches (7 edits, 4 previews, 1 rejection), with 46,487 placements and 22,336 changes, including overwrites and air. One 4,056-block edit was undone. Two `texture` calls and two `pack` calls. |
+| Dev cycles | 11 | 7, 2 red | 8, 1 red. The compile failure named four missing `Player.getMaxHealth()` calls with file and line (293). The clean test reports gave time (508). Test XML confirmed 11 passed across two classes. |
+
+**What worked.** The tester shaped a crater, built a weathered ring and four braziers, drew an ember item and an
+animated brazier face, and saved the 73×15×73 arena (lines 90–136, 170–194). The startup loaded it without a stall,
+and a later external schematic save triggered a restart (305–306, 505–508). Ann and Bob saw the wave and kills
+sidebar, took damage from foes and respawned at the gate (322–328, 395–402). On the final build they reached
+victory together across several calls. The pack loaded with a matching hash and clean lint, all six objectives were
+current, and the tester detached the server and pack host (517, 525, 530–545). The server was listening on
+`127.0.0.1:25565` after Claude exited. The final arena review still flagged speckled ground at 17%.
+
+**Findings, worst first.** Evidence numbers refer to lines in the transcript.
+
+1. **Open. Routine combat misses prevent saving a replay.** `player_test save=full_playthrough` refused to save
+   because step 3 found no zombie within reach (lines 513–517). A mob can be out of reach during an ordinary
+   fight. The bots later finished the same round and all objectives were recorded (525, 530–540). No replay
+   file was produced. Fix area is the script and replay result model. Let authors mark best-effort combat actions
+   and require explicit checks for passing the run.
+2. **Open. Long two-bot results cut off the evidence needed to judge the fight.** Five `player_test` responses
+   hit the cap after repeating each bot's pose and time between actions (lines 409, 438, 449, 517, 533).
+   The 91.8-second call cut 241 lines. The tester used short HUD and status calls to recover state (525, 530).
+   The final winning call also listed earlier milestones as unmet for that call, even though `msc_status` showed
+   every objective current (535, 540). Fix area is the multi-bot report. Preserve terminal state and objectives
+   before trimming, condense repeated intermediate poses, and label call-local and recorded objective results.
+3. **Open. A terrain paint preview missed damage to the built ring.** `build_batch` previewed the slope paint and
+   lighting with aggregate placements (lines 142–143). The edit painted built surfaces, and the post-edit slice
+   no longer showed the campfire at `-8,-59,-8` (149–155). Undo restored it, and a narrower detail pass kept it
+   (160–165). Fix area is `paint` scope and preview. Show what the edit will replace or cover, including affected
+   blocks in a planned build, and expose a way to restrict the paint to specified terrain blocks.
+4. **Open. The ground speckle review gave too little detail to fix the last failure.**
+   `world_summary review=true` moved from 30% to 17% after the tester simplified the ground (lines 469, 477–483).
+   The next edit left the same figure, and two nearly identical review regions appeared as separate failures
+   (498–501, 508). The tester could not tell which block types drove the score. Fix area is the review output and
+   ledger. Show the material pairs and sample positions behind the score, and identify overlapping review records.
+5. **Open. A bot cannot act while waiting for a combat cue.** `player_test until title` stopped when the idle bot
+   died while waiting for wave clear (lines 409, 438, 449). A broad `until title Wave 2` matched at tick 1
+   (435–438). The tester alternated short waits with named attacks and continued across calls (532–535).
+   Fix area is the combat script and guide. Support bounded action loops that can stop on a cue and document
+   match scope and attack pacing.
+6. **Open. Combined status updates return a generic rejection.** `msc_status` refused a call containing both
+   `plan` and `objectives` with a list of accepted modes (lines 43–44). The tester saved the plan and objectives
+   in separate calls (51–52, 310–311). Fix area is mode validation and tool help. Name the conflicting fields and
+   say to send one mode per call.
+7. **Open. A green cycle gives test duration without a test count.** `dev_cycle` showed `tests 0.9s` after the
+   schematic restart (line 508). The generated Gradle test reports confirmed 11 passes. Fix area is the
+   `dev_cycle` summary. Report passed, skipped, and failed counts when the build provides them.
+
+**Probe results.**
+
+| Probe | Result | Evidence |
+|---|---|---|
+| p62 objectives | Works for declaration and tracking. | The combined call was refused (43–44). The tester saved a gate region, two wave-clear titles, the victory title, sidebar text, and a lit-campfire block check before the first bot call (310–311, 322). All six were current at the end (540). The undeclared nudge never appeared. |
+| p55 sidebar checks | Seen check works. | The game guide explained seen checks on Minestom (15). The tester used `seen sidebar "Your Kills"` from the first successful declaration and reached it (310–311, 323). The score-check advice and the switch from score to seen were unexercised. |
+| p54 replay | Broken for this combat script. | `save=full_playthrough` refused at the first out-of-reach attack, step 3 (513–517). No saved playthrough or later replay. |
+| p59 schematic restart | Works. | A later edit and `structure_save` were followed by `restarted: structures changed (run/emberfall_arena.schem)` (498–508). The run detached, so a separate `server_stop` after a save was unexercised. |
+| p60 weather / replace | Partial coverage. | Four campfires were placed before `weather`; the weather call used `swap=` and `break=` (110–112, 121–128). Neither weather result named the campfires, and a follow-up summary still counted four (136). No `replace=` on this weather pass. The later `paint` exposed a related preview gap (142–165). |
+| p61 views | Unexercised. | No `player_test view` actions or step captions. The two separate `world_render` calls returned one image each (129, 485). |
+| p58 / p75 ticks | Works on measured waits, rough on short segments. | 150 ticks from the server over 7.5 s (323) and 147 over 7.4 s (438). Short bot segments displayed 0 ticks alongside wall time (354, 535). |
+| p57 / p72 / p70 land | Works. | `world_heightmap region=` returned a heightmap (95–96). The startup reported shaped tops y=-61 to -53 and the top at 0,0 (305–306). The terrain batch reported its top heights, peak and centre (90–91). |
+| p56 startup placement | Works. | The tester inspected `Structures.place` (172–173). The generated setup started the server before waiting for placement, gated player entry on that future, and showed a ready server with the saved terrain (305–306). No startup stall. |
+| p53 mob approach | Works in play. | The tester queried mob AI (174–175), watched entities and waited at the gate (322–328), then confirmed reachable hits, mob damage and respawns (395–402). It fixed a game-side re-aim bug after knockback (388–396, 542). |
+| p65 walk snapping | Unexercised. | The bots fought from the gate. No `walk` action or snap note. |
+| p67 / p77 texture speckle | Clean examples only. | The two drawn 16×16 textures passed the pack review (186–194). No speckle finding or isolated diagonal-run case appeared. |
+| p68 roof with plants / candles | Partial coverage. | The ring already had plants (469). After adding candles, shaped roof changed from 35% to 33% and speckled roof stayed 0% (477–483). The batch also changed other blocks, so it did not isolate the candle filter. |
+| p69 slope error | Unexercised. | Valid slope ranges ran (90–91, 142–149). No rejected slope range. |
+| p73 mode / tick sprint | Rough discovery. | The tester tried `mode=game`; `server_setup` named the Minestom reason and the retry succeeded (12–17). The guide labels tick sprint unavailable on Minestom (19), and the tester never called it. |
+| p74 foreign files at scaffold | Unexercised. | The empty-workspace scaffold succeeded on the first attempt (20–21). No foreign files were present. |
+| p76 open review repeats | Partial coverage. | An unchanged review was condensed in repeated cycles (306, 391). Changed findings were printed in full (348, 429, 464, 508). Slightly different regions left two overlapping open entries (508). |
+| p78 render path | Works. | Both `world_render` calls reported a workspace-relative `.msc/renders/render-…png` path (129, 485). |
+| Two bots | Works for play; rough reporting. | The first result contained both names and one round-start chat announcement (323). Both bots appeared in combat reports and saw victory (396–402, 535). Death and respawn appeared at the gate, but default death translation showed literal `%1$s` and `%2$s` even with the client jar (328, 517). The tester added named death chat in game code (341–342). |
+
+**Not checked.** A real Minecraft client, a failing test assertion, a dedicated stop after saving, and the
+unexercised cases above. Tester file accesses recorded in the transcript stayed inside the generated Emberfall project.
