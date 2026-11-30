@@ -774,7 +774,11 @@ class PackLifecycleOrderTest {
         }
         if (answer.contains("so a restart outside MSC keeps it")) {
             assertThat(hostUp).as(as).isTrue();
-            assertThat(offer).as(as).isEqualTo(url);
+            if (platform.servesSavedPack()) {
+                assertThat(offer).as(as).isNull();
+            } else {
+                assertThat(offer).as(as).isEqualTo(url);
+            }
         }
         if (answer.contains("updated to offer this build")) {
             assertThat(offer).as(as).isEqualTo(url);

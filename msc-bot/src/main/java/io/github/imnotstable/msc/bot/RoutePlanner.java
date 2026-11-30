@@ -15,6 +15,7 @@ public interface RoutePlanner {
      * the start. Throws with the reason, such as the gap or wall in the way, when there is none.
      *
      * @param world the world the player is in, by the name the agent knows it
+     * @param notes gains a line for each way the planner moved the target, such as onto a standing spot
      */
-    List<int[]> route(String world, BlockPos from, BlockPos to) throws Exception;
+    List<int[]> route(String world, BlockPos from, BlockPos to, List<String> notes) throws Exception;
 }

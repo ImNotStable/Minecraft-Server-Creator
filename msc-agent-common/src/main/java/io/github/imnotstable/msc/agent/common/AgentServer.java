@@ -19,6 +19,11 @@ public interface AgentServer {
     /** Ticks per second over recent ticks, or -1 when unknown. */
     double tps();
 
+    /** The first world's age in ticks, or -1 when the platform cannot say. */
+    default long worldAge() {
+        return -1;
+    }
+
     /** Every world's name, main world first. */
     List<String> worldNames();
 

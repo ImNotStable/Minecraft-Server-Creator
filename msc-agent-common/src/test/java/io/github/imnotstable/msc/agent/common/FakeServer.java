@@ -30,6 +30,11 @@ final class FakeServer implements AgentServer {
     }
 
     @Override
+    public long worldAge() {
+        return 4200;
+    }
+
+    @Override
     public List<String> worldNames() {
         return List.of("world", "world_nether");
     }

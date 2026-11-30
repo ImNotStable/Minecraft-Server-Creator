@@ -1,5 +1,6 @@
 package io.github.imnotstable.msc.bot;
 
+import io.github.imnotstable.msc.bot.Bot.StepResult;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -31,9 +32,17 @@ final class Script {
     private Script() {
     }
 
+    private static StepResult success(String text) {
+        return new StepResult(text, true, null);
+    }
+
+    private static StepResult failure(String text) {
+        return new StepResult(text, false, null);
+    }
+
     abstract static class Step {
         private final String text;
-        private final CompletableFuture<String> result = new CompletableFuture<>();
+        private final CompletableFuture<StepResult> result = new CompletableFuture<>();
         protected long startTick;
 
         Step(String text) {
@@ -71,27 +80,40 @@ final class Script {
             return p.ticks() - startTick;
         }
 
-        void finish(String r) {
-            result.complete(r);
+        void finish(String text) {
+            finish(success(text));
+        }
+
+        void fail(String text) {
+            finish(failure(text));
+        }
+
+        void finish(StepResult outcome) {
+            result.complete(outcome);
         }
 
         /** The result once the step has finished, else null. */
         String resultNow() {
-            return result.getNow(null);
+            StepResult outcome = result.getNow(null);
+            return outcome == null ? null : outcome.text();
         }
 
         /** How long a step may take: its own limit and some slack for a slow server. */
         static final java.time.Duration WAIT = java.time.Duration.ofSeconds(MAX_TICKS / 20 + 10);
 
-        String await(java.time.Duration wait) throws InterruptedException {
+        StepResult await(java.time.Duration wait) throws InterruptedException {
             try {
                 return result.get(wait.toMillis(), TimeUnit.MILLISECONDS);
             } catch (ExecutionException e) {
-                return "error: " + e.getCause();
+                return failure("error: " + e.getCause());
             } catch (TimeoutException e) {
-                return "stopped: no result (the server may have stopped)";
+                return failure("stopped: no result (the server may have stopped)");
             }
         }
+    }
+
+    static String operation(String line) {
+        return line.split("[\\s,]+", 2)[0].toLowerCase(Locale.ROOT);
     }
 
     static Step parse(String raw) {
@@ -122,7 +144,7 @@ final class Script {
             words.add(tokens[i++]);
         }
         String[] w = words.toArray(String[]::new);
-        String op = w[0].toLowerCase(Locale.ROOT);
+        String op = operation(line);
         List<String> flags = List.of(w).subList(Math.min(2, w.length), w.length);
         boolean sprint = flags.contains("sprint");
         boolean jump = flags.contains("jump");
@@ -178,16 +200,16 @@ final class Script {
             }
             case "attack" -> {
                 String type = entityType(w);
-                yield once(line, p -> {
+                yield onceResult(line, p -> {
                     String hit = p.attackNearest(type, REACH);
-                    return hit == null ? "no " + (type == null ? "entity" : type) + " within reach" : "hit " + hit;
+                    return hit == null ? missingEntity(type) : success("hit " + hit);
                 }, 5);
             }
             case "interact" -> {
                 String type = entityType(w);
-                yield once(line, p -> {
+                yield onceResult(line, p -> {
                     String hit = p.interactNearest(type, REACH);
-                    return hit == null ? "no " + (type == null ? "entity" : type) + " within reach" : "clicked " + hit;
+                    return hit == null ? missingEntity(type) : success("clicked " + hit);
                 }, 5);
             }
             case "click" -> {
@@ -197,20 +219,18 @@ final class Script {
                 }
                 if (what.matches("\\d+")) {
                     int slot = Integer.parseInt(what);
-                    yield once(line, p -> p.clickSlot(slot) ? "clicked menu slot " + slot : "no menu open", 5);
+                    yield onceResult(line, p -> p.clickSlot(slot) ? success("clicked menu slot " + slot)
+                            : failure("no menu open"), 5);
                 }
-                yield once(line, p -> {
+                yield onceResult(line, p -> {
                     String ran = p.clickChat(what);
-                    return ran == null ? "no clickable chat text has \"" + what + "\"" : "clicked " + ran;
+                    return ran == null ? failure("no clickable chat text has \"" + what + "\"") : success("clicked " + ran);
                 }, 10);
             }
             case "inventory" -> afterKit(line, p -> "\n" + indent(p.inventoryReport()));
             case "hud" -> afterKit(line, p -> "\n" + indent(p.hudReport()));
-            case "view" -> once(line, p -> {
-                p.screen();
-                return "captured; its image and line follow the report";
-            }, 0);
-            case "close" -> once(line, p -> p.closeMenu() ? "closed the menu" : "no menu open", 2);
+            case "view" -> onceResult(line, p -> new StepResult("captured", true, p.screen()), 0);
+            case "close" -> onceResult(line, p -> p.closeMenu() ? success("closed the menu") : failure("no menu open"), 2);
             case "slot" -> {
                 int slot = (int) numbers(arg(w, line), 1, 1, line)[0];
                 if (slot < 1 || slot > 9) {
@@ -275,6 +295,10 @@ final class Script {
         return out;
     }
 
+    private static StepResult missingEntity(String type) {
+        return failure("no " + (type == null ? "entity" : type) + " within reach");
+    }
+
     @FunctionalInterface
     interface Act {
         String run(TestPlayer p);
@@ -301,13 +325,17 @@ final class Script {
 
     /** An action done at once, then a few ticks of waiting so its effects show up in the report. */
     private static Step once(String text, Act act, int settleTicks) {
+        return onceResult(text, p -> success(act.run(p)), settleTicks);
+    }
+
+    private static Step onceResult(String text, java.util.function.Function<TestPlayer, StepResult> act, int settleTicks) {
         return new Step(text) {
-            private String done;
+            private StepResult done;
 
             @Override
             void start(TestPlayer p) {
                 super.start(p);
-                done = act.run(p);
+                done = act.apply(p);
                 if (settleTicks == 0) {
                     finish(done);
                 }
@@ -438,7 +466,7 @@ final class Script {
                 if (holds(p)) {
                     finish(String.format(Locale.ROOT, "seen at tick %d (%.1fs)", elapsed(p), elapsed(p) / 20.0));
                 } else if (elapsed(p) >= max) {
-                    finish("not seen in " + max + " ticks; " + missed(p));
+                    fail("not seen in " + max + " ticks; " + missed(p));
                 }
             }
             return super.check(p);
@@ -506,7 +534,7 @@ final class Script {
             if (p.serverMoves() > moves) {
                 finish(String.format("moved to %.2f,%.2f,%.2f", p.body.x, p.body.y, p.body.z));
             } else if (elapsed(p) >= WAIT_TICKS) {
-                finish("no teleport happened: the server did not move the player (it may have no /tp command)");
+                fail("no teleport happened: the server did not move the player (it may have no /tp command)");
             }
             return super.check(p);
         }
@@ -549,7 +577,7 @@ final class Script {
                 }
             }
             if (elapsed(p) > 60) {
-                finish(pressed ? String.format("rose %.2f, still in the air at y=%.2f", top - startY, p.body.y)
+                fail(pressed ? String.format("rose %.2f, still in the air at y=%.2f", top - startY, p.body.y)
                         : "could not jump: not standing on anything");
             }
             return super.check(p);
@@ -573,6 +601,7 @@ final class Script {
         private final boolean sprint;
         private List<int[]> route;
         private String noRoute;
+        private final List<String> notes = new java.util.ArrayList<>();
         private int next = 1;
         private double best;
         private long bestTick;
@@ -589,10 +618,30 @@ final class Script {
         @Override
         void prepare(TestPlayer p) {
             try {
-                route = p.plan(new io.github.imnotstable.msc.protocol.world.BlockPos(tx, ty, tz));
+                route = p.plan(new io.github.imnotstable.msc.protocol.world.BlockPos(tx, ty, tz), notes);
             } catch (Exception e) {
                 noRoute = e.getMessage() == null ? e.toString() : e.getMessage();
             }
+        }
+
+        /** The planner's notes (a moved target) follow the text, so a failure reason stays first. */
+        private String withNotes(String text) {
+            if (notes.isEmpty()) {
+                return text;
+            }
+            // a note starts "to x,y,z: "; the step line already names the target
+            return text + " (target moved: " + notes.stream().map(n -> n.replaceFirst("^to \\S+: ", ""))
+                    .collect(java.util.stream.Collectors.joining("; ")) + ")";
+        }
+
+        @Override
+        void finish(String text) {
+            super.finish(withNotes(text));
+        }
+
+        @Override
+        void fail(String text) {
+            super.fail(withNotes(text));
         }
 
         @Override
@@ -601,7 +650,7 @@ final class Script {
             best = Double.MAX_VALUE;
             bestTick = p.ticks();
             if (noRoute != null) {
-                finish("no route: " + noRoute);
+                fail("no route: " + noRoute);
             } else if (route.size() < 2) {
                 finish("already there");
             }
@@ -692,15 +741,15 @@ final class Script {
             double d = Math.hypot(horizontal(p, step), p.body.y - step[1]);
             // The time limit comes before progress: a long walk makes progress every tick.
             if (p.body.onGround && p.body.y < Math.min(step[1], at(next - 1)[1]) - 1.5) {
-                finish(String.format("fell: landed at %.1f,%.1f,%.1f, off the route %s", p.body.x, p.body.y,
+                fail(String.format("fell: landed at %.1f,%.1f,%.1f, off the route %s", p.body.x, p.body.y,
                         p.body.z, where(next)));
             } else if (elapsed(p) > MAX_TICKS) {
-                finish("timed out after 60s " + where(next));
+                fail("timed out after 60s " + where(next));
             } else if (d < best - 0.1) {
                 best = d;
                 bestTick = p.ticks();
             } else if (p.ticks() - bestTick > 40) {
-                finish(String.format("stuck at %.1f,%.1f,%.1f for 2s %s", p.body.x, p.body.y, p.body.z, where(next)));
+                fail(String.format("stuck at %.1f,%.1f,%.1f for 2s %s", p.body.x, p.body.y, p.body.z, where(next)));
             }
             return super.check(p);
         }
@@ -829,15 +878,15 @@ final class Script {
             if (d < 0.35 && p.body.onGround && levelOk) {
                 finish(String.format("reached in %.1fs%s", elapsed(p) / 20.0, jumps > 0 ? ", " + jumps + " jumps" : ""));
             } else if (!Double.isNaN(ty) && p.body.onGround && p.body.y < ty - 2.5) {
-                finish(String.format("fell: landed at y=%.2f, %.1f blocks from the target", p.body.y, d));
+                fail(String.format("fell: landed at y=%.2f, %.1f blocks from the target", p.body.y, d));
             } else if (elapsed(p) > MAX_TICKS) {
                 // Before progress: a long walk makes progress every tick.
-                finish(String.format("timed out after 60s, %.1f blocks from the target", d));
+                fail(String.format("timed out after 60s, %.1f blocks from the target", d));
             } else if (d < best - 0.1) {
                 best = d;
                 bestTick = p.ticks();
             } else if (p.ticks() - bestTick > 40) {
-                finish(String.format("blocked: no progress for 2s, %.1f blocks from the target", d));
+                fail(String.format("blocked: no progress for 2s, %.1f blocks from the target", d));
             }
             return super.check(p);
         }

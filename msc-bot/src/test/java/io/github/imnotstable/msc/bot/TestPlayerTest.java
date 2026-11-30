@@ -265,7 +265,7 @@ class TestPlayerTest {
     void followsThePlayerIntoAnotherWorld() throws InterruptedException {
         FlatWorld blocks = new FlatWorld();
         List<String> planned = new ArrayList<>();
-        TestPlayer p = Players.at(blocks, (world, from, to) -> {
+        TestPlayer p = Players.at(blocks, (world, from, to, notes) -> {
             planned.add(world);
             return List.of(new int[] {0, 1, 0, 'w'}, new int[] {1, 1, 0, 'w'});
         }, 0.5, 1, 0.5);
@@ -503,6 +503,24 @@ class TestPlayerTest {
     }
 
     @Test
+    void timeLineSaysTheTicksAreUnknownWhenWorldAgeStallsBeyondTwoSeconds() {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+        long[] now = {0};
+        p.clock = () -> now[0];
+        p.receive(new ClientboundSetTimePacket(5_000, Map.of()));
+        for (int i = 0; i < 40; i++) {
+            p.tick();
+        }
+        now[0] = 2_000_000_000L;
+        assertThat(p.timeLine(0L, 5_000, true)).isEqualTo("\ntime: 2.0 s wall-clock, 0 server ticks in this call");
+
+        now[0] = 3_000_000_000L;
+        p.receive(new ClientboundSetTimePacket(5_000, Map.of()));
+        assertThat(p.timeLine(0L, 5_000, true)).isEqualTo(
+                "\ntime: 3.0 s wall-clock, server ticks unknown (the server's time updates did not advance) in this call");
+    }
+
+    @Test
     void timeLineSaysTheTicksAreUnknownWithoutAWorldTimePacket() {
         TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
         p.clock = () -> 0L;
@@ -511,6 +529,28 @@ class TestPlayerTest {
         assertThat(p.timeLine(0L, -1, true)).isEqualTo(unknown);
         p.receive(new ClientboundSetTimePacket(40, Map.of())); // the first one came during the call: still no start
         assertThat(p.timeLine(0L, -1, true)).isEqualTo(unknown);
+    }
+
+    @Test
+    void timeLinePrefersTheServersTicksWhenAvailable() {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+        p.clock = () -> 0L;
+        assertThat(p.timeLine(0L, -1, true, 600)).isEqualTo(
+                "\ntime: 0.0 s wall-clock, 600 server ticks (from the server) in this call");
+        p.receive(new ClientboundSetTimePacket(5_040, Map.of()));
+        assertThat(p.timeLine(0L, 5_000, true, 600)).isEqualTo(
+                "\ntime: 0.0 s wall-clock, 600 server ticks (from the server) in this call");
+        assertThat(p.timeLine(0L, 5_000, true, -1)).isEqualTo("\ntime: 0.0 s wall-clock, 40 server ticks in this call");
+        assertThat(p.timeLine(0L, -1, true, -1)).contains("server ticks unknown");
+    }
+
+    @Test
+    void timeLineUsesServerTicksWhenPacketsDidNotAdvanceDuringAShortTurn() {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+        p.clock = () -> 300_000_000L;
+        p.receive(new ClientboundSetTimePacket(5_000, Map.of()));
+        assertThat(p.timeLine(0L, 5_000, true, 6)).isEqualTo(
+                "\ntime: 0.3 s wall-clock, 6 server ticks (from the server) in this call");
     }
 
     @Test

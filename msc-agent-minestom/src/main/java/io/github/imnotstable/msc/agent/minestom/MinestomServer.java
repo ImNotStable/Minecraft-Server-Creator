@@ -49,6 +49,11 @@ final class MinestomServer implements AgentServer {
     }
 
     @Override
+    public long worldAge() {
+        return worlds.firstAge();
+    }
+
+    @Override
     public List<String> worldNames() {
         return worlds.names();
     }

@@ -53,6 +53,11 @@ final class VanillaServer implements AgentServer {
     }
 
     @Override
+    public long worldAge() {
+        return server.overworld().getGameTime();
+    }
+
+    @Override
     public List<String> worldNames() {
         return levels.names();
     }

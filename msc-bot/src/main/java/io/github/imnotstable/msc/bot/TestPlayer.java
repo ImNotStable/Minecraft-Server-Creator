@@ -20,6 +20,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.LongSupplier;
 import net.kyori.adventure.text.Component;
 import org.cloudburstmc.math.vector.Vector3d;
 import org.cloudburstmc.math.vector.Vector3i;
@@ -162,7 +163,6 @@ public final class TestPlayer implements Bot {
     final Physics body = new Physics();
     /** Feet blocks stood in during this run ("world x y z"), capped so a long run cannot fill the heap. */
     private final Set<String> visited = new LinkedHashSet<>();
-    private final List<Screen> views = new ArrayList<>();
     static final int MAX_VISITED = 100_000;
     private WorldView view;
     /** The world the core named in the last call: the server's first, its overworld. */
@@ -216,8 +216,8 @@ public final class TestPlayer implements Bot {
     private long deaths;
     /** When this call's deaths came (clock time), for the time line; guarded by this (the packet thread adds). */
     private final List<Long> deathsAt = new ArrayList<>();
-    /** The world's game time from the last world-time packet, in server ticks; -1: none came yet. */
-    private volatile long gameTime = -1;
+    /** The world's age in server ticks from the last time packet; -1 before the first packet. */
+    private volatile long worldAge = -1;
     /** When the player first came into the world; the first call after it reports what showed how soon. */
     private Long joinedAt;
     /** The tick of the first login, -1 before it: inventory and hud wait up to {@link #KIT_TICKS} after it. */
@@ -324,6 +324,26 @@ public final class TestPlayer implements Bot {
 
     @Override
     public String run(List<String> lines, String world) throws InterruptedException {
+        return run(lines, world, ignored -> {});
+    }
+
+    @Override
+    public <E extends Exception> String run(List<String> lines, String world, StepListener<E> onResult)
+            throws InterruptedException, E {
+        return run(lines, world, onResult, () -> -1);
+    }
+
+    @Override
+    public <E extends Exception> String run(List<String> lines, String world, StepListener<E> onResult,
+                                            LongSupplier serverAge) throws InterruptedException, E {
+        TurnReport report = runTurn(lines, world, onResult, serverAge);
+        String time = report.timing().line("", !lines.isEmpty());
+        return report.text() + report.status().line() + (time.isEmpty() ? "" : "\n" + time);
+    }
+
+    @Override
+    public <E extends Exception> TurnReport runTurn(List<String> lines, String world, StepListener<E> onResult,
+                                                    LongSupplier serverAge) throws InterruptedException, E {
         List<Script.Step> steps = new ArrayList<>();
         for (String line : lines) {
             steps.add(Script.parse(line));
@@ -331,10 +351,10 @@ public final class TestPlayer implements Bot {
         useWorld(world);
         recheckWorld();
         long start = clock.getAsLong();
-        long startTicks = gameTime;
+        long startTicks = worldAge;
+        long serverStart = serverAge.getAsLong();
         synchronized (this) {
             visited.clear();
-            views.clear();
             deathsAt.clear();
         }
         StringBuilder out = new StringBuilder();
@@ -349,14 +369,16 @@ public final class TestPlayer implements Bot {
                 break;
             }
             begin(step);
-            String result = await(step, Script.Step.WAIT);
-            out.append(step.text()).append(": ").append(result).append('\n');
+            StepResult result = awaitResult(step, Script.Step.WAIT);
+            onResult.accept(result);
+            out.append(step.text()).append(": ").append(result.text()).append('\n');
             drainEvents(out);
         }
         synchronized (this) {
-            out.append(status()).append(timeLine(start, startTicks, !steps.isEmpty()));
+            long serverEnd = steps.isEmpty() ? -1 : serverAge.getAsLong();
+            long serverTicks = serverStart >= 0 && serverEnd >= serverStart ? serverEnd - serverStart : -1;
+            return new TurnReport(out.toString(), playerStatus(), timing(start, startTicks, serverTicks));
         }
-        return out.toString();
     }
 
     /** Simulate movement in the world the player is in; {@code base} is the server's first world. */
@@ -507,7 +529,11 @@ public final class TestPlayer implements Bot {
      * tick thread does not keep steering the player after the call has returned.
      */
     String await(Script.Step step, Duration wait) throws InterruptedException {
-        String result = step.await(wait);
+        return awaitResult(step, wait).text();
+    }
+
+    private StepResult awaitResult(Script.Step step, Duration wait) throws InterruptedException {
+        StepResult result = step.await(wait);
         synchronized (this) {
             step.finish(result);
             if (current == step) {
@@ -524,35 +550,54 @@ public final class TestPlayer implements Bot {
     /**
      * The time line after the status (ADR 0016, proposal 32): how long this call took, how soon after a join made in
      * this call the first sidebar, title and chat came, and when the player died. Empty when it would say only the
-     * time of a call with no steps. The seconds are wall-clock; the server ticks, what a round's length is in, come
-     * from the world-time packets, which the server sends about once a second, so they are that coarse.
+     * time of a call with no steps. Seconds are wall-clock. Server ticks come from world-age samples, so their
+     * resolution depends on how often the server sends time packets.
      */
     synchronized String timeLine(long start, long startTicks, boolean stepped) {
-        long endTicks = gameTime;
-        String ticks = startTicks < 0 || endTicks < startTicks
-                ? "server ticks unknown (no world-time packet came before the call)"
-                : (endTicks - startTicks) + " server ticks";
-        StringBuilder line = new StringBuilder("\ntime: " + Hud.seconds(clock.getAsLong() - start)
-                + " wall-clock, " + ticks + " in this call");
-        boolean more = false;
+        return timeLine(start, startTicks, stepped, -1);
+    }
+
+    /** As above, with the server's world age used when available. */
+    synchronized String timeLine(long start, long startTicks, boolean stepped, long serverTicks) {
+        String line = timing(start, startTicks, serverTicks).line("", stepped);
+        return line.isEmpty() ? "" : "\n" + line;
+    }
+
+    private Timing timing(long start, long startTicks, long serverTicks) {
+        long endTicks = worldAge;
+        long elapsed = clock.getAsLong() - start;
+        long ticks = 0;
+        boolean fromServer = false;
+        String unknown = null;
+        if (serverTicks >= 0) {
+            ticks = serverTicks;
+            fromServer = true;
+        } else if (startTicks < 0) {
+            unknown = "no world-time packet came before the call";
+        } else if (endTicks < startTicks || (endTicks == startTicks && elapsed > Duration.ofSeconds(2).toNanos())) {
+            unknown = "the server's time updates did not advance";
+        } else {
+            ticks = endTicks - startTicks;
+        }
+        String afterJoin = null;
         if (joinedAt != null && !joinReported) {
             joinReported = true;
             String first = hud.firstSeen(joinedAt);
-            line.append("; after join: ").append(first.isEmpty() ? "no sidebar, title or chat yet" : first);
-            more = true;
+            afterJoin = first.isEmpty() ? "no sidebar, title or chat yet" : first;
         }
-        if (!deathsAt.isEmpty()) {
-            line.append("; deaths at ").append(String.join(", ", deathsAt.stream().map(t -> Hud.seconds(t - start))
-                    .toList()));
-            more = true;
-        }
-        return stepped || more ? line.toString() : "";
+        return new Timing(elapsed, ticks, fromServer, unknown, afterJoin,
+                deathsAt.stream().map(t -> t - start).toList());
     }
 
     String status() {
-        return String.format("%s at %.2f,%.2f,%.2f yaw %.0f pitch %.0f%s, %s, food %d%s", name, body.x,
-                body.y, body.z, yaw, pitch, body.onGround ? " on ground" : " in air", healthText(), food,
-                life.dead() ? ", dead" : "");
+        return playerStatus().line();
+    }
+
+    private Status playerStatus() {
+        return new Status(String.format("%s at %.2f,%.2f,%.2f", name, body.x, body.y, body.z),
+                String.format(" yaw %.0f pitch %.0f", yaw, pitch),
+                (body.onGround ? " on ground" : " in air") + ", " + healthText() + ", food " + food
+                        + (life.dead() ? ", dead" : ""));
     }
 
     /** The health as the server last sent it; a negative value is reported, not hidden, as the server's own. */
@@ -645,7 +690,7 @@ public final class TestPlayer implements Bot {
                 }
                 Script.Step step = current;
                 if (view == null && step != null && step.endsOnTeleport() && relocate) {
-                    step.finish("stopped: " + RELOCATING);
+                    step.fail("stopped: " + RELOCATING);
                     current = null;
                     step = null;
                 }
@@ -655,7 +700,7 @@ public final class TestPlayer implements Bot {
                         body.tick(new Physics.Input(in.forward(), in.strafe(), in.jump(), in.sprint(), yaw), view);
                     } catch (Exception e) {
                         if (step != null) {
-                            step.finish("stopped: cannot read blocks (" + e.getMessage() + ")");
+                            step.fail("stopped: cannot read blocks (" + e.getMessage() + ")");
                             current = null;
                         }
                         return;
@@ -689,16 +734,11 @@ public final class TestPlayer implements Bot {
         return Set.copyOf(visited);
     }
 
-    @Override
-    public synchronized List<Screen> views() {
-        return List.copyOf(views);
-    }
-
     /** Entities within this many blocks of the eye are in a view, at most {@link #VIEW_ENTITIES} of them. */
     static final double VIEW_REACH = 48;
     static final int VIEW_ENTITIES = 64;
 
-    /** The view action: what is on screen now, kept for the core to render; its summary is the step's result. */
+    /** The view action: what is on screen now, for the core to render. */
     synchronized Screen screen() {
         double eyeY = body.y + 1.62;
         // What this client was sent, so packet-only NPCs and holograms show too; the player itself is left out.
@@ -710,10 +750,8 @@ public final class TestPlayer implements Bot {
                 .map(e -> new Screen.Entity(e.getKey().type(), e.getKey().name(), e.getKey().x(), e.getKey().y(),
                         e.getKey().z()))
                 .toList();
-        Screen shot = hud.screen(view == null ? null : view.world(), body.x, eyeY, body.z, yaw, pitch,
+        return hud.screen(view == null ? null : view.world(), body.x, eyeY, body.z, yaw, pitch,
                 inventory.hotbar(), inventory.held(), near);
-        views.add(shot);
-        return shot;
     }
 
     @Override
@@ -751,7 +789,7 @@ public final class TestPlayer implements Bot {
     }
 
     /** A route from the block the player stands in to {@code to}, from the core's planner. */
-    List<int[]> plan(io.github.imnotstable.msc.protocol.world.BlockPos to) throws Exception {
+    List<int[]> plan(io.github.imnotstable.msc.protocol.world.BlockPos to, List<String> notes) throws Exception {
         if (planner == null) {
             throw new IllegalStateException("this test player has no route planner");
         }
@@ -764,7 +802,7 @@ public final class TestPlayer implements Bot {
             world = view.world();
             from = feet();
         }
-        return planner.route(world, from, to);
+        return planner.route(world, from, to, notes);
     }
 
     /** How many times the server has set the player's position. */
@@ -1080,7 +1118,7 @@ public final class TestPlayer implements Bot {
                 }
             }
             case ClientboundGameEventPacket p -> gameEvent(p);
-            case ClientboundSetTimePacket p -> gameTime = p.getGameTime();
+            case ClientboundSetTimePacket p -> worldAge = p.getGameTime();
             case ClientboundSetDefaultSpawnPositionPacket p -> worldSpawn = p.getGlobalPos().getX() + ","
                     + p.getGlobalPos().getY() + "," + p.getGlobalPos().getZ() + " " + p.getGlobalPos().getDimension().asString();
             case ClientboundRespawnPacket p -> {
@@ -1230,7 +1268,7 @@ public final class TestPlayer implements Bot {
                 double moved = Math.sqrt(Math.pow(nx - body.x, 2) + Math.pow(ny - body.y, 2) + Math.pow(nz - body.z, 2));
                 Script.Step step = current;
                 if (moved > TELEPORT && step != null && step.endsOnTeleport()) {
-                    step.finish(String.format("moved by server to %.2f,%.2f,%.2f (%.1f blocks)", nx, ny, nz, moved));
+                    step.fail(String.format("moved by server to %.2f,%.2f,%.2f (%.1f blocks)", nx, ny, nz, moved));
                     current = null;
                 }
                 teleported = moved > TELEPORT;
@@ -1284,7 +1322,7 @@ public final class TestPlayer implements Bot {
     private Life.Transition on(Life.Input input, String stopped) {
         Life.Transition t = act(life.on(input));
         if (t.has(Life.Action.END_STEP) && stopped != null && current != null) {
-            current.finish(stopped);
+            current.fail(stopped);
             current = null;
         }
         return t;

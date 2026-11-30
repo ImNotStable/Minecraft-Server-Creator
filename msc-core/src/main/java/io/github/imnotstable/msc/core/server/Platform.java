@@ -163,6 +163,15 @@ public enum Platform {
         };
     }
 
+    /**
+     * True when the platform's msc agent serves the saved pack ({@code msc-pack/}) itself when the server starts
+     * without MSC (ADR 0076). Minestom's agent serves it itself, while proxies have no agent and other servers read
+     * {@code server.properties} ({@link #readsPackProperties()}).
+     */
+    public boolean servesSavedPack() {
+        return this == MINESTOM;
+    }
+
     /** True when the server is Mojang's and so needs an accepted {@code eula.txt}. */
     public boolean needsEula() {
         return eula;

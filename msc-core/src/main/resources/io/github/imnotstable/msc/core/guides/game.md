@@ -39,7 +39,7 @@ DECLARE OBJECTIVES FIRST
   - region x,y,z x,y,z [world]: the bot stood in that box during the run (the finish of a parkour course, the boss arena, the shop).
   - block x,y,z id[props] [world]: a block is in that state after the run (lever[powered=true], a door opened, an altar lit).
   - item id: the bot carries the item after the run (the key, the quest reward).
-  - score objective holder >=N (or <=, =, >, <): a scoreboard value after the run; holder @bot is the test player (wins, coins, round reached).
+  - score objective holder >=N (or <=, =, >, <): a scoreboard value after the run (Minestom has no scoreboard command: use seen there); holder @bot is the test player (wins, coins, round reached).
   - seen title|subtitle|chat|actionbar|sidebar|bossbar "text": the bot was shown that text there during the run (part of it, case-sensitive, colour codes ignored). Declare what the player is shown when they win or progress, in your game's words; it needs no scoreboard, works on Minestom and is never met before a run, so it needs no reset.
   - Start a check with a bot's name when one player must do it: "red wins: Ann: score wins @bot >=1". Without a name any bot of the run counts.
 - Cover the whole loop: the first goal, each stage or level, the win, and the reward. A game with stages gets an objective per stage.
@@ -50,9 +50,10 @@ PLAY IT
 - A game for several players: up to 8 bots stay joined; "Ann: walk 10,1,5" and "Bob: attack Ann" run in order, one bot at a time (nothing happens at once: a waiting bot stands frozen, so a PvP timing result may be the test, not your game), and join= adds bots.
 - Earn each objective as a player would. A tp straight into the finish proves nothing: the walk check still reports a region no walkable path reaches from spawn.
 - Use until, not wait, for anything on a timer: "until title Round 1" ends when it shows and, if it never does, says what the screen showed.
-- Use server_command "tick sprint 600" to skip waits, server_wait instead of polling, world_entities to see mobs and items.
+- server_wait, not polling; world_entities shows mobs and items; server_command "tick sprint 600" skips waits (not on Minestom).
 
 KEEP IT PLAYED THROUGH
+- Save a passing playthrough with player_test save=<name>. Use the same project= as dev_cycle, which replays it after deploy and restart.
 - Every dev_cycle is a code change: it reopens every reached objective, and msc_status and dev_cycle list the open ones until a bot reaches them again. Replay after the last change, not before it.
 - "no walkable path from spawn": a gap wider than a sprint jump, a drop that hurts, a wall or a door the route cannot open. Fix the level (or give the player the way you meant: a ladder, a bridge, a button that opens the door), then play again.
 - A jump the bot misses is hard for players too: widen it or say how in the game.

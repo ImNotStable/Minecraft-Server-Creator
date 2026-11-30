@@ -14,6 +14,7 @@ import io.github.imnotstable.msc.core.server.PidFile;
 import io.github.imnotstable.msc.core.server.PidFileAccess;
 import io.github.imnotstable.msc.core.server.Platform;
 import io.github.imnotstable.msc.core.tools.LifecycleToolsAccess;
+import io.github.imnotstable.msc.core.tools.PlayerToolsAccess;
 import io.github.imnotstable.msc.core.tools.StepsAccess;
 import io.github.imnotstable.msc.process.rcon.FakeRconServer;
 import java.net.InetSocketAddress;
@@ -21,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -379,6 +381,48 @@ class LifecycleToolsTest {
         String result = h.ok("server_start", "timeoutSeconds", 30);
         assertThat(result).startsWith("server exited during startup after ")
                 .contains("12:00:01 ERROR Failed to start the minecraft server").doesNotContain("Starting minecraft");
+    }
+
+    @Test
+    void devCycleReplaysEachSavedFileAfterRestartAndShowsItsFirstFailure() throws Exception {
+        Path folder = Files.createDirectory(project.resolve("playtests"));
+        Files.writeString(folder.resolve("lanterns.txt"), "jump\ngoto 10,64,3\ngoto 11,64,3\n");
+        Files.writeString(folder.resolve("spawn.txt"), "wait 1\n");
+        Files.writeString(folder.resolve("notes.md"), "Skip this file.");
+        List<String> ran = new ArrayList<>();
+        PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, ran, "fell: landed at y=58.0"));
+
+        String first = h.ok("dev_cycle", "project", "demo");
+        assertThat(first).contains("agent connected");
+        assertThat(first.lines().filter(line -> line.startsWith("playtest ")).toList())
+                .hasSize(2).satisfies(lines -> {
+                    assertThat(lines.getFirst()).isEqualTo("playtest lanterns: step 2 \"goto 10,64,3\": fell: landed at y=58.0");
+                    assertThat(lines.getLast()).matches("playtest spawn: ok \\(1 step, [0-9.]+s\\)");
+                });
+        assertThat(ran).containsExactly("MscTester: jump", "MscTester: goto 10,64,3", "MscTester: goto 11,64,3",
+                "MscTester: wait 1");
+        assertThat(h.core.players().joined()).isFalse();
+
+        ran.clear();
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged").doesNotContain("playtest ");
+        Files.writeString(project.resolve("version.txt"), "2.0");
+        assertThat(h.ok("dev_cycle", "project", "demo", "playtests", false)).contains("server ready")
+                .doesNotContain("playtest ");
+        assertThat(ran).isEmpty();
+    }
+
+    @Test
+    void devCycleReplayReachesAnObjectiveReopenedByTheBuild() {
+        PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+        h.ok("server_start", "timeoutSeconds", 30);
+        h.ok("msc_status", "objectives", "spawn greeting: seen title \"Spawn ready\"");
+        assertThat(h.ok("player_test", "project", "demo", "save", "spawn", "actions", "wait 1", "leave", true))
+                .contains("objectives reached: spawn greeting");
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("playtest spawn: ok")
+                .doesNotContain("game objectives not played through");
+        assertThat(h.ok("msc_status", "builds", true)).contains("spawn greeting (seen title \"Spawn ready\"): reached")
+                .doesNotContain("before the last code change");
     }
 
     @Test
@@ -1018,6 +1062,28 @@ class LifecycleToolsTest {
         }
     }
 
+    /** #59: a structure written since the server started is not in the map it holds, though the jar is unchanged. */
+    @Test
+    void devCycleRestartsOnAnUnchangedJarWhenAStructureChanged() throws Exception {
+        h.ok("dev_cycle", "project", "demo");
+        awaitLogLine("Done (");
+        long logMark = h.core.server().log().mark();
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged");
+
+        Files.writeString(project.resolve("arena.schem"), "map");
+        Files.createDirectories(project.resolve("build"));
+        Files.writeString(project.resolve("build/ignored.schem"), "build output");
+        String third = h.ok("dev_cycle", "project", "demo");
+        assertThat(third).contains("restarted: structures changed (demo/arena.schem)").doesNotContain("jar unchanged",
+                "ignored.schem").contains("server ready");
+        assertThat(h.core.server().log().mark()).isGreaterThan(logMark);
+
+        // Written before this start: nothing changed since, so the server is kept again.
+        awaitLogLine("Done (");
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged").doesNotContain("structures changed");
+        h.ok("server_stop");
+    }
+
     @Test
     void devCycleTimesEachPhaseAndKeepsTheServerWhenTheJarIsUnchanged() throws Exception {
         String first = h.ok("dev_cycle", "project", "demo");
@@ -1568,7 +1634,7 @@ class LifecycleToolsTest {
         // detached" and server_command typed into the console, while the world tools said "the server is stopping".
         java.util.Map<String, Object[]> table = new java.util.LinkedHashMap<>();
         table.put("world_slice", new Object[] {"region", "0,60,0 1,60,1"});
-        table.put("world_heightmap", new Object[] {"area", "0,0 1,1"});
+        table.put("world_heightmap", new Object[] {"region", "0,0 1,1"});
         table.put("world_render", new Object[] {"region", "0,60,0 1,60,1"});
         table.put("world_tour", new Object[] {"region", "0,60,0 1,60,1", "stops", 1});
         table.put("world_summary", new Object[] {"region", "0,60,0 1,61,1"});

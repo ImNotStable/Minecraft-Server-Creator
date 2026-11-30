@@ -160,7 +160,7 @@ abstract class StdlibApiIndex : DefaultTask() {
         fun member(out: StringBuilder, d: String, doc: String, constant: Boolean = false) {
             var sig = d.replace(Regex("""@\w+(\([^)]*\))?\s*"""), "")
                 .replace(Regex("""\b(public|final|default|synchronized|abstract)\s+"""), "")
-                .replace(Regex("""\s+throws\s+[\w.,\s]+$"""), "").trim()
+                .trim()
             if (sig.startsWith("record ") || sig.startsWith("class ") || sig.startsWith("interface ")) {
                 return
             }

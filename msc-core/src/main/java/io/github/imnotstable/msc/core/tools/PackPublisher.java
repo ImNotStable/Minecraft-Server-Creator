@@ -64,7 +64,7 @@ public final class PackPublisher {
      * offer that ends with the session.
      */
     public record Published(ResourcePack.Built built, boolean outlives, String trouble, Offer offer,
-                            Ops.PackResult sent) {
+                            Ops.PackResult sent, boolean savedPack) {
         /** True when {@code server.properties} offers the build now. */
         public boolean offered() {
             return offer == Offer.OFFERED;
@@ -87,7 +87,8 @@ public final class PackPublisher {
 
         /**
          * server_detach's line on a restart outside MSC, or null: the offer only when the standalone host serves it
-         * past the session; on a platform that does not read the file, that it is not offered there.
+         * past the session; on a platform that does not read the file, that it is not offered there, or that the msc
+         * agent serves the saved pack itself.
          */
         String restart(Platform platform) {
             if (!outlives) {
@@ -95,6 +96,10 @@ public final class PackPublisher {
             }
             if (offered()) {
                 return ServerPropertiesFile.NAME + " now offers the pack too, so a restart outside MSC keeps it.";
+            }
+            if (platform.servesSavedPack() && savedPack) {
+                return "the msc agent serves the saved pack (run/msc-pack) itself when the server starts without MSC, "
+                        + "so a restart outside MSC keeps it, while the server runs from that folder.";
             }
             return platform.readsPackProperties() ? null : platform.displayName() + " does not read the pack from "
                     + ServerPropertiesFile.NAME + ", so a restart outside MSC does not offer it.";
@@ -156,14 +161,16 @@ public final class PackPublisher {
      * Keep a copy of the pack beside the server, which its msc agent serves when the server is started without MSC
      * (ADR 0076), with the address players reach. Best effort: without it only a server started by hand lacks the pack.
      */
-    private void savePack(ResourcePack.Built built) {
+    private boolean savePack(ResourcePack.Built built) {
         Path dir = properties.toAbsolutePath().getParent().resolve(SAVED_PACK);
         try {
             Files.createDirectories(dir);
             Files.copy(built.zip(), dir.resolve("pack.zip"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             Files.writeString(dir.resolve("host"), java.net.URI.create(built.url()).getHost() + "\n");
+            return true;
         } catch (IOException | RuntimeException e) {
             // A server started by MSC is served by MSC; only one started by hand misses the pack.
+            return false;
         }
     }
 
@@ -174,8 +181,9 @@ public final class PackPublisher {
     Published publish(Steps steps, Send send, Boolean required) throws IOException, InterruptedException {
         ResourcePack.Serving serving = step(steps, SERVE, pack::serve);
         ResourcePack.Built built = serving.built();
+        boolean saved = false;
         if (built != null) {
-            savePack(built);
+            saved = savePack(built);
         }
         Platform platform = server.platform();
         ResourcePack.Applied applied = pack.applied();
@@ -211,7 +219,7 @@ public final class PackPublisher {
             });
         }
         prune();
-        return new Published(built, serving.outlives(), serving.trouble(), offer, sent);
+        return new Published(built, serving.outlives(), serving.trouble(), offer, sent, saved);
     }
 
     /**

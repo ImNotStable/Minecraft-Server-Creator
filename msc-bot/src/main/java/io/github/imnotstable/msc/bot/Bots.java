@@ -44,6 +44,11 @@ public final class Bots {
         lines.forEach(Script::parse);
     }
 
+    /** Whether a script line requests a view. Call after validating the script. */
+    public static boolean isView(String line) {
+        return Script.operation(line.strip()).equals("view");
+    }
+
     /**
      * Ask the server which version it runs, then join with the matching client.
      *
@@ -152,7 +157,9 @@ public final class Bots {
      * the core, and so does everything else (Netty, Adventure, msc-protocol).
      */
     static final class ChildFirst extends URLClassLoader {
-        private static final Set<String> SHARED = Set.of(Bot.class.getName(), BlockSource.class.getName(),
+        private static final Set<String> SHARED = Set.of(Bot.class.getName(),
+                Bot.StepResult.class.getName(), Bot.StepListener.class.getName(), Bot.TurnReport.class.getName(),
+                Bot.Status.class.getName(), Bot.Timing.class.getName(), BlockSource.class.getName(),
                 RoutePlanner.class.getName(), WorldLocator.class.getName(), Screen.class.getName(),
                 Screen.Bar.class.getName(), Screen.Row.class.getName(), Screen.Entity.class.getName());
 

@@ -62,6 +62,11 @@ final class Wire {
         protocol.setOutboundState(ProtocolState.LOGIN);
     }
 
+    static Bot.TurnReport turnReport() throws InterruptedException {
+        Bot player = new Wire().player;
+        return player.runTurn(List.of(), null, ignored -> {}, () -> -1);
+    }
+
     /** The part of a session ClientListener uses: sending, switching state, the protocol and its flags. */
     private Object session(Object proxy, Method method, Object[] args) {
         return switch (method.getName()) {

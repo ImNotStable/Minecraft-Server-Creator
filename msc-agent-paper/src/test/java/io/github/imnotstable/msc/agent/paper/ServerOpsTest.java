@@ -67,6 +67,7 @@ class ServerOpsTest {
         assertThat(info.worlds()).contains("world");
         assertThat(info.onlinePlayers()).isEqualTo(1);
         assertThat(info.tps()).isEqualTo(20.0);
+        assertThat(info.worldAge()).isGreaterThanOrEqualTo(0);
     }
 
     @Test

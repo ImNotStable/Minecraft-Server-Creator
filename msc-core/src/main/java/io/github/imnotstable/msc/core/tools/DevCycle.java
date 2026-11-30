@@ -15,14 +15,18 @@ import io.github.imnotstable.msc.templates.Templates;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.function.BiPredicate;
@@ -42,15 +46,17 @@ final class DevCycle {
     private final ServerRun run;
     private final BuildWarmup warmup;
     private final BackgroundWork background;
+    private final PlayerTools players;
 
     DevCycle(CoreConfig config, ServerManager server, ProjectBuilder builder, ServerRun run, BuildWarmup warmup,
-             BackgroundWork background) {
+             BackgroundWork background, PlayerTools players) {
         this.config = config;
         this.server = server;
         this.builder = builder;
         this.run = run;
         this.warmup = warmup;
         this.background = background;
+        this.players = players;
     }
 
     /** Phase timings, shown on one line at the end so a slow phase is easy to spot. */
@@ -78,6 +84,7 @@ final class DevCycle {
         // Checked first: the deploy would replace the jars under another live session's server (ADR 0037).
         server.checkNoOtherSession();
         boolean restart = args.bool("restart", true);
+        boolean playtests = args.bool("playtests", true);
         Timings time = new Timings();
         checkServed(project);
         Platform platform = platform(project);
@@ -125,7 +132,21 @@ final class DevCycle {
         // One budget (#473): the time line is kept last, the test output and the startup log share what is left.
         String results = checked.ok() ? null : testResults(project, checkStarted);
         boolean started = restart && !server.log().since(logMark).isEmpty();
-        return out.add(rest.parts()).text(maxChars, time.line(), hint(maxChars, results, started));
+        out.add(rest.parts());
+        if (rest.restarted() && playtests) {
+            replayPlaytests(project, out);
+        }
+        return out.text(maxChars, time.line(), hint(maxChars, results, started));
+    }
+
+    private void replayPlaytests(Path project, Budget.Parts out) throws InterruptedException {
+        try {
+            for (Path file : Playtest.files(project)) {
+                out.add("\n" + players.runSaved(file));
+            }
+        } catch (IOException | ToolException e) {
+            out.add("\nplaytests: " + Steps.reason(e));
+        }
     }
 
     /**
@@ -317,7 +338,11 @@ final class DevCycle {
         StringBuilder out = new StringBuilder(unreadable == null ? "" : unreadable + "\n");
         // Whether or not this call restarts: a jar the running server already loaded is kept, not copied again with a
         // new time that makes the next dev_cycle restart for nothing, and a changed pack is still sent (#681).
-        if (wasRunning && loaded(build.jar(), target)
+        boolean jarLoaded = wasRunning && loaded(build.jar(), target);
+        // What the game loads at run time besides the jar: a structure written since the server started is not in the
+        // map it holds, so the server restarts although the jar is unchanged (#59).
+        List<String> structures = jarLoaded ? changedStructures(config.workspace(), server.startedAt()) : List.of();
+        if (jarLoaded && structures.isEmpty()
                 && (build.libs() == null || mirror(build.libs(), libs, server(), true) == 0)) {
             try {
                 ScanFolders.sweep(server(), ScanFolders.all(server()));
@@ -371,6 +396,10 @@ final class DevCycle {
             out.append(lost).append('\n');
         }
         out.append("build ok in ").append(LogText.seconds(build.millis()));
+        if (!structures.isEmpty()) {
+            out.append(restart ? ", restarted: structures changed (" : ", structures changed (")
+                    .append(String.join(", ", structures)).append(')');
+        }
         if (stopping) {
             t = System.nanoTime();
             steps.run(STOP, () -> run.end(true, false).own());
@@ -427,25 +456,26 @@ final class DevCycle {
         }
         if (!restart) {
             return new Deployed(new Budget.Parts().add(out.append(wasRunning
-                    ? "; server still running the old jar until restarted" + run.packIfChanged() : "").toString()), true);
+                    ? "; server still running the old jar until restarted" + run.packIfChanged() : "").toString()), true, false);
         }
         if (server.serverJar() == null && config.serverCommand() == null) {
             return new Deployed(new Budget.Parts().add(
                     out.append("\nserver not set up, so nothing was started. Run server_setup, then ")
-                            .append(WorkspaceProjects.devCycle(config, project)).append(".").toString()), true);
+                            .append(WorkspaceProjects.devCycle(config, project)).append(".").toString()), true, false);
         }
         ServerRun.Report report = run.startAndReport(steps, false, 180);
         time.add("start", report.result().millis());
         if (report.result().agentMillis() >= 0) {
             time.add("agent", report.result().agentMillis());
         }
-        return new Deployed(new Budget.Parts().add(out.append('\n').toString()).add(report.parts()), true);
+        return new Deployed(new Budget.Parts().add(out.append('\n').toString()).add(report.parts()),
+                true, report.result().ready());
     }
 
     /** What the deploy step says, and whether it deployed the built jar (not when there was none or it was unchanged). */
-    private record Deployed(Budget.Parts parts, boolean deployed) {
+    private record Deployed(Budget.Parts parts, boolean deployed, boolean restarted) {
         static Deployed not(Budget.Parts parts) {
-            return new Deployed(parts, false);
+            return new Deployed(parts, false, false);
         }
     }
 
@@ -475,6 +505,52 @@ final class DevCycle {
     /** Ignoring case, as Windows and macOS file names do: {@code MSC-Agent-Paper.jar} is the agent jar there too. */
     static boolean isAgentJar(Platform platform, String fileName) {
         return fileName.equalsIgnoreCase(platform.agentJar());
+    }
+
+    /**
+     * The {@code .schem} files under {@code root} (build output and tool folders left out) written after {@code since},
+     * as paths relative to it, at most five named: structure_save writes one anywhere in the workspace.
+     */
+    static List<String> changedStructures(Path root, Instant since) throws IOException {
+        if (since == null || !Files.isDirectory(root)) {
+            return List.of();
+        }
+        List<String> found = new ArrayList<>();
+        // An unreadable folder (locked world file, Windows permissions) counts as unchanged, not as a failed dev_cycle.
+        Files.walkFileTree(root, Set.of(), 8, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult visitFile(Path f, BasicFileAttributes attrs) {
+                if (f.getFileName().toString().endsWith(".schem") && attrs.isRegularFile()
+                        && !skipped(root.relativize(f)) && newer(f, since)) {
+                    found.add(root.relativize(f).toString().replace('\\', '/'));
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFileFailed(Path f, IOException e) {
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        return found.stream().sorted().limit(5).toList();
+    }
+
+    private static boolean skipped(Path relative) {
+        for (Path part : relative) {
+            String name = part.toString();
+            if (name.equals("build") || name.equals(".gradle") || name.equals(".git")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean newer(Path file, Instant since) {
+        try {
+            return Files.getLastModifiedTime(file).toInstant().isAfter(since);
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /**

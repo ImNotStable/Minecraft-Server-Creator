@@ -105,10 +105,11 @@ public final class WorldTools {
                 args -> world.slice(Coords.region(world.world(args.str("world", null)), args.str("region")),
                         args.bool("states", false), args.bool("data", false), Budget.of(args)));
         registry.add("world_heightmap", "Surface height per column, as a compact grid.",
-                Schema.of().req("area", "string", "Corners: \"x1,z1 x2,z2\"").opt("world", "string", WORLD)
+                Schema.of().req("region", "string", "Corners: 2D or 3D (y ignored)")
+                        .opt("world", "string", WORLD)
                         .range("step", 1, 16, "One cell per step x step columns, the highest. Default 1")
                         .maxChars(),
-                args -> world.heightmap(Coords.area(world.world(args.str("world", null)), args.str("area")),
+                args -> world.heightmap(Coords.area(world.world(args.str("world", null)), args.str("region")),
                         args.integer("step", 1), Budget.of(args)));
         WorldRenderer renderer = renderer(config);
         registry.addImage("world_render",
@@ -140,7 +141,7 @@ public final class WorldTools {
                     String saved = steps.optional(SAVE_RENDER, () -> file[0] = saveRender(dir, r.png()));
                     String pruned = file[0] == null ? "" : steps.optional(PRUNE_RENDERS,
                             () -> pruneRenders(dir, file[0], KEPT_RENDERS));
-                    return new Tool.Output(r.caption() + (file[0] == null ? "" : "\nsaved: " + file[0]) + saved + pruned,
+                    return new Tool.Output(r.caption() + (file[0] == null ? "" : "\nsaved: " + config.workspace().relativize(file[0]).toString().replace('\\', '/')) + saved + pruned,
                             r.png(), r.estimatedTokens());
                 });
         registry.addImage("world_tour",
@@ -253,6 +254,7 @@ public final class WorldTools {
                     BlockGrid grid = world.readWithData(region);
                     new Steps("structure_save").then(SAVE_STRUCTURE)
                             .run(SAVE_STRUCTURE, () -> OutputFile.write(file, to -> Schematic.save(grid, to)));
+                    world.markSaved(region);
                     return "saved " + region.sizeX() + "x" + region.sizeY() + "x" + region.sizeZ() + " to " + file
                             + " (" + Files.size(file) + " bytes)";
                 });

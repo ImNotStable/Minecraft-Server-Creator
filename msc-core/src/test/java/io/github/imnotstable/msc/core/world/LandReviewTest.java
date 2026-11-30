@@ -46,6 +46,19 @@ class LandReviewTest {
     }
 
     @Test
+    void theSpeckleFixNamesTheClashingPairAndOnePosition() {
+        StringBuilder text = new StringBuilder("legend: c=coarse_dirt v=gravel\ny=0\n");
+        for (int z = 0; z < 40; z++) {
+            for (int x = 0; x < 40; x++) {
+                text.append(x % 2 == 1 && z % 2 == 1 ? 'v' : 'c');
+            }
+            text.append('\n');
+        }
+        String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 0, 0)));
+        assertThat(review).contains("speckled ground:", "mostly gravel in coarse_dirt (399, e.g. 1,0,1)");
+    }
+
+    @Test
     void noiseTerrainWithAWindingPathPasses() throws Exception {
         List<Step> steps = new BuildScript("world", null).parse("""
                 terrain 0,0,0 63,24,63 stone top=grass_block under=dirt edge=0 seed=3

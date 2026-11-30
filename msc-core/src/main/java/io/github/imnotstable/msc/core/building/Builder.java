@@ -86,7 +86,8 @@ public final class Builder {
                     : check(world.run(), canvas, used) == null ? "block names: all valid" : null;
             return "dry run, nothing placed: " + canvas.placed() + " blocks in " + Coords.show(used) + " size "
                     + used.sizeX() + "x" + used.sizeY() + "x" + used.sizeZ() + "\n" + counts(canvas.counts()) + "\n"
-                    + check + (commands.isEmpty() ? "" : "\nthen " + commands.size() + " command"
+                    + check + (canvas.notes().isEmpty() ? "" : "\nwould touch detail blocks:\n" + String.join("\n", canvas.notes()))
+                    + (commands.isEmpty() ? "" : "\nthen " + commands.size() + " command"
                     + (commands.size() == 1 ? "" : "s"));
         }
         // From the first read of the world (replace=, copy) to the new id, no other edit is written or undone, so the
@@ -111,8 +112,15 @@ public final class Builder {
         Region grown = Region.of(bounds.world(), bounds.min().x() - 1, bounds.min().y(), bounds.min().z() - 1,
                 bounds.max().x() + 1, bounds.max().y() + 1, bounds.max().z() + 1);
         Canvas canvas = new Canvas(grown, reader);
+        int number = 0;
         for (Step s : steps) {
+            number++;
+            DetailHits hits = DetailHits.reshapes(s) ? DetailHits.take(canvas, s, number) : null;
             s.draw(canvas);
+            String line = hits == null ? null : hits.report(canvas);
+            if (line != null) {
+                canvas.note(line);
+            }
         }
         Joins.apply(canvas);
         BlockRules.requireWater(canvas);
@@ -172,9 +180,29 @@ public final class Builder {
         // One kind of block, or nothing left unchanged: the extra numbers say nothing new.
         return "edit " + id + ": " + changed + " blocks changed"
                 + (changed == canvas.placed() ? "" : " (" + canvas.placed() + " placed)") + ", region "
-                + Coords.show(used) + (canvas.counts().size() > 1 ? "\n" + counts : "") + ran
-                + (backup.isEmpty() ? "" : "\n" + backup) + drops
+                + Coords.show(used) + (canvas.counts().size() > 1 ? "\n" + counts : "")
+                + landLines(steps) + ran + (backup.isEmpty() ? "" : "\n" + backup) + drops
                 + (world.reviews().count().isEmpty() ? "" : "\n" + world.reviews().count());
+    }
+
+    /** One measured line per terrain step: where its land's top ended up (the box's top is not the land's top). */
+    private static String landLines(List<Step> steps) {
+        StringBuilder out = new StringBuilder();
+        for (Step s : steps) {
+            if (s instanceof Step.Terrain t) {
+                out.append('\n').append(t.summary());
+            }
+        }
+        return out.toString();
+    }
+
+    /** One line per reshaping step that removed or moved fittings, each ending with how to limit it. */
+    private static String fittings(Canvas canvas, String tail) {
+        StringBuilder out = new StringBuilder();
+        for (String line : canvas.notes()) {
+            out.append('\n').append(line).append(". Limit it with replace=<the materials to age>;").append(tail);
+        }
+        return out.toString();
     }
 
     private static final Pattern KILLED = Pattern.compile("Killed (\\d+) entities");

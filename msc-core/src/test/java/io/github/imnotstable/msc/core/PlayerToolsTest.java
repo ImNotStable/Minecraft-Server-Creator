@@ -17,8 +17,110 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class PlayerToolsTest {
+    private static final String OBJECTIVES_NUDGE = "no game objectives declared: msc_status objectives=\"name: check\" "
+            + "lets each run and dev_cycle say what a bot has reached (guide=game)";
     @TempDir
     Path workspace;
+
+    @Test
+    void savesPassingActionsAsSentAndReplaysEdits() throws Exception {
+        Path project = Files.createDirectory(workspace.resolve("arena"));
+        Path saved = project.resolve("playtests/lanterns.txt");
+        List<String> ran = new ArrayList<>();
+        List<String> sent = List.of("  Ann: wait 1  ", "Bob: jump", "Ann: wait 2");
+        try (CoreHarness h = new CoreHarness(workspace).withAgent()) {
+            PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, ran));
+            assertThat(h.ok("player_test", "project", "arena", "save", "lanterns", "actions", sent))
+                    .contains("saved: playtests/lanterns.txt").endsWith(OBJECTIVES_NUDGE);
+            assertThat(Files.readAllLines(saved)).containsExactlyElementsOf(sent);
+            assertThat(ran).containsExactly("Ann: wait 1", "Bob: jump", "Ann: wait 2");
+
+            ran.clear();
+            Files.writeString(saved, "Bob: wait 3\nAnn: jump\n");
+            assertThat(h.ok("player_test", "project", "arena", "replay", "lanterns", "leave", true))
+                    .doesNotContain(OBJECTIVES_NUDGE);
+            assertThat(ran).containsExactly("Bob: wait 3", "Ann: jump");
+            assertThat(h.core.players().joined()).isFalse();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"fell: landed at y=58.0", "timed out after 60s", "error: no block view", "the target left"},
+            delimiter = '|')
+    void aFailedRunKeepsTheLastPassingFile(String failure) throws Exception {
+        Path folder = Files.createDirectory(workspace.resolve("playtests"));
+        Path saved = Files.writeString(folder.resolve("lanterns.txt"), "wait 1\n");
+        try (CoreHarness h = new CoreHarness(workspace).withAgent()) {
+            PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>(), failure));
+            assertThat(h.ok("player_test", "save", "lanterns", "actions", List.of("jump", "goto 10,64,3")))
+                    .contains("playtest not saved: step 2 \"goto 10,64,3\": " + failure)
+                    .doesNotContain(OBJECTIVES_NUDGE);
+            assertThat(Files.readAllLines(saved)).containsExactly("wait 1");
+            assertThat(h.error("player_test", "save", "new", "actions", List.of("jmup")))
+                    .contains("playtest not saved", "unknown action");
+            assertThat(folder.resolve("new.txt")).doesNotExist();
+        }
+    }
+
+    @Test
+    void captionsThreeViewsAcrossBotTurns() throws Exception {
+        try (CoreHarness h = new CoreHarness(workspace).withAgent()) {
+            PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+            Path folder = Files.createDirectory(workspace.resolve("playtests"));
+            Files.writeString(folder.resolve("views.txt"), "Ann: wait 1\nAnn: view\nBob: view\nAnn: VIEW\n");
+            var result = h.call("player_test", "replay", "views");
+            assertThat(result.ok()).as(result.text()).isTrue();
+            assertThat(result.images()).hasSize(3);
+            assertThat(result.text()).containsSubsequence("approximate client screen",
+                    "view 1 (step 2, at 1.5,65.6,3.1, yaw 20)",
+                    "view 2 (step 3, at 1.5,65.6,3.1, yaw 20)",
+                    "view 3 (step 4, at 2.5,65.6,3.1, yaw 20)")
+                    .contains("blocks as at this step").doesNotContain("not returned")
+                    .endsWith(OBJECTIVES_NUDGE);
+        }
+    }
+
+    @Test
+    void keepsTheFirstThreeAndLastViewInALongPlaythrough() throws Exception {
+        try (CoreHarness h = new CoreHarness(workspace).withAgent()) {
+            PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+            var result = h.call("player_test", "actions", List.of("view", "view", "view", "view", "view", "view", "wait 1"));
+            assertThat(result.ok()).as(result.text()).isTrue();
+            assertThat(result.images()).hasSize(4);
+            assertThat(result.text()).containsSubsequence("view 1 (step 1,", "view 2 (step 2,", "view 3 (step 3,",
+                    "view 6 (step 6,", "views 4-5 not returned: at most 4 per call")
+                    .doesNotContain("view 4 (step", "view 5 (step");
+        }
+    }
+
+    @Test
+    void nudgesOnlyOncePerWorkspaceSession() throws Exception {
+        try (CoreHarness h = new CoreHarness(workspace).withAgent()) {
+            PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+            assertThat(h.ok("player_test", "actions", List.of("wait 1"))).endsWith(OBJECTIVES_NUDGE);
+            assertThat(h.ok("player_test", "actions", List.of("wait 1"))).doesNotContain(OBJECTIVES_NUDGE);
+        }
+    }
+
+    @Test
+    void doesNotNudgeWhenAnObjectiveIsDeclared() throws Exception {
+        try (CoreHarness h = new CoreHarness(workspace).withAgent()) {
+            PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+            h.ok("msc_status", "objectives", "spawn greeting: seen title \"Spawn ready\"");
+            assertThat(h.ok("player_test", "actions", List.of("wait 1")))
+                    .contains("objectives reached: spawn greeting").doesNotContain(OBJECTIVES_NUDGE);
+        }
+    }
+
+    @Test
+    void aKickedRunDoesNotConsumeTheNudge() throws Exception {
+        try (CoreHarness h = new CoreHarness(workspace).withAgent()) {
+            PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+            assertThat(h.error("player_test", "actions", List.of("say kick")))
+                    .contains("was kicked").doesNotContain(OBJECTIVES_NUDGE);
+            assertThat(h.ok("player_test", "actions", List.of("wait 1"))).endsWith(OBJECTIVES_NUDGE);
+        }
+    }
 
     @Test
     void needsARunningServer() throws Exception {

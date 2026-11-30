@@ -32,6 +32,42 @@ class TextureReviewTest {
     }
 
     @Test
+    void diagonalLineArtIsNotFlaggedAsSpeckle() {
+        Texture key = PaletteText.parse(
+                List.of("o=#4a3210", "y=#e8b84a", "l=#ffe9a0", "d=#a8741f"),
+                List.of(
+                        "................",
+                        "..oooo..........",
+                        ".oyllyo.........",
+                        "oyl..dyo........",
+                        "oyl..dyo........",
+                        ".oyyyyo.........",
+                        "..ooyyoo........",
+                        "....oylo........",
+                        ".....oylo.......",
+                        "......oylo......",
+                        ".......oylo.....",
+                        "........oyyo.oo.",
+                        ".........oyyoyyo",
+                        "..........oyyyo.",
+                        "...........ooyo.",
+                        "................"));
+        assertThat(names(key, false)).doesNotContain("speckle");
+
+        java.util.Random rnd = new java.util.Random(42);
+        Texture noiseItem = of(16, (x, y) -> 40 + 35 * rnd.nextInt(6));
+        assertThat(names(noiseItem, false)).contains("speckle");
+
+        Texture noiseBlock = of(16, (x, y) -> 40 + 35 * rnd.nextInt(6));
+        assertThat(names(noiseBlock, true)).contains("speckle");
+
+        // seed 2: ~28% of pixels sit in a diagonal run at length 3 (passes), ~34% at length 4 (flagged), so lowering STROKE_RUN fails this
+        java.util.Random rnd4 = new java.util.Random(2);
+        Texture fourTone = of(16, (x, y) -> 40 + 60 * rnd4.nextInt(4));
+        assertThat(names(fourTone, false)).contains("speckle");
+    }
+
+    @Test
     void flatFillAndLowContrast() {
         Texture flat = of(16, (x, y) -> x == 3 && y < 4 ? 90 : 128);
         assertThat(names(flat, false)).contains("flat fill").doesNotContain("low contrast");

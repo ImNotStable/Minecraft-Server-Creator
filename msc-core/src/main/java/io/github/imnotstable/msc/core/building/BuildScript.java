@@ -1,5 +1,7 @@
 package io.github.imnotstable.msc.core.building;
 
+import static java.util.Map.entry;
+
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.core.world.BlockNames;
 import io.github.imnotstable.msc.core.world.Coords;
@@ -73,6 +75,53 @@ public final class BuildScript {
     private static final Set<String> FLAGS = Set.of("solid", "hollow", "outline", "walls");
     /** Steps that set facing, half and the like on their own blocks from where each lands. */
     private static final Set<String> SHAPING = Set.of("trim", "decorate", "weather");
+
+    // Named options read by the parse cases, including those available only with a flag or a particular block form.
+    // Shared options (replace, seed, repeat and step) are handled separately by the parser.
+    private static final List<Map.Entry<String, List<String>>> STEP_OPTIONS = List.of(
+            entry("fill", List.of("clump", "grade")),
+            entry("cylinder", List.of("r", "h", "inner", "thick", "clump", "grade")),
+            entry("ring", List.of("r", "h", "inner", "thick", "clump", "grade")),
+            entry("disc", List.of("r", "inner", "clump", "grade")),
+            entry("sphere", List.of("r", "thick", "rough", "clump", "grade")),
+            entry("dome", List.of("r", "thick", "rough", "clump", "grade")),
+            entry("line", List.of("w", "clump", "grade")),
+            entry("helix", List.of("r", "h", "turns", "w", "start", "clump", "grade")),
+            entry("bands", List.of("h", "jitter", "clump")),
+            entry("terrain", List.of("top", "under", "cliff", "bed", "noise", "ground", "water", "depth",
+                    "scale", "edge", "octaves", "steps", "clump", "grade")),
+            entry("path", List.of("w", "wander", "depth", "bed", "clump", "grade")),
+            entry("scatter", List.of("file", "on", "spacing", "chance", "sink", "clump", "grade")),
+            entry("trim", List.of("at", "level", "out", "clump", "grade")),
+            entry("decorate", List.of("tip", "on", "chance", "spacing", "length", "soil", "clump", "grade")),
+            entry("flora", List.of("chance", "soil", "clump", "grade")),
+            entry("smooth", List.of("radius", "strength")),
+            entry("erode", List.of("mode", "faces", "times")),
+            entry("blend", List.of("shape", "times")),
+            entry("paint", List.of("faces", "depth", "slope", "chance", "clump", "grade")),
+            entry("river", List.of("w", "wander", "depth", "bank", "slope", "water", "bed", "shore", "clump")),
+            entry("tunnel", List.of("r", "rough")),
+            entry("cave", List.of("density", "scale", "roof")),
+            entry("sign", List.of("text", "back", "color", "glow", "wax")),
+            entry("banner", List.of("patterns")),
+            entry("head", List.of("player", "texture", "skin")),
+            entry("book", List.of("title", "author", "pages")),
+            entry("container", List.of("items", "loot")),
+            entry("entity", List.of("data", "still", "yaw", "count")),
+            entry("frame", List.of("item", "facing", "fixed", "invisible", "turn", "glow", "data")),
+            entry("stand", List.of("head", "chest", "legs", "feet", "mainhand", "offhand", "arms", "small", "base", "yaw",
+                    "data", "invisible")),
+            entry("biome", List.of("only")),
+            entry("light", List.of("on", "level", "clump", "grade")),
+            entry("image", List.of("file", "plane", "palette", "w", "h", "dither")),
+            entry("weather", List.of("swap", "amount", "break", "chip")),
+            entry("structure", List.of("file", "rotate", "face", "anchor", "air")),
+            entry("copy", List.of("to", "rotate", "face", "anchor", "air")));
+
+    /** The step options the hint table lists per verb; a test checks each against its parse case. */
+    public static List<Map.Entry<String, List<String>>> stepOptions() {
+        return STEP_OPTIONS;
+    }
 
     /** Where structures come from: files in the workspace and the world itself. */
     public interface StructureFiles {
@@ -424,7 +473,7 @@ public final class BuildScript {
                 o.points(2);
                 o.flags(Set.of());
                 String faces = o.string("faces");
-                int[] slope = o.range("slope", new int[] {0, 90}, 0, 90);
+                int[] slope = o.range("slope", new int[] {0, 90}, 0, 90, "degrees", "steep cliffs are about 60-90");
                 yield new Step.Paint(new Region(world, p.points().get(0), p.points().get(1)), o.block(),
                         faces == null ? "top" : faces, o.integer("depth", 1, 1, 16), slope[0], slope[1],
                         o.integer("chance", 100, 1, 100), o.seed(), o.replace());
@@ -756,6 +805,7 @@ public final class BuildScript {
         private final Set<String> used = new java.util.HashSet<>(Set.of("replace", "seed"));
         /** A gradient was read before the step's box was known. */
         boolean unspanned;
+        private boolean hasBlockPattern;
 
         Options(Parts p) {
             this(p, null);
@@ -781,6 +831,10 @@ public final class BuildScript {
 
         /** {@code key=N} or {@code key=A-B}, as {min, max}. */
         int[] range(String key, int[] fallback, int min, int max) {
+            return range(key, fallback, min, max, null, null);
+        }
+
+        int[] range(String key, int[] fallback, int min, int max, String unit, String hint) {
             String v = string(key);
             if (v == null) {
                 return fallback;
@@ -790,7 +844,9 @@ public final class BuildScript {
                 int a = Integer.parseInt(ab[0].trim());
                 int b = ab.length == 2 ? Integer.parseInt(ab[1].trim()) : a;
                 if (a < min || b > max || a > b) {
-                    throw new ToolException(key + " must be N or A-B within " + min + " to " + max + ", got " + v);
+                    String prefix = unit == null ? key + " must be" : key + " is in " + unit + ":";
+                    String suffix = hint == null ? "" : " (" + hint + ")";
+                    throw new ToolException(prefix + " N or A-B within " + min + " to " + max + suffix + ", got " + v);
                 }
                 return new int[] {a, b};
             } catch (NumberFormatException e) {
@@ -888,6 +944,7 @@ public final class BuildScript {
         }
 
         BlockPattern block() {
+            hasBlockPattern = true;
             return chosen(spanned(BlockPattern.parse(requireBlock(), seed()).withClump(clump())));
         }
 
@@ -925,10 +982,43 @@ public final class BuildScript {
                     .filter(s -> !s.isEmpty()).toList();
         }
 
+        private String optionHint(String key) {
+            if (key.equals("step")) {
+                return " (use it with repeat=)";
+            }
+            List<String> verbs = STEP_OPTIONS.stream()
+                    .filter(entry -> entry.getValue().contains(key) && !entry.getKey().equals(p.verb()))
+                    .map(Map.Entry::getKey)
+                    .toList();
+            return switch (verbs.size()) {
+                case 0 -> "";
+                case 1 -> " (" + verbs.getFirst() + " takes it)";
+                default -> " (" + String.join(", ", verbs.subList(0, verbs.size() - 1))
+                        + " and " + verbs.getLast() + " take it)";
+            };
+        }
+
+        private String mixHint() {
+            String example = "deepslate_tiles:85,cracked_deepslate_tiles:15";
+            if (hasBlockPattern) {
+                return "; for a share of blocks, give a mix: B like " + example;
+            }
+            return switch (p.verb()) {
+                case "set" -> "; for a share of blocks, give a mix with fill: B like " + example;
+                case "bands" -> "; for a share of blocks, give a mix for a band, like 30=" + example;
+                case "river" -> "; for a share of blocks, give a mix for bed= or shore=, like bed=gravel:85,clay:15";
+                default -> "";
+            };
+        }
+
         void done() {
             for (String key : p.options().keySet()) {
                 if (!used.contains(key)) {
-                    throw new ToolException(p.verb() + " does not take " + key + "=");
+                    String message = p.verb() + " does not take " + key + "=" + optionHint(key);
+                    if (key.equals("chance")) {
+                        message += mixHint();
+                    }
+                    throw new ToolException(message);
                 }
             }
         }

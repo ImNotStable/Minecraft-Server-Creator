@@ -136,7 +136,7 @@ guides: build/LAND FIRST
 review: mostly land (100% of the blocks), so only the land is judged; review each build on its own region
 land: ground at one level 100% (y 0, aim under 80%), speckled ground 31% (aim under 10%)
 verdict: NOT DONE, 2 checks below the bar
-fix first: 1) flat land: 100% of the ground is at y 0; shape it with build_batch terrain (hills, ridges, valleys, water) or build in a world_create world, and let builds step with the slope; 2) speckled ground: 31% of the ground is a single block among clashing neighbours (snow on stone, magma in blackstone); lay ground in patches with soft edges (scatter clump=, terrain top=) and mix only near tones within a patch; then review this region again
+fix first: 1) flat land: 100% of the ground is at y 0; shape it with build_batch terrain (hills, ridges, valleys, water) or build in a world_create world, and let builds step with the slope; 2) speckled ground: 31% of the ground is a single block among clashing neighbours, mostly sand in grass_block (247, e.g. 11,0,0), grass_block in sand (244, e.g. 10,0,0); lay ground in patches with soft edges (scatter clump=, terrain top=) and mix only near tones within a patch; then review this region again
 guides: build/LAND FIRST
 === -7578914454982626526
 review: mostly land (100% of the blocks), so only the land is judged; review each build on its own region
