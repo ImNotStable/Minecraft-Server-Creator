@@ -69,7 +69,7 @@ class GuidesTest {
         for (String n : names) {
             assertThat(h.ok("msc_status", "guide", "build", "section", n)).startsWith(n).isSubstringOf(p2);
         }
-        int last = Integer.parseInt(p1.replaceAll("(?s).*\[page 1 of (\d+);.*", "$1"));
+        int last = Integer.parseInt(p1.replaceAll("(?s).*\\[page 1 of (\\d+);.*", "$1"));
         assertThat(h.ok("msc_status", "guide", "build", "page", last)).doesNotContain("[page ");
     }
 
