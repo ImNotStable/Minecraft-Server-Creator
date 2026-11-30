@@ -20,3 +20,4 @@ only adds what Claude Code gets from its plugins and hooks and you do not.
   repository. In a playtest folder register the launcher as `README.md` says ("Codex, Gemini CLI and other MCP
   clients"); for Antigravity put it in that folder's `.agents/plugins/msc/`.
 - End your report with one line: which of graphify, ponytail, Serena and msc you used, and which were unreachable.
+- **Builder handover.** Commit all work on the named branch and report the head SHA with a clean `git status`. See [ADR 0157](msc-docs/docs/adr/0157-builder-temps-hand-over-committed-branches.md).
