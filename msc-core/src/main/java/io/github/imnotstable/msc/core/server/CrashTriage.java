@@ -48,7 +48,7 @@ public final class CrashTriage {
     private static final Pattern SUPPRESSED = Pattern.compile("^\\s*Suppressed: .*");
     private static final Pattern UNCAUGHT = Pattern.compile("^Exception in thread \"[^\"]*\" (.*)$");
     private static final Pattern UNSUPPORTED_API = Pattern.compile("Unsupported API version (\\S+)");
-    private static final Pattern PORT = Pattern.compile("Starting (?:Minecraft )?server on \\S*:(\\d+)");
+    private static final Pattern PORT = Pattern.compile("(?:Starting (?:Minecraft )?server|Minestom listening) on \\S*:(\\d+)");
     private static final Pattern FATAL = Pattern.compile(
             "^(Exception in thread |Encountered an unexpected exception|Exception stopping the server|"
                     + "Failed to start the minecraft server|Crash report saved to|This crash report has been saved to|"
@@ -229,7 +229,7 @@ public final class CrashTriage {
     /**
      * {@link #triage(List, Path, Instant, Platform)}, where {@code holder} names what holds the server's port when the
      * server could not bind it: the fix for that holder when it is one of MSC's own pack hosts (#755), else null. It is
-     * asked once, with the port from the log's start line, else the one {@code server.properties} sets (25565 without).
+     * asked once if {@link #gamePort} can determine a port.
      */
     public static Result triage(List<String> lines, Path serverDir, Instant since, Platform platform,
                                 IntFunction<String> holder) {
@@ -261,7 +261,8 @@ public final class CrashTriage {
             if (!matched.isEmpty()) {
                 for (Finding f : matched) {
                     if (f.what().equals(PORT_IN_USE) && held == null) {
-                        held = new String[] {holder.apply(gamePort(port, serverDir))};
+                        Integer gamePort = gamePort(port, serverDir, platform);
+                        held = new String[] {gamePort == null ? null : holder.apply(gamePort)};
                     }
                     add(found, f.what().equals(PORT_IN_USE) ? portInUse(f, port, platform, held[0]) : f);
                 }
@@ -314,19 +315,22 @@ public final class CrashTriage {
     }
 
     /**
-     * The port the server could not bind: {@code logged}, from the log's start line, else the game port
-     * {@code server.properties} sets, 25565 when it sets none (or there is no file, as on Minestom).
+     * The port from the log's start line, or null if unknown on Minestom. Other platforms fall back to the game port
+     * in {@code server.properties}, or 25565 when the file has no game port.
      */
-    public static int gamePort(String logged, Path serverDir) {
+    public static Integer gamePort(String logged, Path serverDir, Platform platform) {
         try {
             if (logged != null) {
                 return Integer.parseInt(logged);
+            }
+            if (platform == Platform.MINESTOM) {
+                return null;
             }
             ServerAddress game = ServerAddress.game(
                     ServerPropertiesFile.read(serverDir.resolve(ServerPropertiesFile.NAME)));
             return game != null ? game.port() : ServerAddress.GAME_PORT;
         } catch (IOException | NumberFormatException e) {
-            return ServerAddress.GAME_PORT;
+            return platform == Platform.MINESTOM ? null : ServerAddress.GAME_PORT;
         }
     }
 
