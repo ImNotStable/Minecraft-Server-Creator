@@ -1,6 +1,6 @@
 # ADR 0153: Munder Difflin runs MSC development on Flux, on every engine, with a deputy for usage limits
 
-Status: accepted, 2026-11-29. Decided by Claude, on Jeremiah's ask ("pausing is unacceptable", use every AI provider
+Status: accepted, 2026-11-29. Decided by Claude, on the Operator's ask ("pausing is unacceptable", use every AI provider
 on Flux, keep usage low).
 
 ## Context
@@ -8,7 +8,7 @@ on Flux, keep usage low).
 Munder Difflin 0.5.10 (a desktop app that runs coding agents as a team under a manager agent) is installed on Flux
 with its workspace in the main checkout (`hive/`, `roster.json`, `worktrees/`, all untracked). Its manager "Michael"
 (`god`, Claude Opus 5.5) and the proposer "Ryan" had merged pull requests up to #159, then sat idle for over five
-hours: one card waited on Jeremiah, the floor heartbeat was off and nothing woke the manager. Every lasting agent ran
+hours: one card waited on the Operator, the floor heartbeat was off and nothing woke the manager. Every lasting agent ran
 on Claude Code, so one usage limit would stop the whole floor.
 
 The app already reads each engine's limits (`md-limits`: percent used and reset time per window, for Claude Code,
@@ -24,7 +24,7 @@ Before this, work outside Claude ran as detached shell lanes started by hand (`S
 1. Munder Difflin is the one runner for autonomous MSC development on Flux. The detached Codex and Gemini lanes are
    not used for development any more. Benchmark lanes (ADR 0109, 0118) stay paused and, when resumed, stay separate.
 2. A mission "Keep work moving" goes to the manager every 30 minutes with the standing orders: never an idle floor, a
-   card that needs Jeremiah gets an ASK ME while other cards go on, `md-limits` before every dispatch.
+   card that needs the Operator gets an ASK ME while other cards go on, `md-limits` before every dispatch.
 3. Builders are spread over engines in this order: Codex (`gpt-6.2-sol`, `-c model_reasoning_effort=medium`;
    `gpt-6.2-astra` for hard design work), Antigravity (Gemini), Claude (Sonnet 5.5; Opus only for the manager and
    Ryan), then Copilot, Gemini CLI, Qwen and OpenCode as reserves.
@@ -34,7 +34,7 @@ Before this, work outside Claude ran as detached shell lanes started by hand (`S
    manager was active in the last 45 minutes and Claude Code is under 95%; otherwise it dispatches cards from
    `hive/tasks.json` under the manager's rules until the manager is back.
 6. The hard rules of `CLAUDE.md` are in every standing order: from scratch, commit author, no force-push, ADRs
-   instead of questions, graphify and ponytail, no EULA commit, Gitea as home. Jeremiah is asked only for sign-ins
+   instead of questions, graphify and ponytail, no EULA commit, Gitea as home. The Operator is asked only for sign-ins
    and paid plans.
 7. Agents on other engines get the same tools as Claude Code: `AGENTS.md` sends them to `CLAUDE.md` and states the
    graphify and ponytail rules; Serena is registered per project in `.codex/config.toml` (Codex) and

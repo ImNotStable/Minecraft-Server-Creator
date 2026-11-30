@@ -8,7 +8,7 @@ Run 11 (the first attempt stopped after 25 minutes at Antigravity's Gemini quota
 calls, 99 `build_batch`, 106 reviews, 6 `world_tour`) reviewed Havenfall building by building, met the town check of
 ADR 0097 43 times and fixed what it raised; all 13 of its regions pass on a fresh review. In the world afterwards:
 three skeletons and a spider in Havenfall, and 22 mob drops (bones, string, rotten flesh, gunpowder, mutton). The
-rooms are lit; the streets are not, so the town spawns monsters every night, as in Jeremiah's run 6 screenshots.
+rooms are lit; the streets are not, so the town spawns monsters every night, as in the Operator's run 6 screenshots.
 
 ## Decision
 

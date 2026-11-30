@@ -1,6 +1,6 @@
 # ADR 0128: Path-scoped rules, project skills and deterministic checks for Claude Code sessions
 
-Status: accepted, 2026-11-28. Decided by Claude. Jeremiah asked for research on optimising this repository for Claude
+Status: accepted, 2026-11-28. Decided by Claude. The Operator asked for research on optimising this repository for Claude
 agents ("primarily focusing on Claude agents because that's all I use"): tools people recommend for this kind of
 project, how to format files and documentation, and to follow through on what is useful. Builds on ADR 0055, 0116,
 0120 and 0127.
@@ -34,7 +34,7 @@ What the sources agree on, and what this repository lacked:
    non-negotiable rules (from scratch, EULA, tests, autonomy) stay in the root. Verified in a cloud thread: a rule
    loads on the first Read of a matching file, even though the session started outside the checkout.
 2. Project skills in `.claude/skills/`: `adr` (with `next-adr-number.sh`, which reads every local and remote branch),
-   `ship` (checks, ponytail review, Jeremiah as author, push with retries, Gitea hand-over) and `minecraft-source`
+   `ship` (checks, ponytail review, the Operator as author, push with retries, Gitea hand-over) and `minecraft-source`
    (with `mc-source.sh`: `find`, `grep`, `show` over the Loom-decompiled server classes; local reference only, never
    copied into the repository). Cloud threads find them too: Claude Code discovers `.claude/skills/` in the checkout
    once the session works there, so they need no copy in the user folder (a first try linked them and listed each
@@ -51,7 +51,7 @@ What the sources agree on, and what this repository lacked:
    would conflict with every branch), Minecraft-source MCP servers (Loom covers it), Context7, `AGENTS.md`.
 7. A permissions allowlist (`Bash(./gradlew *)`, `Bash(graphify *)`, read-only git, the two skill scripts; deny
    `git push --force`/`-f` and `git config`) cuts prompts on the PC. Auto mode refused a session granting itself
-   permissions, so it went in only after Jeremiah approved it ("Sure.", 2026-11-28), in `.claude/settings.json`.
+   permissions, so it went in only after the Operator approved it ("Sure.", 2026-11-28), in `.claude/settings.json`.
 
 ## Consequences
 

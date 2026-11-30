@@ -1,6 +1,6 @@
 # ADR 0125: What stays in the public repository
 
-Status: accepted, 2026-11-27. Decided by Claude; Jeremiah asked whether the dot files and development docs should be
+Status: accepted, 2026-11-27. Decided by Claude; the Operator asked whether the dot files and development docs should be
 ignored and kept private now that the repository is public (ADR 0115).
 
 ## Context

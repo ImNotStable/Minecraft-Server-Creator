@@ -1,6 +1,6 @@
 # ADR 0088: Proxy networks, Waterfall, and Geyser on a proxy
 
-Status: accepted, 2026-11-23. Decided by Claude, item 2 of Jeremiah's gap list: "platform support for Folia, proxy
+Status: accepted, 2026-11-23. Decided by Claude, item 2 of the Operator's gap list: "platform support for Folia, proxy
 networks (Velocity and BungeeCord/Waterfall linking several backend servers: templates, forwarding secrets, server
 switching, multi-server launch/test), and Geyser + Floodgate for Bedrock players".
 

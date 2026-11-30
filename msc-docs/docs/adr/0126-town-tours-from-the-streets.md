@@ -1,6 +1,6 @@
 # ADR 0126: A town is toured from its streets
 
-Status: accepted, 2026-11-28. Decided by Claude; Jeremiah asked to build the open brainstorm directions (ADR 0123,
+Status: accepted, 2026-11-28. Decided by Claude; the Operator asked to build the open brainstorm directions (ADR 0123,
 directions 2 and 3) and to decide without questions.
 
 ## What the runs show

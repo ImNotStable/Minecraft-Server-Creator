@@ -1,6 +1,6 @@
 # ADR 0100: World, build and player tools on Folia
 
-Status: accepted, 2026-11-24. Decided by Claude, from Jeremiah's open list (ADR 0045 and 0088 left it "not done").
+Status: accepted, 2026-11-24. Decided by Claude, from the Operator's open list (ADR 0045 and 0088 left it "not done").
 
 ## Context
 

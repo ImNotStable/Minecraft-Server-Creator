@@ -1,6 +1,6 @@
 #!/bin/bash
 # Token-saving tools for Claude sessions on this repository (ADR 0116): graphify (code graph), the ponytail plugin,
-# and user-level hooks for sessions that start outside the repository. Cloud only: Jeremiah's PC has its own setup.
+# and user-level hooks for sessions that start outside the repository. Cloud only: The Operator's PC has its own setup.
 #
 # Cloud project threads start in the folder above the checkout, so Claude Code never loads this repository's
 # .claude/settings.json there and its hooks never run. The cloud environment's setup script runs session-start.sh,
@@ -89,7 +89,7 @@ if jdk:  # Fabric Loom needs Gradle itself on Java 25; JDTLS would run it on its
 s = re.sub(r"^ls_specific_settings:.*?(?=^\S)", java, s, count=1, flags=re.S | re.M)
 s = re.sub(r"^web_dashboard: .*$", "web_dashboard: false", s, count=1, flags=re.M)
 s = re.sub(r"^default_max_tool_answer_chars: .*$", "default_max_tool_answer_chars: 20000", s, count=1, flags=re.M)
-# No "interactive" mode: it tells the model to ask the user at every doubt, and Jeremiah wants threads to decide.
+# No "interactive" mode: it tells the model to ask the user at every doubt, and the Operator wants threads to decide.
 s = re.sub(r"^base_modes:\n(?:- .*\n)*", "base_modes:\n- editing\n", s, count=1, flags=re.M)
 open(path, "w").write(s)
 EOF2

@@ -1,6 +1,6 @@
 # ADR 0094: world_tour, and shapes a hand would not make
 
-Status: accepted, 2026-11-23. Decided by Claude. Jeremiah wants the Shattered Meridian loop (an agent builds, MSC
+Status: accepted, 2026-11-23. Decided by Claude. The Operator wants the Shattered Meridian loop (an agent builds, MSC
 reviews, MSC is fixed, the agent builds again) to keep running on its own, with a bot that walks every build and
 takes player's-eye snapshots outside and inside, the way his in-game screenshots of run 6 found what the reviews
 missed (ADR 0093).

@@ -1,6 +1,6 @@
 # ADR 0114: Atmosphere guide and review checks
 
-Status: accepted, 2026-11-25. Decided by Claude; Jeremiah agreed in the 2026-11-25 brainstorm that MSC should help
+Status: accepted, 2026-11-25. Decided by Claude; the Operator agreed in the 2026-11-25 brainstorm that MSC should help
 places feel alive (sound, ambient particles, weather and lighting mood) and asked for autonomous decisions.
 
 ## Context

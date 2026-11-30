@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * Jeremiah's rule (ADR 0106): the agent creates everything from scratch; msc gives it general primitives, guidance and
+ * The Operator's rule (ADR 0106): the agent creates everything from scratch; msc gives it general primitives, guidance and
  * review checks, never prefabs, presets, canned templates or stock assets. This test keeps new ones from slipping in.
  * Runs in msc-core's repoChecks task over every module's production sources and tools.md.
  * <p>Each list below is a reviewed allowlist. A new entry is a design decision: add it only for a primitive (a shape,

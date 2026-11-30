@@ -1,10 +1,10 @@
 # ADR 0058: No Code Mode front end for the msc MCP server
 
-Status: accepted, 2026-11-20. Decided by Claude under Jeremiah's hand-over of build decisions.
+Status: accepted, 2026-11-20. Decided by Claude under the Operator's hand-over of build decisions.
 
 ## Context
 
-Jeremiah pointed at Cloudflare's "better MCP thing". That is Code Mode
+The Operator pointed at Cloudflare's "better MCP thing". That is Code Mode
 ([2025-09 post](https://blog.cloudflare.com/code-mode/),
 [2026-02 post](https://blog.cloudflare.com/code-mode-mcp/),
 [docs](https://developers.cloudflare.com/agents/model-context-protocol/guides/build-codemode-mcp-server/)).

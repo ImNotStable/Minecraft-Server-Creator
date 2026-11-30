@@ -1,6 +1,6 @@
 # Model benchmark, 2026-11: the ten models MSC is tested with
 
-Jeremiah's plan (2026-11-24): rank models by how well they build in 3D, take the top ten, run the same MSC build task
+The Operator's plan (2026-11-24): rank models by how well they build in 3D, take the top ten, run the same MSC build task
 with each, then improve MSC using the tenth-ranked model until its score rises, and check the others did not get
 worse. Decisions in [ADR 0109](adr/0109-model-benchmark.md).
 
@@ -83,11 +83,11 @@ better MineBench place, since MineBench is the Minecraft benchmark.
 
 All ten are reachable on Flux through existing subscriptions, so the benchmark needs no paid API access.
 **GPT-6.1 Sol is the test subject** for improving MSC (step 4 of the plan). Gemini 4 Hydrogen tied it at 9.5 and lost
-only on the tie-break, so Jeremiah had it added as an eleventh baseline model.
+only on the tie-break, so the Operator had it added as an eleventh baseline model.
 
 ## The task
 
-Build only, no plugin or mod code (Jeremiah: code burns usage the benchmark does not measure). One brief for every
+Build only, no plugin or mod code (the Operator: code burns usage the benchmark does not measure). One brief for every
 model, in a fresh workspace per run (`D:\Minecraft Servers\MSC Bench\runs\<label>`), up to two runs at once, each told
 its own server port, one pinned MSC core, medium reasoning effort everywhere (Codex `medium`, Antigravity `*-medium`,
 Claude Code `--effort medium`, hooks and skills off so no local setup steers it):

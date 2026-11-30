@@ -1,11 +1,11 @@
 # ADR 0027: NeoForge, Forge, Quilt and Purpur
 
-Status: accepted, 2026-11-12. Decided by Claude under Jeremiah's hand-over of build decisions, on Jeremiah's request
+Status: accepted, 2026-11-12. Decided by Claude under the Operator's hand-over of build decisions, on the Operator's request
 "Add other server types like Forge, NeoForge, Quilt, etc".
 
 ## Context
 
-MSC supported Paper, Fabric and Minestom (ADR 0011). Jeremiah asked for more server types. All current loaders target
+MSC supported Paper, Fabric and Minestom (ADR 0011). The Operator asked for more server types. All current loaders target
 Minecraft 26.3, the version MSC pins: NeoForge 26.3.0.102, Forge 26.3-66.1.5, Quilt Loader 0.30.2 and Purpur 26.3
 build 2658 were the newest on 2026-11-12. Minecraft 26.x ships unobfuscated, so a mod that only touches vanilla classes
 compiles to the same bytecode on every loader: the loaders differ in their metadata file and their event APIs, not in

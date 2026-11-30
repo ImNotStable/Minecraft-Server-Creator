@@ -8,7 +8,7 @@ On 2026-11-22 omen's root disk reached 100% and Gitea refused pushes ("unable to
 directory"). 46 GB of it was the act_runner cache server's store (`/home/jere/.cache/actcache`), 27 GB written that
 day. act_runner's cache server has no size setting and keeps an entry until it has gone unused for 7 days;
 `gradle/actions/setup-gradle` saves about 1.5 GB per job on every push to main, under keys that change with the build
-files, so a busy day adds tens of gigabytes. Jeremiah grew the root volume from 98 to 148 GB (`lvextend`, 85 GB still
+files, so a busy day adds tens of gigabytes. The Operator grew the root volume from 98 to 148 GB (`lvextend`, 85 GB still
 free in the volume group), which buys time but not a bound.
 
 ## Decision

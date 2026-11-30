@@ -1,6 +1,6 @@
 # ADR 0080: Shaping steps in build_batch
 
-Status: accepted, 2026-11-23. Decided by Claude, filling Jeremiah's gap list ("no organic brushes like blob, smooth or
+Status: accepted, 2026-11-23. Decided by Claude, filling the Operator's gap list ("no organic brushes like blob, smooth or
 erode", "no real rivers, caves or erosion") and the plugin survey's second recommendation: reimplement the ideas of the
 brush plugins natively, since goBrush, goPaint and VoxelSniper need a player clicking and cannot be driven by an agent.
 

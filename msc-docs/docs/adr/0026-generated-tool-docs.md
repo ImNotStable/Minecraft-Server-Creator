@@ -1,6 +1,6 @@
 # ADR 0026: tools.md tables are generated from the tool definitions
 
-Status: accepted, 2026-11-12. Decided by Claude (roadmap item R8) under Jeremiah's hand-over of project decisions.
+Status: accepted, 2026-11-12. Decided by Claude (roadmap item R8) under the Operator's hand-over of project decisions.
 
 ## Context
 

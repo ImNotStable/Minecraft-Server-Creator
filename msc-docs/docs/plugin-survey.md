@@ -34,7 +34,7 @@ and should be checked when the integration is built.
 | 7 | Image to build | Native `image` step using msc-textures block colours | Pixel art, map art, banners, mosaic floors, and grayscale heightmaps feeding `stamp`. |
 | 8 | Terra config packs | Data + `plugins install`, Terra runs on Paper, Fabric and Minestom | Whole-world generation the AI can author as YAML. Biggest win for "make me a world", smaller for hand-built areas. |
 | 9 | BetterModel for animated Blockbench models | Bridge in msc-agent-paper, optional | Animated props and creatures with no client mod. Free; ModelEngine is the paid equivalent. |
-| 10 | Axiom (Paper plugin) | Install only, no bridge | A human tool. Installing its server plugin lets Jeremiah fix AI builds fast in the same world. |
+| 10 | Axiom (Paper plugin) | Install only, no bridge | A human tool. Installing its server plugin lets the Operator fix AI builds fast in the same world. |
 
 Not recommended: Arceon (paid, player-driven), Iris (heavy, GPL, paid binary), WorldPainter (desktop
 app, separate pipeline), ItemsAdder / Nexo / Oraxen / ModelEngine / HeadDatabase as dependencies (paid,

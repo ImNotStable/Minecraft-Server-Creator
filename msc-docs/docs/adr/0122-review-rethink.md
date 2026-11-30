@@ -1,6 +1,6 @@
 # ADR 0122: Rethinking the review loop
 
-Status: accepted, 2026-11-26. Decided by Claude; Jeremiah: if wasted usage slips through again, rethink the review
+Status: accepted, 2026-11-26. Decided by Claude; the Operator: if wasted usage slips through again, rethink the review
 process itself.
 
 ## What the village runs showed

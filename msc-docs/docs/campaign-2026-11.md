@@ -101,7 +101,7 @@ If time runs short, cut from the bottom: `sev:3` fixes, then `kind:docs`, then r
   to be wrong is closed as "not planned" with the evidence. Shared files (ADR 0029) may be changed by fix agents;
   the `piece:build` batch goes last among batches that touch them.
 - **Merge**: the integrator thread, after a full local build on top of main (GitHub Actions is billing-blocked).
-- **PC**: real servers for all platforms run on Jeremiah's PC through Remote Control. graphify and ponytail exist
+- **PC**: real servers for all platforms run on the Operator's PC through Remote Control. graphify and ponytail exist
   only there; cloud auditors work without them and the PC thread uses them for the cross-cutting piece.
 - **Restart after a usage limit**: read *State* below and the tracking issue, list open `campaign` issues and open
   PRs, continue the first unfinished phase. Audit rounds already commented on the tracking issue are not repeated.

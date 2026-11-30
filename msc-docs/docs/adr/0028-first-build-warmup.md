@@ -1,6 +1,6 @@
 # ADR 0028: Warm the first build of NeoForge and Forge projects
 
-Status: accepted, 2026-11-12. Decided by Claude under Jeremiah's hand-over of build decisions, after the PC check of
+Status: accepted, 2026-11-12. Decided by Claude under the Operator's hand-over of build decisions, after the PC check of
 ADR 0027's platforms.
 
 ## Context

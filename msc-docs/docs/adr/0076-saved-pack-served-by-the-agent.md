@@ -1,16 +1,16 @@
 # ADR 0076: The agent serves the saved pack when the server starts without MSC
 
-Status: accepted, 2026-11-22. Decided by Claude, on Jeremiah's ask. Amends [ADR 0017](0017-workspace-and-pack-lifetime.md)
+Status: accepted, 2026-11-22. Decided by Claude, on the Operator's ask. Amends [ADR 0017](0017-workspace-and-pack-lifetime.md)
 and [ADR 0051](0051-publish-the-pack-from-one-state.md) for servers started by hand.
 
 ## Context
 
-After Antigravity's Shattered Meridian run (ADR 0075) the agent ended with `server_stop`, and Jeremiah started the
+After Antigravity's Shattered Meridian run (ADR 0075) the agent ended with `server_stop`, and the Operator started the
 server himself to look around. Every custom item was the purple-and-black missing texture. The logs show why: at 06:32,
 with MSC running, the pack came with the join; at 06:35 the server started with no MSC session (`MSC_CORE_ADDRESS is
 not set; agent is idle`) and `resource-pack=` empty, because only an MSC session or a detached pack host serves the
 pack (ADR 0017, 0051, 0053). `server_detach` covers a session still open, not a server started later by hand.
-Jeremiah: a finished server must send its pack without MSC or the MCP server running.
+The Operator: a finished server must send its pack without MSC or the MCP server running.
 
 ## Decision
 

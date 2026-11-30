@@ -455,7 +455,7 @@ unexercised cases above. Tester file accesses recorded in the transcript stayed 
 ## Playtest: Ashgrove on Paper (2026-11-30)
 
 **It ran on Paper, not Minestom.** The task text went to the tester unchanged and names no platform, so
-`project_scaffold` took the default, a Paper plugin (line 22). The machine's own EULA acceptance (Jeremiah, 2026-11-12)
+`project_scaffold` took the default, a Paper plugin (line 22). The machine's own EULA acceptance (the Operator, 2026-11-12)
 made `server_setup` write `eula=true`; nothing was accepted for this run. Minestom-only probes were not reachable.
 
 Claude Code with Sonnet 5.5 ran on Flux against MSC installed from Gitea main

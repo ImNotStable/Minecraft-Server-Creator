@@ -1,6 +1,6 @@
 # ADR 0022: A real Minestom server end to end in CI
 
-Status: accepted, 2026-11-12. Decided by Claude under Jeremiah's hand-over of build decisions (roadmap round 2, R1).
+Status: accepted, 2026-11-12. Decided by Claude under the Operator's hand-over of build decisions (roadmap round 2, R1).
 
 ## Context
 

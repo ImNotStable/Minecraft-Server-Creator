@@ -1,6 +1,6 @@
 # ADR 0115: Apache-2.0 license and third-party notices for the public repository
 
-Status: accepted, 2026-11-25. Decided by Claude; Jeremiah made the GitHub repository public and asked for a license
+Status: accepted, 2026-11-25. Decided by Claude; the Operator made the GitHub repository public and asked for a license
 and the other files a public repository needs, with every dependency's license followed.
 
 ## Context

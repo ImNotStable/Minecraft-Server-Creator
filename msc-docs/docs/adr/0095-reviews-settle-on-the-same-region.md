@@ -1,6 +1,6 @@
 # ADR 0095: A failing review settles only on the same region, and builds in land are judged
 
-Status: accepted, 2026-11-23. Decided by Claude, in the Shattered Meridian loop Jeremiah asked to keep running.
+Status: accepted, 2026-11-23. Decided by Claude, in the Shattered Meridian loop the Operator asked to keep running.
 
 ## What run 8 did
 

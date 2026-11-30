@@ -1,12 +1,12 @@
 # ADR 0118: A tougher benchmark, judged blind on looks
 
-Status: accepted, 2026-11-25. Decided by Claude; Jeremiah asked for much tougher benchmarks with stricter, more
+Status: accepted, 2026-11-25. Decided by Claude; the Operator asked for much tougher benchmarks with stricter, more
 consistent requirements, blind judging, and low usage, and left the design to Claude.
 
 ## Why
 
 On ADR 0109's hamlet, nine of eleven models scored 93 or more: the score was mostly "do the reviews pass", and they
-did. Jeremiah's goal is the player's first look at a server: builds that read as player-made keep players, poor ones
+did. The Operator's goal is the player's first look at a server: builds that read as player-made keep players, poor ones
 drive them away. So looks has to carry the score, judged by someone who does not know which model built what.
 
 ## Decision

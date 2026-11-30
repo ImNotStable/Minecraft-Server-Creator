@@ -34,7 +34,7 @@ public final class MachineEula {
 
     /** Who agreed, where and when. */
     public record Acceptance(String user, String host, Instant acceptedAt) {
-        /** For tool results: {@code jeremiah on Flux, 2026-11-12}. */
+        /** For tool results: {@code the-operator on Flux, 2026-11-12}. */
         public String describe() {
             return user + " on " + host + ", " + acceptedAt.toString().substring(0, 10);
         }

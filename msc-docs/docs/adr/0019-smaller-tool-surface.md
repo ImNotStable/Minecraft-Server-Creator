@@ -1,6 +1,6 @@
 # ADR 0019: A smaller tool surface
 
-Status: accepted, 2026-11-12. Decided by Claude under Jeremiah's hand-over of build decisions.
+Status: accepted, 2026-11-12. Decided by Claude under the Operator's hand-over of build decisions.
 
 ## Context
 

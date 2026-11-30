@@ -1,6 +1,6 @@
 # ADR 0089: Crash triage that points at the code
 
-Status: accepted, 2026-11-23. Decided by Claude, item 3 of Jeremiah's gap list: "a crash and log triage tool: read
+Status: accepted, 2026-11-23. Decided by Claude, item 3 of the Operator's gap list: "a crash and log triage tool: read
 server logs and crash reports (Paper, Fabric, Forge/NeoForge, Minestom, Velocity/Waterfall), group and de-duplicate
 errors, identify the culprit plugin, mod or class and a version mismatch or missing dependency, link it to the agent's
 own source files and lines, and suggest the likely fix, in a token-cheap summary".

@@ -1,6 +1,6 @@
 # ADR 0077: Hand-placed detail
 
-Status: accepted, 2026-11-22. Decided by Claude. Jeremiah: builds look "like a 3-year-old or an AI built it",
+Status: accepted, 2026-11-22. Decided by Claude. The Operator: builds look "like a 3-year-old or an AI built it",
 straight-lined or mathematically curved; make them look placed by a skilled builder, with comprehensive tooling, no
 style-biasing templates (ADR 0073, 0074), deciding without decision cards. He added that straight lines are fine and
 needed: good builds also have individually placed blocks wherever they make the whole look better. Partly superseded by [ADR 0103](0103-no-content-presets.md): the `roof` step is gone.
@@ -36,7 +36,7 @@ Against that list MSC's `build_batch` had shapes and fills, and three gaps that 
    under a ceiling, a trapdoor open flat on it). Only what was left unsaid is filled in, so saved structures and copies,
    which name every property, come out exactly as they were. The canvas is one block wider than the steps so a door's
    top or a bed's head fits.
-2. **The agent decides placement** (`BlockRules`; Jeremiah: "force the AI to determine blockdata such as what
+2. **The agent decides placement** (`BlockRules`; the Operator: "force the AI to determine blockdata such as what
    direction, waterlogged"). A block written straight into a build (`set`, `fill`, the shapes, land steps, structure
    text and files) must say what a builder decides by how they place it: `facing`, `half` (stairs, trapdoors), `type`
    (slabs), `axis` (logs, wood, stems, pillars, basalt, deepslate, chains...), `open` and `hinge` (doors, gates,

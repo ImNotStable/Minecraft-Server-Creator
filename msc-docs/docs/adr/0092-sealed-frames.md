@@ -1,6 +1,6 @@
 # ADR 0092: Sealed frames on the agent link, and the link and NBT audits redone
 
-Status: accepted, 2026-11-23. Decided by Claude, item 6 of Jeremiah's gap list: "agent-link auth plus NBT audit".
+Status: accepted, 2026-11-23. Decided by Claude, item 6 of the Operator's gap list: "agent-link auth plus NBT audit".
 
 ## Context
 

@@ -1,10 +1,10 @@
 # ADR 0055: Agent efficiency tooling
 
-Status: accepted, 2026-11-18, decided by Claude at Jeremiah's request.
+Status: accepted, 2026-11-18, decided by Claude at the Operator's request.
 
 ## Context
 
-Jeremiah asked that ponytail and graphify actually be used in this project, that two Instagram reels about Claude
+The Operator asked that ponytail and graphify actually be used in this project, that two Instagram reels about Claude
 Code be checked for anything useful, and that sessions keep looking for tools that cut token use.
 
 What was found on his PC: ponytail is installed and its SessionStart hook runs in every session. graphify is

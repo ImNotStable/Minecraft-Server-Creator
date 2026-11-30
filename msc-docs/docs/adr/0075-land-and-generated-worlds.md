@@ -1,6 +1,6 @@
 # ADR 0075: Land tools and generated worlds
 
-Status: accepted, 2026-11-22. Decided by Claude. Jeremiah asked for an analysis of Antigravity's third build of "The
+Status: accepted, 2026-11-22. Decided by Claude. The Operator asked for an analysis of Antigravity's third build of "The
 Shattered Meridian" (ADR 0068, 0071) and for MSC changes so future agents do better, deciding without decision cards. Partly superseded by [ADR 0106](0106-from-scratch.md): the terrain styles are gone.
 
 ## What the agent did
@@ -61,7 +61,7 @@ The causes are in MSC, not only in the model:
 
 - Measured on two 128 x 128 scenes drawn with the steps: the Meridian way (flat floor, bands, straight lines, a
   terracotta splat) gets "flat land 90%"; the same area with `terrain`, a winding `path` and scattered
-  trees gets 35% and passes. A straight-edge measure was dropped before merge: Jeremiah wants straight lines (roads,
+  trees gets 35% and passes. A straight-edge measure was dropped before merge: The Operator wants straight lines (roads,
   walls, rails) never penalised (ADR 0077).
 - The tool list every conversation pays for grows by about 1,150 characters (16,600 to 17,750; the budget in
   `McpBridgeTest` is now 17,800): one tool and three steps, with help text cut to one line each. Land had no tool.

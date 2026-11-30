@@ -11,12 +11,12 @@ paths:
   `DecisionsIndexTest`.
 - Shape: `# ADR NNNN: <decision as a short sentence>`, then one status paragraph, then `## Context`, `## Decision`,
   `## Consequences`. The status paragraph starts `Status: accepted, YYYY-MM-DD.` and says who decided ("Decided by
-  Claude", "on Jeremiah's word") with his words quoted when they set the rule.
+  Claude", "on the Operator's word") with his words quoted when they set the rule.
 - Accepted ADRs bind current work; superseded parts don't. When a new ADR replaces all or part of an old one, the new
   status paragraph says `Supersedes [ADR NNNN](NNNN-x.md)` (or "supersedes the X step (ADR NNNN)") and the old one's
   status paragraph gets `Superseded by [ADR MMMM](...)` or `Partly superseded by [ADR MMMM](...): <what is gone>`.
   `DecisionsIndexTest` fails when the old one isn't marked.
-- If a task conflicts with an accepted ADR, don't work around it: write a new ADR that supersedes it (Jeremiah wants
+- If a task conflicts with an accepted ADR, don't work around it: write a new ADR that supersedes it (the Operator wants
   decisions recorded, not asked).
 - Keep the text current. Change an accepted ADR only for a substantive change and say so in its status ("Amended
   YYYY-MM-DD: ..."); git is the changelog. Results and measurements go in a short section at the end.

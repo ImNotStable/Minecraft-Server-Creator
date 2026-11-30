@@ -1,6 +1,6 @@
 # ADR 0108: Three failing reviews gate new builds
 
-Status: accepted, 2026-11-24. Decided by Claude, in the Shattered Meridian loop; Jeremiah asked for review feedback
+Status: accepted, 2026-11-24. Decided by Claude, in the Shattered Meridian loop; the Operator asked for review feedback
 that pushes agents to fix findings before moving on, within the from-scratch rule (ADR 0106).
 
 ## Why

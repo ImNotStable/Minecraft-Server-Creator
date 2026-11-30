@@ -1,14 +1,14 @@
 # ADR 0120: Tool-choice rules, Serena for Java, quiet CI
 
-Status: accepted, 2026-11-26, decided by Claude at Jeremiah's request.
+Status: accepted, 2026-11-26, decided by Claude at the Operator's request.
 
 ## Context
 
-Jeremiah asked to cut token use greatly: a solid set of CLAUDE.md rules for Serena, graphify and ponytail, with
+The Operator asked to cut token use greatly: a solid set of CLAUDE.md rules for Serena, graphify and ponytail, with
 specific rules on which tool to use when, and plain, minimal logs. ADR 0116 brought graphify and ponytail to cloud
 threads and quieted Gradle there.
 
-Serena (semantic code tools over a language server) is Jeremiah's claude.ai account plugin, so it already starts in
+Serena (semantic code tools over a language server) is the Operator's claude.ai account plugin, so it already starts in
 every cloud thread. Out of the box it could not read this repository: JDTLS imports Gradle projects with its own
 Gradle 8.14 on Java 21, and this build needs the 9.9 wrapper on Java 25 (Fabric Loom), and JDTLS's annotation
 processing init script fails ("resolution without an exclusive lock") under `org.gradle.parallel` and the

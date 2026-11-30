@@ -1,6 +1,6 @@
 # ADR 0110: The review loop tests building only
 
-Status: accepted, 2026-11-24. Decided by Jeremiah ("change the test from the shattered meridian to something purely
+Status: accepted, 2026-11-24. Decided by the Operator ("change the test from the shattered meridian to something purely
 build, as the code is going to waste a lot of usage"; "This would include holograms, npcs, etc."), written up by
 Claude.
 

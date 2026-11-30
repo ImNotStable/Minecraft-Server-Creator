@@ -1,6 +1,6 @@
 # ADR 0070: Bench agents run on Flux, never as root on omen
 
-Status: accepted, 2026-11-22, decided by Claude (coordinator) on Jeremiah's request to decide.
+Status: accepted, 2026-11-22, decided by Claude (coordinator) on the Operator's request to decide.
 
 ## Context
 
@@ -8,7 +8,7 @@ The 0.7.0 bench run (all tasks, toolset ×2) was started on omen from the Remote
 Every attempt ended in 0 s with `--dangerously-skip-permissions cannot be used with root/sudo privileges for security
 reasons`: Claude Code refuses that flag for root. The user `jere` on omen has no Claude Code install or login.
 
-Options: run as `jere` (install Claude Code, Jeremiah logs in once), override the check with `IS_SANDBOX=1` (agents
+Options: run as `jere` (install Claude Code, the Operator logs in once), override the check with `IS_SANDBOX=1` (agents
 get full root on omen, which also hosts Gitea and the CI runner), or run on Flux, where earlier reruns ran (ADR 0062).
 
 ## Decision

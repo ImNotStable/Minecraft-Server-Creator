@@ -1,11 +1,11 @@
 # ADR 0101: No prefab boats or harbours
 
-Status: accepted, 2026-11-24. Decided on Jeremiah's word. Supersedes decisions 1 to 3 of
+Status: accepted, 2026-11-24. Decided on the Operator's word. Supersedes decisions 1 to 3 of
 [ADR 0099](0099-boats-and-harbours.md) (the `boat`, `harbor` and `pier` steps); its review checks (decision 4) stay.
 
 ## Context
 
-ADR 0099 added `build_batch` steps that generated a whole boat, harbour or pier. Jeremiah: "We're creating
+ADR 0099 added `build_batch` steps that generated a whole boat, harbour or pier. The Operator: "We're creating
 models/defaults for the AIs now?? It should be able to create EVERYTHING from scratch." It is the rule ADR 0073 (bare
 templates) and ADR 0074 (texture shapes are examples, not starts) already follow: a preset makes every server's ship the
 same ship, and an agent that calls it learns nothing about building one.
@@ -30,7 +30,7 @@ same ship, and an agent that calls it learns nothing about building one.
 `furnish` (ADR 0083) fills a room with a preset set of props by its use; `tree` and `forest` grow procedural trees by
 kind; `flora` plants preset mixes by style; `roof` draws gable, hip and shed roofs. `furnish` is the closest to a
 prefab (a whole room from one line) and is the first candidate if the same rule should apply to it; trees, plants and
-roof shapes are closer to brushes. They stay until Jeremiah says otherwise.
+roof shapes are closer to brushes. They stay until the Operator says otherwise.
 
 ## Consequences
 

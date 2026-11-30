@@ -1,11 +1,11 @@
 # ADR 0038: Cloud sessions start ready to build, and server jars are downloaded once per machine
 
-Status: accepted, 2026-11-14. Decided by Claude under Jeremiah's hand-over of build decisions (backlog item "cache
+Status: accepted, 2026-11-14. Decided by Claude under the Operator's hand-over of build decisions (backlog item "cache
 server jars and Gradle dependencies to make cloud builds faster and cheaper").
 
 ## Context
 
-With Jeremiah's PC out of use, every thread works in a fresh Claude Code cloud container. Each one rediscovered the
+With the Operator's PC out of use, every thread works in a fresh Claude Code cloud container. Each one rediscovered the
 same setup before its first build: download a JDK 25 (the image has 21), tell Gradle where it is, and work around
 Maven Central answering the cloud's shared address with HTTP 429 (memory notes and briefs carried an init script by
 hand). Then the first `./gradlew build` downloaded every dependency and ran ModDevGradle's and ForgeGradle's Minecraft
