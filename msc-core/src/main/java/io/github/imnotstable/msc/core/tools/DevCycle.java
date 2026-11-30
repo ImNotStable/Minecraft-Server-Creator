@@ -53,6 +53,8 @@ final class DevCycle {
     private final BackgroundWork background;
     private final PlayerTools players;
     private final WorldService world;
+    /** {@link WorldService#editsApplied} at the last replay of the saved playtests (#111). */
+    private long replayedAtEdits;
 
     DevCycle(CoreConfig config, ServerManager server, ProjectBuilder builder, ServerRun run, BuildWarmup warmup,
              BackgroundWork background, PlayerTools players, WorldService world) {
@@ -153,11 +155,20 @@ final class DevCycle {
             if (rest.startup().result().ready() && playtests) {
                 replayPlaytests(project, out);
             }
+        } else if (!rest.deployed() && server.running() && playtests) {
+            // The jar is unchanged and the server runs: a world edit since the last replay can still break a route (#111).
+            if (world.editsApplied() != replayedAtEdits) {
+                replayPlaytests(project, out);
+            } else if (!Playtest.files(project).isEmpty()) {
+                out.add("
+no code or world change since the last replay");
+            }
         }
         return out.text(maxChars, time.line(), hint(maxChars, results, started));
     }
 
     private void replayPlaytests(Path project, Budget.Parts out) throws InterruptedException {
+        replayedAtEdits = world.editsApplied();
         try {
             for (Path file : Playtest.files(project)) {
                 out.add("\n" + players.runSaved(file));

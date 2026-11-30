@@ -58,6 +58,7 @@ public final class WorldService {
     /** The agents' undo budget ({@code AgentDefaults.UNDO_BLOCKS}), for messages. */
     private static final String UNDO_BLOCKS_TEXT = String.format(java.util.Locale.ROOT, "%,d", 8 * Limits.MAX_REGION_VOLUME);
     private int editCounter;
+    private final java.util.concurrent.atomic.AtomicLong editsApplied = new java.util.concurrent.atomic.AtomicLong();
     private String worldSession;
     private String worldName;
 
@@ -130,6 +131,11 @@ public final class WorldService {
     /** Blocks read at most to check passed reviews after an edit; past it they reopen as before. */
     public static final long CHECKED_BLOCKS = 2_000_000;
 
+    /** How many world edits were applied since this core started: dev_cycle compares it to replay playtests (#111). */
+    public long editsApplied() {
+        return editsApplied.get();
+    }
+
     /**
      * A change to the blocks in {@code box} ({@code changed} of them, 0 when not known), made by {@code tool}: passed
      * reviews it touched whose blocks changed reopen, here and in the ledger, and with {@code changed} over 0 a sizeable
@@ -137,6 +143,7 @@ public final class WorldService {
      * command with relative coordinates), so every passed region is checked (ADR 0130).
      */
     public void edited(Region box, long changed, String tool) throws InterruptedException {
+        editsApplied.incrementAndGet();
         List<OpenReviews.Passed> touched = reviews.touched(box);
         java.util.Set<Region> same = unchanged(touched, tool);
         if (box != null && changed > 0) {

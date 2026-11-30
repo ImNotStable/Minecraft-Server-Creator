@@ -426,6 +426,31 @@ class LifecycleToolsTest {
     }
 
     @Test
+    void devCycleReplaysOnAnUnchangedJarOnlyAfterAWorldEditAndOnlyWithTheSavedBots() throws Exception {
+        Path folder = Files.createDirectory(project.resolve("playtests"));
+        Files.writeString(folder.resolve("route.txt"), "Alice wait 1
+Bob wait 1
+");
+        List<String> ran = new ArrayList<>();
+        PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, ran));
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("playtest route: ok");
+        assertThat(ran).containsExactly("Alice: wait 1", "Bob: wait 1");
+        ran.clear();
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged", "no code or world change since the last replay")
+                .doesNotContain("playtest route");
+        assertThat(ran).isEmpty();
+
+        h.ok("build_batch", "steps", "fill 0,70,0 3,70,3 stone");
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged", "playtest route: ok")
+                .doesNotContain("no code or world change");
+        assertThat(ran).containsExactly("Alice: wait 1", "Bob: wait 1");
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("no code or world change since the last replay");
+    }
+
+    @Test
     void devCycleReopensAReachedObjectiveOnlyWhenItDeploysAChangedJar() throws Exception {
         PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
         h.ok("dev_cycle", "project", "demo");
