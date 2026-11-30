@@ -42,7 +42,7 @@ class DetailHitsTest {
     void manyHitsShowFivePositionsAndACount() throws Exception {
         List<String> notes = notes("""
                 fill 0,0,0 49,0,0 stone_bricks
-                fill 0,1,0 49,1,0 lantern
+                fill 0,1,0 49,1,0 lantern[hanging=false]
                 weather 0,0,0 49,2,0 amount=0 break=100
                 """);
         assertThat(notes).hasSize(1);
