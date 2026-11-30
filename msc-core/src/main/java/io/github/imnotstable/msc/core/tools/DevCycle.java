@@ -13,6 +13,7 @@ import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.templates.Templates;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileVisitResult;
@@ -30,6 +31,9 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.function.BiPredicate;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
 
 /**
  * {@code dev_cycle}: build, deploy, restart, report. The jar is built first ({@code mscJar}: only the jar, and on
@@ -132,9 +136,15 @@ final class DevCycle {
         // One budget (#473): the time line is kept last, the test output and the startup log share what is left.
         String results = checked.ok() ? null : testResults(project, checkStarted);
         boolean started = restart && !server.log().since(logMark).isEmpty();
-        out.add(rest.parts());
-        if (rest.restarted() && playtests) {
-            replayPlaytests(project, out);
+        out.add(rest.status());
+        if (checked.ok()) {
+            out.add("\n" + testSummary(project, checkStarted));
+        }
+        if (rest.startup() != null) {
+            out.add("\n").add(rest.startup().parts());
+            if (rest.startup().result().ready() && playtests) {
+                replayPlaytests(project, out);
+            }
         }
         return out.text(maxChars, time.line(), hint(maxChars, results, started));
     }
@@ -165,6 +175,60 @@ final class DevCycle {
         }
         String hint = Budget.raise(maxChars, String.join(" ", where));
         return hint.isEmpty() ? "No other tool shows these lines." : hint;
+    }
+
+    /** Counts the class reports written by this check, leaving older reports out of the totals. */
+    static String testSummary(Path project, long since) {
+        Path dir = project.resolve("build").resolve("test-results").resolve("test");
+        if (Files.notExists(dir)) {
+            return "tests: none in src/test";
+        }
+        XMLInputFactory xml = XMLInputFactory.newDefaultFactory();
+        xml.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        xml.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        boolean hasReports = false;
+        int classes = 0;
+        long tests = 0;
+        long skipped = 0;
+        long failures = 0;
+        try (var reports = Files.newDirectoryStream(dir, "TEST-*.xml")) {
+            for (Path report : reports) {
+                if (!Files.isRegularFile(report)) {
+                    continue;
+                }
+                hasReports = true;
+                if (Files.getLastModifiedTime(report).toMillis() < since) {
+                    continue;
+                }
+                try (var contents = Files.newInputStream(report)) {
+                    var suite = xml.createXMLStreamReader(contents);
+                    try {
+                        if (suite.nextTag() != XMLStreamConstants.START_ELEMENT
+                                || !suite.getLocalName().equals("testsuite")) {
+                            throw new XMLStreamException("Expected a testsuite root");
+                        }
+                        tests += Integer.parseInt(suite.getAttributeValue(null, "tests"));
+                        skipped += Integer.parseInt(suite.getAttributeValue(null, "skipped"));
+                        failures += Integer.parseInt(suite.getAttributeValue(null, "failures"));
+                        classes++;
+                    } finally {
+                        suite.close();
+                    }
+                }
+            }
+        } catch (IOException | UncheckedIOException | XMLStreamException | NumberFormatException e) {
+            return "tests: could not read Gradle test reports";
+        }
+        if (!hasReports) {
+            return "tests: none in src/test";
+        }
+        if (classes == 0) {
+            return "tests: up to date, Gradle did not rerun them (nothing they depend on changed)";
+        }
+        return "tests: " + (tests - skipped - failures) + " passed"
+                + (skipped == 0 ? "" : ", " + skipped + " skipped")
+                + (failures == 0 ? "" : ", " + failures + " failed")
+                + " (" + classes + (classes == 1 ? " class)" : " classes)");
     }
 
     /**
@@ -314,8 +378,8 @@ final class DevCycle {
                                       boolean restart, Timings time) throws IOException, InterruptedException {
         // Every way that leaves a running server running sends it a changed pack, whatever happens to the jar (#690).
         if (build.jar() == null) {
-            return Deployed.not(new Budget.Parts().add("build ok in " + LogText.seconds(build.millis()) + " but no jar in " + project.resolve("build/libs")
-                    + "; nothing deployed" + (server.running() ? run.packIfChanged() : "")));
+            return new Deployed("build ok in " + LogText.seconds(build.millis()) + " but no jar in " + project.resolve("build/libs")
+                    + "; nothing deployed" + (server.running() ? run.packIfChanged() : ""), false, null);
         }
         Path target = OutputFile.check(target(platform, build.jar(), project), "deploy target");
         Path libs = config.serverDir().resolve("libs");
@@ -349,10 +413,10 @@ final class DevCycle {
             } catch (IOException e) {
                 // Best effort: the next dev_cycle that deploys sweeps again, as a step that reports a failure.
             }
-            return Deployed.not(new Budget.Parts().add(out.append("build ok in ").append(LogText.seconds(build.millis()))
+            return new Deployed(out.append("build ok in ").append(LogText.seconds(build.millis()))
                     .append(", jar unchanged: ").append(shown)
                     .append(" kept, server not restarted (server_stop then server_start restarts it)")
-                    .append(run.packIfChanged()).toString()));
+                    .append(run.packIfChanged()).toString(), false, null);
         }
         Steps steps = new Steps("dev_cycle").then(STOP_LEFTOVER);
         boolean stopping = wasRunning && restart;
@@ -455,28 +519,24 @@ final class DevCycle {
             out.append('\n').append(LoaderInstaller.removedLine(claimed[0], "the project's jar replaces it").strip());
         }
         if (!restart) {
-            return new Deployed(new Budget.Parts().add(out.append(wasRunning
-                    ? "; server still running the old jar until restarted" + run.packIfChanged() : "").toString()), true, false);
+            return new Deployed(out.append(wasRunning
+                    ? "; server still running the old jar until restarted" + run.packIfChanged() : "").toString(), true, null);
         }
         if (server.serverJar() == null && config.serverCommand() == null) {
-            return new Deployed(new Budget.Parts().add(
+            return new Deployed(
                     out.append("\nserver not set up, so nothing was started. Run server_setup, then ")
-                            .append(WorkspaceProjects.devCycle(config, project)).append(".").toString()), true, false);
+                            .append(WorkspaceProjects.devCycle(config, project)).append(".").toString(), true, null);
         }
         ServerRun.Report report = run.startAndReport(steps, false, 180);
         time.add("start", report.result().millis());
         if (report.result().agentMillis() >= 0) {
             time.add("agent", report.result().agentMillis());
         }
-        return new Deployed(new Budget.Parts().add(out.append('\n').toString()).add(report.parts()),
-                true, report.result().ready());
+        return new Deployed(out.toString(), true, report);
     }
 
     /** What the deploy step says, and whether it deployed the built jar (not when there was none or it was unchanged). */
-    private record Deployed(Budget.Parts parts, boolean deployed, boolean restarted) {
-        static Deployed not(Budget.Parts parts) {
-            return new Deployed(parts, false, false);
-        }
+    private record Deployed(String status, boolean deployed, ServerRun.Report startup) {
     }
 
     private Path server() {
