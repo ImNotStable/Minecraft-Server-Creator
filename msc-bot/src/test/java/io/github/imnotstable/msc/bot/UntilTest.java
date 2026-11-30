@@ -46,6 +46,17 @@ class UntilTest {
     }
 
     @Test
+    void aSavedLimitSaysSoWhenItMissesAndAHandWrittenOneDoesNot() {
+        TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        assertThat(run(p, "until title Round 2 max 30 saved", -1, 100))
+                .startsWith("not seen in 30 ticks;").endsWith("if the game is just slower)");
+        TestPlayer q = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        assertThat(run(q, "until title Round 2 max 30", -1, 100)).doesNotContain("saved run");
+        TestPlayer r = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        assertThat(run(r, "until title Round 1 max 120 saved", 40, 200)).isEqualTo("seen at tick 40 (2.0s)");
+    }
+
+    @Test
     void titleTwoStepsBackFinishesImmediatelyEvenInALaterTurn() throws InterruptedException {
         TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
         p.startScript(new java.util.concurrent.atomic.AtomicInteger(), false);

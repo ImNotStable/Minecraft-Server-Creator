@@ -377,7 +377,7 @@ final class Script {
      * and boss bars as they are on screen. A miss reports what the screen showed instead, so it reads as a finding.
      */
     static final class Until extends Step {
-        private static final Pattern MAX = Pattern.compile("(?i)(.*?)\\s*\\bmax\\s+(\\d+)");
+        private static final Pattern MAX = Pattern.compile("(?i)(.*?)\\s*\\bmax\\s+(\\d+)(?:\\s+saved)?");
         private static final Pattern HEALTH = Pattern.compile("(?i)health\\s*<=\\s*(\\d+(?:\\.\\d+)?)");
         private static final List<String> TEXTS = List.of("chat", "title", "actionbar", "sidebar", "bossbar");
         static final String FORMS = "until chat|title|actionbar|sidebar|bossbar <text>, until health<=N, "
@@ -387,6 +387,9 @@ final class Script {
         private final String text;
         private final double[] near;
         private final long max;
+        /** The max was written by a playtest save, not by hand: a timeout says so. */
+        private boolean saved;
+        static final String SAVED_NOTE = " (max from the saved run; raise it in the route file if the game is just slower)";
         private long deathsAtStart;
         /** Index of the cue this until matched, or -1; the next until counts cues after it. */
         long matchedCue = -1;
@@ -400,6 +403,13 @@ final class Script {
         }
 
         static Until of(String line) {
+            Until until = build(line);
+            until.saved = MAX.matcher(line.strip().substring(5).strip()).matches()
+                    && line.strip().toLowerCase(Locale.ROOT).endsWith(" saved");
+            return until;
+        }
+
+        private static Until build(String line) {
             String rest = line.strip().substring(5).strip();
             long max = MAX_TICKS;
             Matcher m = MAX.matcher(rest);
@@ -489,7 +499,7 @@ final class Script {
                 if (holds(p)) {
                     finish(String.format(Locale.ROOT, "seen at tick %d (%.1fs)", elapsed(p), elapsed(p) / 20.0));
                 } else if (elapsed(p) >= max) {
-                    fail("not seen in " + max + " ticks; " + missed(p));
+                    fail("not seen in " + max + " ticks; " + missed(p) + (saved ? SAVED_NOTE : ""));
                 }
             }
             return super.check(p);

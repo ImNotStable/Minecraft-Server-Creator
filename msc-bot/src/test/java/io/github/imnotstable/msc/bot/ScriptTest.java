@@ -54,7 +54,7 @@ class ScriptTest {
     void untilParsesItsFormsAndRefusesAMaxOverTheCap() {
         for (String ok : new String[] {"until chat Round 1", "until title Round 1 max 600", "until actionbar 3s",
                 "until sidebar Wave 2", "until bossbar Boss", "until health<=10", "until health <= 4.5 max 100",
-                "until near 1,-60,2", "until near 1 -60 2 3", "until dead", "UNTIL dead max 1200"}) {
+                "until near 1,-60,2", "until near 1 -60 2 3", "until dead", "UNTIL dead max 1200", "until dead max 90 saved"}) {
             assertThat(Script.parse(ok)).as(ok).isInstanceOf(Script.Until.class);
             assertThat(Script.parse(ok).endsOnTeleport()).as(ok).isFalse();
         }

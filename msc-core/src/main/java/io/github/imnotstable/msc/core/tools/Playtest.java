@@ -87,7 +87,7 @@ final class Playtest {
         waited.forEach((i, ticks) -> {
             String line = out.get(i);
             if (UNTIL.matcher(line).matches() && !MAX.matcher(line).matches()) {
-                out.set(i, line.stripTrailing() + " max " + Math.min(TICK_LIMIT, Math.max(MIN_MAX, 3 * ticks)));
+                out.set(i, line.stripTrailing() + " max " + Math.min(TICK_LIMIT, Math.max(MIN_MAX, 3 * ticks)) + " saved");
             }
         });
         return out;
@@ -156,7 +156,14 @@ final class Playtest {
 
     static String summary(Path file, String result) {
         String name = file.getFileName().toString();
-        return "playtest " + brief(name.substring(0, name.length() - SUFFIX.length()), 32) + ": " + brief(result, 80);
+        String head = "playtest " + brief(name.substring(0, name.length() - SUFFIX.length()), 32) + ": ";
+        // The saved-limit note goes last and would be cut off, so shorten what comes before it instead.
+        int note = result.indexOf(" (max from the saved run");
+        if (note >= 0) {
+            return head + brief(result.substring(0, note), 60) + " (max from the saved run; raise it in playtests/" + name
+                    + " if the game is just slower)";
+        }
+        return head + brief(result, 80);
     }
 
     private static String brief(String text, int maxChars) {

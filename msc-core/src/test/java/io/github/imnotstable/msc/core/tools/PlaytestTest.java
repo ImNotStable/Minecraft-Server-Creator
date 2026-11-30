@@ -20,7 +20,14 @@ class PlaytestTest {
         playtest.result(ok("seen at tick 10 (0.5s)"));
         playtest.result(ok("seen at tick 900 (45.0s)"));
         playtest.result(ok("waited 0.2s"));
-        assertThat(playtest.toSave()).containsExactly("Ann: until title Gate max 120", "until chat Hi max 100",
-                "until chat Yo max 500", "until chat Late max 1200", "wait 5");
+        assertThat(playtest.toSave()).containsExactly("Ann: until title Gate max 120 saved", "until chat Hi max 100 saved",
+                "until chat Yo max 500", "until chat Late max 1200 saved", "wait 5");
+    }
+
+    @Test
+    void aSavedLimitNamesTheRouteFileInItsSummary() {
+        String text = "not seen in 120 ticks; heard nothing (max from the saved run; raise it in the route file if the game is just slower)";
+        assertThat(Playtest.summary(java.nio.file.Path.of("playtests", "gate.txt"), text))
+                .contains("raise it in playtests/gate.txt if");
     }
 }
