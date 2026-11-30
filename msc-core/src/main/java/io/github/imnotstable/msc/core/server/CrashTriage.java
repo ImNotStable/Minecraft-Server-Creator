@@ -325,13 +325,8 @@ public final class CrashTriage {
     /**
      * The port from the log's start line. Minestom falls back to the launch environment or the main class's default.
      * Other platforms fall back to the game port in {@code server.properties}, or 25565 when it has no game port.
+     * serverPort is the SERVER_PORT value passed to this particular server.
      */
-    public static Integer gamePort(String logged, Path serverDir, Platform platform) {
-        return gamePort(logged, serverDir, platform, null,
-                platform == Platform.MINESTOM ? System.getenv("SERVER_PORT") : null);
-    }
-
-    /** Resolve the port with the environment value passed to this particular server. */
     public static Integer gamePort(String logged, Path serverDir, Platform platform, Path workspace,
                                    String serverPort) {
         return resolveGamePort(logged, serverDir, platform, serverPort,
