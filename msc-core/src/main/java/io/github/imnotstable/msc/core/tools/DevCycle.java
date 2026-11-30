@@ -160,8 +160,7 @@ final class DevCycle {
             if (world.editsApplied() != replayedAtEdits) {
                 replayPlaytests(project, out);
             } else if (!Playtest.files(project).isEmpty()) {
-                out.add("
-no code or world change since the last replay");
+                out.add("\nno code or world change since the last replay");
             }
         }
         return out.text(maxChars, time.line(), hint(maxChars, results, started));
