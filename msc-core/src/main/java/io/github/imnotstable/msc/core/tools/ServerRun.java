@@ -262,7 +262,8 @@ final class ServerRun {
         if (note != null) {
             return note;
         }
-        String taken = portHolderLine(CrashTriage.gamePort(null, config.serverDir(), server.platform()));
+        String taken = portHolderLine(CrashTriage.gamePort(null, config.serverDir(), server.platform(),
+                config.workspace(), server.minestomPortEnvironment()));
         return taken == null ? "server was not running" : "server was not running; " + taken;
     }
 
@@ -404,7 +405,7 @@ final class ServerRun {
                     .append("after ").append(LogText.seconds(r.millis())).append('\n');
             // What died and the likely fix first (ADR 0040), then the condensed errors.
             CrashTriage.Result triage = CrashTriage.triage(lines, config.serverDir(), server.lastLaunch(),
-                    server.platform(), this::packHolder);
+                    server.platform(), config.workspace(), server.minestomPortEnvironment(), this::packHolder);
             if (!triage.isEmpty()) {
                 out.append(triage.render(null)).append('\n');
             }

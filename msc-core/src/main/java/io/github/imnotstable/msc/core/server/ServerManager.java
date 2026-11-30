@@ -508,6 +508,11 @@ public final class ServerManager implements AutoCloseable {
         childEnvironment = Map.copyOf(env);
     }
 
+    /** The same SERVER_PORT override the Minestom child process receives. */
+    public synchronized String minestomPortEnvironment() {
+        return childEnvironment.getOrDefault("SERVER_PORT", System.getenv("SERVER_PORT"));
+    }
+
     /**
      * Type a line into the server console. A server that is not running or is being stopped is refused as the world
      * tools refuse it ({@link #notRunning}), and so is one that no longer reads its console: it closes it on its way

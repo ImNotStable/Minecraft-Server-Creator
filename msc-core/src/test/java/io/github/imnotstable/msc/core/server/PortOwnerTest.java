@@ -2,8 +2,14 @@ package io.github.imnotstable.msc.core.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.jar.Attributes;
+import java.util.jar.JarOutputStream;
+import java.util.jar.Manifest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class PortOwnerTest {
     private static final String NETSTAT = """
@@ -52,5 +58,24 @@ class PortOwnerTest {
         assertThat(PortOwner.line(25565, Long.MAX_VALUE, Path.of("no", ".msc", "server.pid"), Platform.MINESTOM))
                 .endsWith("stop it yourself, or set SERVER_PORT, or change the default "
                         + "in the main class's getOrDefault(\"SERVER_PORT\", ...)");
+    }
+
+    @Test
+    void minestomCanLookUpTheHolderWithoutStartupLogs(@TempDir Path dir) throws IOException {
+        Path run = Files.createDirectories(dir.resolve("servers/lobby"));
+        Path workspace = dir.resolve("project");
+        Path pkg = Files.createDirectories(workspace.resolve("src/main/java/example"));
+        Files.writeString(pkg.resolve("LobbyServer.java"), """
+                int port = Integer.parseInt(System.getenv().getOrDefault("SERVER_PORT", "25575"));
+                """);
+        Manifest manifest = new Manifest();
+        manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        manifest.getMainAttributes().put(Attributes.Name.MAIN_CLASS, "example.LobbyServer");
+        try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(run.resolve("server.jar")), manifest)) {
+            jar.finish();
+        }
+        Integer port = CrashTriage.gamePort(null, run, Platform.MINESTOM, workspace, null);
+        assertThat(port).isEqualTo(25575);
+        assertThat(PortOwner.fromNetstat(NETSTAT, port)).hasValue(4321);
     }
 }
