@@ -13,6 +13,7 @@ import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.templates.Templates;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileVisitResult;
@@ -30,6 +31,9 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.function.BiPredicate;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
 
 /**
  * {@code dev_cycle}: build, deploy, restart, report. The jar is built first ({@code mscJar}: only the jar, and on
@@ -123,7 +127,9 @@ final class DevCycle {
             }
         }
         time.add("tests", checked.millis());
-        if (!checked.ok()) {
+        if (checked.ok()) {
+            out.add(testSummary(project, checkStarted) + "\n");
+        } else {
             // Only a jar this call deployed is "deployed anyway": an unchanged one was kept, as its line says (#668).
             out.add("TESTS FAILED in " + LogText.seconds(checked.millis())
                     + (rest.deployed() ? " (the new jar is deployed anyway)" : "") + "\n")
@@ -165,6 +171,60 @@ final class DevCycle {
         }
         String hint = Budget.raise(maxChars, String.join(" ", where));
         return hint.isEmpty() ? "No other tool shows these lines." : hint;
+    }
+
+    /** Counts the class reports written by this check, leaving older reports out of the totals. */
+    static String testSummary(Path project, long since) {
+        Path dir = project.resolve("build").resolve("test-results").resolve("test");
+        if (Files.notExists(dir)) {
+            return "tests: none in src/test";
+        }
+        XMLInputFactory xml = XMLInputFactory.newDefaultFactory();
+        xml.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        xml.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        boolean hasReports = false;
+        int classes = 0;
+        long tests = 0;
+        long skipped = 0;
+        long failures = 0;
+        try (var reports = Files.newDirectoryStream(dir, "TEST-*.xml")) {
+            for (Path report : reports) {
+                if (!Files.isRegularFile(report)) {
+                    continue;
+                }
+                hasReports = true;
+                if (Files.getLastModifiedTime(report).toMillis() < since) {
+                    continue;
+                }
+                try (var contents = Files.newInputStream(report)) {
+                    var suite = xml.createXMLStreamReader(contents);
+                    try {
+                        if (suite.nextTag() != XMLStreamConstants.START_ELEMENT
+                                || !suite.getLocalName().equals("testsuite")) {
+                            throw new XMLStreamException("Expected a testsuite root");
+                        }
+                        tests += Integer.parseInt(suite.getAttributeValue(null, "tests"));
+                        skipped += Integer.parseInt(suite.getAttributeValue(null, "skipped"));
+                        failures += Integer.parseInt(suite.getAttributeValue(null, "failures"));
+                        classes++;
+                    } finally {
+                        suite.close();
+                    }
+                }
+            }
+        } catch (IOException | UncheckedIOException | XMLStreamException | NumberFormatException e) {
+            return "tests: could not read Gradle test reports";
+        }
+        if (!hasReports) {
+            return "tests: none in src/test";
+        }
+        if (classes == 0) {
+            return "tests: up to date, Gradle did not rerun them (no code change)";
+        }
+        return "tests: " + (tests - skipped - failures) + " passed"
+                + (skipped == 0 ? "" : ", " + skipped + " skipped")
+                + (failures == 0 ? "" : ", " + failures + " failed")
+                + " (" + classes + (classes == 1 ? " class)" : " classes)");
     }
 
     /**
