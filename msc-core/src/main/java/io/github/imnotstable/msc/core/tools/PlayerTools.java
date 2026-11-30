@@ -143,7 +143,7 @@ public final class PlayerTools implements AutoCloseable {
             String saved = replay != null && playtest.hasMisses() ? "replay: " + playtest.missCount() + "\n" : "";
             if (save != null) {
                 if (failure == null) {
-                    Playtest.save(file, actions);
+                    Playtest.save(file, playtest.toSave());
                     saved = "saved: playtests/" + file.getFileName() + "\n";
                 } else {
                     saved = "playtest not saved: " + failure + "\n";
