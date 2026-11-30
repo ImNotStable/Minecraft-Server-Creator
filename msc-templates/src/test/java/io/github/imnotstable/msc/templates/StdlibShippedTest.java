@@ -45,8 +45,9 @@ class StdlibShippedTest {
         }
 
         String api = Files.readString(root.resolve("libs/stdlib/API.md"));
-        assertThat(api).contains("## db.Repository<T extends Record>", "- static <T extends Record> Repository<T> of(",
-                "# " + adapter + " " + version);
+        assertThat(api).startsWith("# msc-stdlib API: about 60k characters. Grep this file for a type or method name; do not read it whole. api_search finds the same entries.\n")
+                .contains("## db.Repository<T extends Record>", "- static <T extends Record> Repository<T> of(",
+                        "# " + adapter + " " + version);
         if (id.equals(Templates.MINESTOM_SERVER)) {
             assertThat(api.lines()).anyMatch(line -> line.startsWith("- static CompletableFuture<Void> place(")
                     && line.contains(") throws IOException  //"));
