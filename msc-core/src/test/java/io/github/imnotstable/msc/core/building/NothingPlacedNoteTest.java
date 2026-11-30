@@ -15,7 +15,23 @@ class NothingPlacedNoteTest {
 
     private static List<String> notes(String steps) throws Exception {
         List<Step> parsed = new BuildScript("world", null).parse(steps);
-        return Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, NothingPlacedNoteTest::world).emptySteps();
+        return Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, NothingPlacedNoteTest::world).stepNotes();
+    }
+
+    @Test
+    void baseTrimWarnsWhenMoreThanAQuarterOfItsBlocksLandOnGround() throws Exception {
+        String build = """
+                fill 0,0,0 3,1,3 stone_bricks
+                trim 0,0,0 3,1,3 stone_brick_slab at=base
+                """;
+        // The trim has 20 cells. Five ground supports are exactly a quarter.
+        assertThat(notes("fill -1,-1,-1 -1,-1,3 grass_block\n" + build)).isEmpty();
+
+        List<Step> parsed = new BuildScript("world", null).parse("fill -1,-1,-1 -1,-1,4 grass_block\n" + build);
+        Canvas canvas = Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, NothingPlacedNoteTest::world);
+        assertThat(canvas.stepNotes()).containsExactly("step 3 trim at=base: 6 of its blocks land on ground, "
+                + "not on the building; set the box to the building's footprint");
+        assertThat(canvas.planned(-1, 0, 4)).contains("stone_brick_slab");
     }
 
     @Test

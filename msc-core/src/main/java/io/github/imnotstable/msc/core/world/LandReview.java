@@ -38,7 +38,7 @@ public final class LandReview {
     }
 
     /** Whether a block (brief id) is land: soil, rock or terracotta of any colour (not glazed). */
-    static boolean land(String id) {
+    public static boolean land(String id) {
         return SOIL.contains(id) || ROCK.contains(id) || id.endsWith("_terracotta") && !id.contains("glazed");
     }
 

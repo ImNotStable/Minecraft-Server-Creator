@@ -79,17 +79,17 @@ public final class Builder {
             Canvas canvas = draw(bounds, steps, tool);
             Region used = canvas.used();
             List<String> commands = canvas.commands();
-            String emptySteps = emptyStepLines(canvas);
+            String stepNotes = stepNoteLines(canvas);
             if (used == null) {
                 return (commands.isEmpty() ? NOTHING : "dry run, nothing run: no blocks, " + commands.size()
                         + " command" + (commands.size() == 1 ? "" : "s") + ", first: " + commands.getFirst())
-                        + emptySteps;
+                        + stepNotes;
             }
             String check = hub.current() == null ? "block names not checked: the server is not running"
                     : check(world.run(), canvas, used) == null ? "block names: all valid" : null;
             return "dry run, nothing placed: " + canvas.placed() + " blocks in " + Coords.show(used) + " size "
                     + used.sizeX() + "x" + used.sizeY() + "x" + used.sizeZ() + "\n" + counts(canvas.counts()) + "\n"
-                    + check + emptySteps
+                    + check + stepNotes
                     + (canvas.notes().isEmpty() ? "" : "\nwould touch detail blocks:\n" + String.join("\n", canvas.notes()))
                     + (commands.isEmpty() ? "" : "\nthen " + commands.size() + " command"
                     + (commands.size() == 1 ? "" : "s"));
@@ -118,12 +118,12 @@ public final class Builder {
         Canvas canvas = new Canvas(grown, reader);
         int number = 0;
         for (Step s : steps) {
-            number++;
+            canvas.setStepNumber(++number);
             DetailHits hits = DetailHits.reshapes(s) ? DetailHits.take(canvas, s, number) : null;
             long before = canvas.writes();
             s.draw(canvas);
             if (canvas.writes() == before && drawsBlocks(s)) {
-                canvas.noteEmptyStep("step " + number + " " + s.getClass().getSimpleName().toLowerCase(Locale.ROOT)
+                canvas.noteStep(s.getClass().getSimpleName().toLowerCase(Locale.ROOT)
                         + " placed nothing: " + reason(s));
             }
             String line = hits == null ? null : hits.report(canvas);
@@ -169,11 +169,11 @@ public final class Builder {
 
     private String build(Region bounds, List<Step> steps, boolean physics, String tool) throws InterruptedException {
         Canvas canvas = draw(bounds, steps, tool);
-        String emptySteps = emptyStepLines(canvas);
+        String stepNotes = stepNoteLines(canvas);
         Region used = canvas.used();
         List<String> commands = canvas.commands();
         if (used == null && commands.isEmpty()) {
-            return NOTHING + emptySteps;
+            return NOTHING + stepNotes;
         }
         WorldService.Run run = world.run();
         if (used != null) {
@@ -205,7 +205,7 @@ public final class Builder {
         String id = world.remember(ids, where, run,
                 summons ? List.of("kill @e[tag=" + canvas.tag() + "]") : List.of());
         if (used == null) {
-            return "edit " + id + ": no blocks" + emptySteps + ran + (backup.isEmpty() ? "" : "\n" + backup);
+            return "edit " + id + ": no blocks" + stepNotes + ran + (backup.isEmpty() ? "" : "\n" + backup);
         }
         String counts = counts(canvas.counts());
         if (changed == 0 && commands.isEmpty()) {
@@ -213,7 +213,7 @@ public final class Builder {
             // passed instead of asking for a re-review that can only say the same (ADR 0119).
             return "edit " + id + ": nothing changed: all " + canvas.placed() + " blocks in " + Coords.show(used)
                     + " already were what this batch places. Running it again does the same; change the steps, or "
-                    + "move on" + emptySteps + (backup.isEmpty() ? "" : "\n" + backup)
+                    + "move on" + stepNotes + (backup.isEmpty() ? "" : "\n" + backup)
                     + (world.reviews().count().isEmpty() ? "" : "\n" + world.reviews().count());
         }
         world.edited(used, changed, tool);
@@ -222,7 +222,7 @@ public final class Builder {
         return "edit " + id + ": " + changed + " blocks changed"
                 + (changed == canvas.placed() ? "" : " (" + canvas.placed() + " placed)") + ", region "
                 + Coords.show(used) + (canvas.counts().size() > 1 ? "\n" + counts : "")
-                + landLines(steps) + emptySteps + fittings(canvas, id) + ran + (backup.isEmpty() ? "" : "\n" + backup) + drops
+                + landLines(steps) + stepNotes + fittings(canvas, id) + ran + (backup.isEmpty() ? "" : "\n" + backup) + drops
                 + (world.reviews().count().isEmpty() ? "" : "\n" + world.reviews().count());
     }
 
@@ -237,8 +237,8 @@ public final class Builder {
         return out.toString();
     }
 
-    private static String emptyStepLines(Canvas canvas) {
-        List<String> lines = canvas.emptySteps();
+    private static String stepNoteLines(Canvas canvas) {
+        List<String> lines = canvas.stepNotes();
         return lines.isEmpty() ? "" : "\n" + String.join("\n", lines);
     }
 

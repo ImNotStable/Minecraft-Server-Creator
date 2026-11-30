@@ -1,9 +1,11 @@
 package io.github.imnotstable.msc.core.building;
 
 import io.github.imnotstable.msc.core.world.BlockNames;
+import io.github.imnotstable.msc.core.world.LandReview;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -129,6 +131,9 @@ final class Detail {
                 }
             }
         }
+        Region canvasBounds = c.bounds();
+        BitSet baseCells = base ? new BitSet() : null;
+        int groundCells = 0;
         for (Object[] p : puts) {
             int x = (int) p[0];
             int y = (int) p[1];
@@ -143,8 +148,22 @@ final class Detail {
             String now = at.at(x, y, z);
             boolean open = BlockNames.isAir(now) || !Joins.solid(now) && Surface.plant(now);
             if ((replaceSolid ? Joins.solid(now) : open) && mask.allows(x, y, z)) {
+                if (baseCells != null && canvasBounds.contains(x, y, z)) {
+                    int index = canvasBounds.index(x, y, z);
+                    if (!baseCells.get(index)) {
+                        baseCells.set(index);
+                        String support = at.at(x, y - 1, z);
+                        if (support != null && LandReview.land(Joins.id(support))) {
+                            groundCells++;
+                        }
+                    }
+                }
                 c.set(x, y, z, (String) p[3]);
             }
+        }
+        if (baseCells != null && groundCells > baseCells.cardinality() / 4) {
+            c.noteStep("trim at=base: " + groundCells + " of its blocks land on ground, not on the building; "
+                    + "set the box to the building's footprint");
         }
     }
 
