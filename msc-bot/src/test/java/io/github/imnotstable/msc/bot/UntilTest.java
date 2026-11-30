@@ -58,9 +58,22 @@ class UntilTest {
             p.receive(new ClientboundSystemChatPacket(Component.text("Unrelated chat " + i), false));
         }
         drive(p, Script.parse("wait 2"), 20);
-        assertThat(p.runTurn(java.util.List.of("until title Wave 1 cleared"), "world", ignored -> {}, () -> -1, 4))
+        assertThat(p.runTurn(java.util.List.of("until title Wave 1 cleared"), "world", ignored -> {}, () -> -1, 4).text())
                 .contains("already shown at step 1 (tick " + tick + ")");
         assertThat(drive(p, Script.parse("until title Wave 1 cleared max 5"), 20)).startsWith("not seen in 5 ticks");
+        p.endScript();
+    }
+
+    @Test
+    void anUntilThatMatchesHistoryKeepsLaterCuesForTheNextUntil() throws InterruptedException {
+        TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        p.startScript(new java.util.concurrent.atomic.AtomicInteger(), false);
+        p.receive(new ClientboundSetTitleTextPacket(Component.text("Wave 1 cleared")));
+        p.receive(new ClientboundSetTitleTextPacket(Component.text("Wave 2")));
+        assertThat(p.runTurn(java.util.List.of("until title Wave 1 cleared"), "world", ignored -> {}, () -> -1, 1).text())
+                .contains("already shown");
+        assertThat(p.runTurn(java.util.List.of("until title Wave 2"), "world", ignored -> {}, () -> -1, 2).text())
+                .contains("already shown");
         p.endScript();
     }
 

@@ -532,15 +532,25 @@ class TestPlayerTest {
     }
 
     @Test
-    void timeLineUsesTheServersTicksWhenNoPacketCame() {
+    void timeLinePrefersTheServersTicksWhenAvailable() {
         TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
         p.clock = () -> 0L;
         assertThat(p.timeLine(0L, -1, true, 600)).isEqualTo(
                 "\ntime: 0.0 s wall-clock, 600 server ticks (from the server) in this call");
-        // Packets that did advance keep today's text; so does no server answer.
         p.receive(new ClientboundSetTimePacket(5_040, Map.of()));
-        assertThat(p.timeLine(0L, 5_000, true, 600)).isEqualTo("\ntime: 0.0 s wall-clock, 40 server ticks in this call");
+        assertThat(p.timeLine(0L, 5_000, true, 600)).isEqualTo(
+                "\ntime: 0.0 s wall-clock, 600 server ticks (from the server) in this call");
+        assertThat(p.timeLine(0L, 5_000, true, -1)).isEqualTo("\ntime: 0.0 s wall-clock, 40 server ticks in this call");
         assertThat(p.timeLine(0L, -1, true, -1)).contains("server ticks unknown");
+    }
+
+    @Test
+    void timeLineUsesServerTicksWhenPacketsDidNotAdvanceDuringAShortTurn() {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+        p.clock = () -> 300_000_000L;
+        p.receive(new ClientboundSetTimePacket(5_000, Map.of()));
+        assertThat(p.timeLine(0L, 5_000, true, 6)).isEqualTo(
+                "\ntime: 0.3 s wall-clock, 6 server ticks (from the server) in this call");
     }
 
     @Test

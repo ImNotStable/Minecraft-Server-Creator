@@ -388,6 +388,8 @@ final class Script {
         private final double[] near;
         private final long max;
         private long deathsAtStart;
+        /** Index of the cue this until matched, or -1; the next until counts cues after it. */
+        long matchedCue = -1;
 
         private Until(String line, String kind, String text, double[] near, long max) {
             super(line);
@@ -438,9 +440,17 @@ final class Script {
             if (watchesCue()) {
                 TestPlayer.Heard cue = p.heardSinceUntil(this::matchesCue);
                 if (cue != null) {
+                    matchedCue = cue.index();
                     finish("already shown at step " + cue.step() + " (tick " + cue.tick() + ")");
                 }
             }
+        }
+
+        private boolean matchedBy(TestPlayer.Heard cue) {
+            if (cue != null) {
+                matchedCue = cue.index();
+            }
+            return cue != null;
         }
 
         private boolean watchesCue() {
@@ -458,7 +468,7 @@ final class Script {
 
         private boolean holds(TestPlayer p) {
             return switch (kind) {
-                case "chat", "title" -> p.heardSinceUntil(this::matchesCue) != null;
+                case "chat", "title" -> matchedBy(p.heardSinceUntil(this::matchesCue));
                 case "actionbar" -> has(p.hud().actionBar());
                 case "sidebar" -> p.hud().sidebar().stream().anyMatch(this::has);
                 case "bossbar" -> p.hud().bossbars().stream().anyMatch(this::has);

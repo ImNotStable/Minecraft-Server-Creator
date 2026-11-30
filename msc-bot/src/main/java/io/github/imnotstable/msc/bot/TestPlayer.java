@@ -207,7 +207,7 @@ public final class TestPlayer implements Bot {
     private boolean sprinting;
     private Script.Step current;
     private long ticks;
-    record Heard(String text, int step, long tick) {
+    record Heard(String text, int step, long tick, long index) {
     }
 
     /** Chat lines and titles, newest last. Markers count all lines, including discarded ones. */
@@ -343,15 +343,18 @@ public final class TestPlayer implements Bot {
                                             LongSupplier serverAge) throws InterruptedException, E {
         startScript(new AtomicInteger(), false);
         try {
-            return runTurn(lines, world, onResult, serverAge, 1);
+            TurnReport report = runTurn(lines, world, onResult, serverAge, 1);
+            String time = report.timing().line("", !lines.isEmpty());
+            return report.text() + report.status().line() + (time.isEmpty() ? "" : "
+" + time);
         } finally {
             endScript();
         }
     }
 
     @Override
-    public <E extends Exception> String runTurn(List<String> lines, String world, StepListener<E> onResult,
-                                                LongSupplier serverAge, int firstStep) throws InterruptedException, E {
+    public <E extends Exception> TurnReport runTurn(List<String> lines, String world, StepListener<E> onResult,
+                                                    LongSupplier serverAge, int firstStep) throws InterruptedException, E {
         List<Script.Step> steps = new ArrayList<>();
         for (String line : lines) {
             steps.add(Script.parse(line));
@@ -383,9 +386,8 @@ public final class TestPlayer implements Bot {
         synchronized (this) {
             long serverEnd = steps.isEmpty() ? -1 : serverAge.getAsLong();
             long serverTicks = serverStart >= 0 && serverEnd >= serverStart ? serverEnd - serverStart : -1;
-            out.append(status()).append(timeLine(start, startTicks, !steps.isEmpty(), serverTicks));
+            return new TurnReport(out.toString(), playerStatus(), timing(start, startTicks, serverTicks));
         }
-        return out.toString();
     }
 
     /** Simulate movement in the world the player is in; {@code base} is the server's first world. */
@@ -554,8 +556,9 @@ public final class TestPlayer implements Bot {
 
     /** Called under the player's lock, when the current step finishes for any reason. */
     private void endStep() {
-        if (current instanceof Script.Until) {
-            heardAtUntilEnd = heardCount;
+        if (current instanceof Script.Until until) {
+            // After a match the cursor sits just past that cue, so later cues still count for the next until.
+            heardAtUntilEnd = until.matchedCue >= 0 ? until.matchedCue + 1 : heardCount;
             trimHeard();
         }
         current = null;
@@ -594,43 +597,47 @@ public final class TestPlayer implements Bot {
         return timeLine(start, startTicks, stepped, -1);
     }
 
-    /** As above; {@code serverTicks} (-1 when unknown) is what the server's world age advanced, used when the packets say nothing. */
+    /** As above, with the server's world age used when available. */
     synchronized String timeLine(long start, long startTicks, boolean stepped, long serverTicks) {
+        String line = timing(start, startTicks, serverTicks).line("", stepped);
+        return line.isEmpty() ? "" : "\n" + line;
+    }
+
+    private Timing timing(long start, long startTicks, long serverTicks) {
         long endTicks = worldAge;
         long elapsed = clock.getAsLong() - start;
-        String ticks;
-        boolean packetsKnown = startTicks >= 0 && !(endTicks < startTicks
-                || (endTicks == startTicks && elapsed > Duration.ofSeconds(2).toNanos()));
-        if (!packetsKnown && serverTicks >= 0) {
-            ticks = serverTicks + " server ticks (from the server)";
+        long ticks = 0;
+        boolean fromServer = false;
+        String unknown = null;
+        if (serverTicks >= 0) {
+            ticks = serverTicks;
+            fromServer = true;
         } else if (startTicks < 0) {
-            ticks = "server ticks unknown (no world-time packet came before the call)";
+            unknown = "no world-time packet came before the call";
         } else if (endTicks < startTicks || (endTicks == startTicks && elapsed > Duration.ofSeconds(2).toNanos())) {
-            ticks = "server ticks unknown (the server's time updates did not advance)";
+            unknown = "the server's time updates did not advance";
         } else {
-            ticks = (endTicks - startTicks) + " server ticks";
+            ticks = endTicks - startTicks;
         }
-        StringBuilder line = new StringBuilder("\ntime: " + Hud.seconds(elapsed)
-                + " wall-clock, " + ticks + " in this call");
-        boolean more = false;
+        String afterJoin = null;
         if (joinedAt != null && !joinReported) {
             joinReported = true;
             String first = hud.firstSeen(joinedAt);
-            line.append("; after join: ").append(first.isEmpty() ? "no sidebar, title or chat yet" : first);
-            more = true;
+            afterJoin = first.isEmpty() ? "no sidebar, title or chat yet" : first;
         }
-        if (!deathsAt.isEmpty()) {
-            line.append("; deaths at ").append(String.join(", ", deathsAt.stream().map(t -> Hud.seconds(t - start))
-                    .toList()));
-            more = true;
-        }
-        return stepped || more ? line.toString() : "";
+        return new Timing(elapsed, ticks, fromServer, unknown, afterJoin,
+                deathsAt.stream().map(t -> t - start).toList());
     }
 
     String status() {
-        return String.format("%s at %.2f,%.2f,%.2f yaw %.0f pitch %.0f%s, %s, food %d%s", name, body.x,
-                body.y, body.z, yaw, pitch, body.onGround ? " on ground" : " in air", healthText(), food,
-                life.dead() ? ", dead" : "");
+        return playerStatus().line();
+    }
+
+    private Status playerStatus() {
+        return new Status(String.format("%s at %.2f,%.2f,%.2f", name, body.x, body.y, body.z),
+                String.format(" yaw %.0f pitch %.0f", yaw, pitch),
+                (body.onGround ? " on ground" : " in air") + ", " + healthText() + ", food " + food
+                        + (life.dead() ? ", dead" : ""));
     }
 
     /** The health as the server last sent it; a negative value is reported, not hidden, as the server's own. */
@@ -850,15 +857,18 @@ public final class TestPlayer implements Bot {
     /** Marks a heard title (or subtitle) apart from chat. */
     static final String TITLE = "\0title ";
     private static final int MAX_HEARD = 100;
+    /** A script that never ends an until still keeps at most this many lines, so history stays bounded. */
+    private static final int MAX_SCRIPT_HEARD = 1000;
 
     private synchronized void hear(String line) {
-        heard.addLast(new Heard(line, scriptStep.get(), ticks));
+        heard.addLast(new Heard(line, scriptStep.get(), ticks, heardCount));
         heardCount++;
         trimHeard();
     }
 
     private void trimHeard() {
-        while (heard.size() > MAX_HEARD && (!scriptActive || heardCount - heard.size() < heardAtUntilEnd)) {
+        while (heard.size() > MAX_SCRIPT_HEARD
+                || heard.size() > MAX_HEARD && (!scriptActive || heardCount - heard.size() < heardAtUntilEnd)) {
             heard.removeFirst();
         }
     }

@@ -165,6 +165,14 @@ class ProtocolTableTest {
         assertThat(onThePreviousProtocol("table")).isEqualTo(EXPECTED);
     }
 
+    @Test
+    void returnsTurnReportsAcrossThePreviousProtocolClassLoader() throws Exception {
+        assertThat(onThePreviousProtocol("turnReport")).isInstanceOfSatisfying(Bot.TurnReport.class, report -> {
+            assertThat(report.status().line()).startsWith("MscTester at ");
+            assertThat(report.timing().line("", true)).contains("wall-clock");
+        });
+    }
+
     /** Run the static Wire method {@code method} with the previous MCProtocolLib, in its own class loader. */
     static Object onThePreviousProtocol(String method) throws Exception {
         Path protocols = Path.of(System.getProperty("msc.bot.protocols"));

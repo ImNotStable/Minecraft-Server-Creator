@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -294,32 +295,28 @@ public final class PlayerTools implements AutoCloseable {
             List<GameObjectives.Probe> probes = proxy ? List.of()
                     : playing.values().stream().map(bot -> probe(bot, world)).toList();
             Set<String> metBefore = proxy ? Set.of() : this.worlds.objectives().metBefore(probes);
-            // One bot: its report as before. Several: a header per turn, each chat line once (the first bot that saw it).
-            Set<String> chat = playing.size() > 1 ? new HashSet<>() : null;
+            TurnReports reports = new TurnReports(playing.size() > 1);
             Set<String> played = new HashSet<>();
             Views views = new Views(showViews ? steps : List.of(), world, proxy);
             for (Turn t : turns) {
                 Bot bot = playing.get(key(t.bot()));
-                play(bot, t.lines(), world, chat, out, playtest, views);
+                play(bot, t.lines(), world, reports, out, playtest, views);
                 played.add(key(t.bot()));
             }
             for (Map.Entry<String, Bot> b : playing.entrySet()) {
                 if (!played.contains(b.getKey())) {
-                    play(b.getValue(), List.of(), world, chat, out, playtest, views); // joined only: what it saw and where it stands
+                    play(b.getValue(), List.of(), world, reports, out, playtest, views); // joined only: what it saw and where it stands
                 }
             }
             // Which declared objectives this run reached (ADR 0132); behind a proxy there is no agent to check with.
             String goals = proxy ? "" : this.worlds.objectives().record(probes, metBefore);
-            if (!goals.isEmpty()) {
-                out.append(goals).append('\n');
-            }
             String left = null;
             if (leave) {
                 playing.values().forEach(this::drop);
                 left = playing.size() == 1 ? "left the server" : String.join(", ", playing.values().stream()
                         .map(Bot::name).toList()) + " left the server";
             }
-            return views.report(out, left);
+            return views.report(out, reports, goals, left);
         } finally {
             playing.values().forEach(Bot::endScript);
             if (leave) {
@@ -339,13 +336,88 @@ public final class PlayerTools implements AutoCloseable {
             + "(numbered dots), pixel font; no health/xp bars or crosshair";
     private static final int MAX_VIEWS = 4;
 
-    private record RunReport(StringBuilder body, String captions, String left, boolean proxy, List<byte[]> images,
-                             int tokens) {
+    private record RunReport(StringBuilder body, TurnReports reports, String goals, String captions, String left,
+                             boolean proxy, List<byte[]> images, int tokens) {
         Tool.Output output(String heading, String nudge) {
-            String ending = nudge.isEmpty() ? left : left == null ? nudge : left + "\n" + nudge;
-            String text = new Budget.Parts().add(heading).add(captions).cut(cut(body))
-                    .text(Budget.DEFAULT_CHARS, ending, FEWER);
+            String ending = lines(reports.summary(), goals, left, nudge);
+            String text = reportText(heading + captions, body, ending, reports, Budget.DEFAULT_CHARS);
             return new Tool.Output(text, tokens, images);
+        }
+    }
+
+    /** Keeps the final state, timings and objectives outside the part of the report that can be cut. */
+    private static String reportText(String heading, StringBuilder out, String ending, TurnReports reports, int cap) {
+        String body = out.toString().stripTrailing();
+        int endingLength = ending.isEmpty() ? 0 : ending.length() + 1;
+        if (heading.length() + body.length() + endingLength > cap && reports.multi) {
+            ending = lines(reports.finalStatuses(), ending);
+        }
+        return new Budget.Parts().add(heading).cut(n -> Budget.truncate(body, n, FEWER))
+                .text(cap, ending.isEmpty() ? null : ending, FEWER);
+    }
+
+    private static String lines(String... parts) {
+        StringJoiner joined = new StringJoiner("\n");
+        for (String part : parts) {
+            if (part != null && !part.isEmpty()) {
+                joined.add(part);
+            }
+        }
+        return joined.toString();
+    }
+
+    private static final class TurnReports {
+        private final boolean multi;
+        private final Set<String> chat = new HashSet<>();
+        private final Map<String, Bot.Status> statuses = new LinkedHashMap<>();
+        private final Map<String, Bot.Timing> timings = new LinkedHashMap<>();
+        private boolean stepped;
+
+        TurnReports(boolean multi) {
+            this.multi = multi;
+        }
+
+        void append(StringBuilder out, String name, Bot.TurnReport report, boolean hasSteps) {
+            stepped |= hasSteps;
+            Bot.Status status = report.status();
+            Bot.Status previous = status == null ? null : statuses.put(name, status);
+            if (report.timing() != null) {
+                timings.merge(name, report.timing(), Bot.Timing::plus);
+            }
+            if (multi) {
+                line(out, "[" + name + "]");
+            }
+            line(out, multi ? sharedChat(report.text(), chat) : report.text());
+            if (multi && status != null && !status.sameState(previous)) {
+                line(out, status.line());
+            }
+        }
+
+        String finalStatuses() {
+            return String.join("\n", statuses.values().stream().map(Bot.Status::line).toList());
+        }
+
+        String summary() {
+            StringJoiner summary = new StringJoiner("\n");
+            if (!multi && !statuses.isEmpty()) {
+                summary.add(finalStatuses());
+            }
+            timings.forEach((name, timing) -> {
+                String line = timing.line(multi ? name + ", " : "", multi || stepped);
+                if (!line.isEmpty()) {
+                    summary.add(line);
+                }
+            });
+            return summary.toString();
+        }
+
+        private static void line(StringBuilder out, String text) {
+            if (!text.isEmpty()) {
+                if (!out.isEmpty() && out.charAt(out.length() - 1) != '\n') {
+                    out.append('\n');
+                }
+                out.append(text);
+            }
         }
     }
 
@@ -391,7 +463,7 @@ public final class PlayerTools implements AutoCloseable {
             }
         }
 
-        RunReport report(StringBuilder out, String left) throws Exception {
+        RunReport report(StringBuilder out, TurnReports reports, String goals, String left) throws Exception {
             StringBuilder captions = new StringBuilder();
             List<byte[]> images = new ArrayList<>();
             int tokens = 0;
@@ -419,7 +491,7 @@ public final class PlayerTools implements AutoCloseable {
                             .append(" not returned: at most 4 per call\n");
                 }
             }
-            return new RunReport(out, captions.toString(), left, proxy, images, tokens);
+            return new RunReport(out, reports, goals, captions.toString(), left, proxy, images, tokens);
         }
     }
 
@@ -644,7 +716,7 @@ public final class PlayerTools implements AutoCloseable {
         return bot;
     }
 
-    /** The server's world age in ticks, or -1 when the agent is older or cannot say; the time line's fallback for ticks. */
+    /** The server's world age in ticks, or -1 when the agent is older or cannot say. */
     private long serverAge() {
         try {
             Long age = hub.call(Ops.SERVER_INFO, new Ops.Empty()).worldAge();
@@ -657,13 +729,10 @@ public final class PlayerTools implements AutoCloseable {
         }
     }
 
-    /**
-     * Runs one bot's lines and adds its report to {@code out}; with {@code chat} (several bots), under the bot's name
-     * and without chat lines an earlier report of this call showed. A kick ends the call with what came before it.
-     */
-    private void play(Bot bot, List<String> lines, String world, Set<String> chat, StringBuilder out,
+    /** Runs one bot's lines. A kick ends the call with what came before it. */
+    private void play(Bot bot, List<String> lines, String world, TurnReports reports, StringBuilder out,
                       Playtest playtest, Views views) throws Exception {
-        String report;
+        Bot.TurnReport report;
         try {
             playtest.startTurn();
             report = bot.runTurn(lines, world, result -> views.capture(playtest.result(result), result.screen()),
@@ -671,11 +740,7 @@ public final class PlayerTools implements AutoCloseable {
         } catch (IllegalArgumentException e) {
             throw new ToolException(e.getMessage());
         }
-        if (chat != null) {
-            out.append('[').append(bot.name()).append("]\n");
-            report = sharedChat(report, chat);
-        }
-        out.append(report);
+        reports.append(out, bot.name(), report, !lines.isEmpty());
         if (!bot.connected()) {
             // A kick is a failed play-test, not a result: say so first and keep what happened before it.
             String why = bot.disconnectReason();
@@ -686,10 +751,10 @@ public final class PlayerTools implements AutoCloseable {
                 }
             }
             // One budget (#473): the kick line and "error: " are kept, what happened before it gets the rest.
-            throw new ToolException(new Budget.Parts()
-                    .add("the test player " + (chat != null ? bot.name() + " " : "") + "was kicked"
-                            + (why != null ? ": " + why : "") + "\n").cut(cut(out))
-                    .text(Budget.DEFAULT_CHARS - "error: ".length(), null, FEWER));
+            String heading = "the test player " + (reports.multi ? bot.name() + " " : "") + "was kicked"
+                    + (why != null ? ": " + why : "") + "\n";
+            throw new ToolException(reportText(heading, out, reports.summary(), reports,
+                    Budget.DEFAULT_CHARS - "error: ".length()));
         }
         playtest.finishTurn();
     }
@@ -702,7 +767,7 @@ public final class PlayerTools implements AutoCloseable {
                 kept.append(line).append('\n');
             }
         }
-        return kept.substring(0, kept.length() - 1);
+        return kept.isEmpty() ? "" : kept.substring(0, kept.length() - 1);
     }
 
     /** Lists the entities of one type in a region; the agent's {@code world.entities}. */
@@ -945,9 +1010,4 @@ public final class PlayerTools implements AutoCloseable {
     }
 
     private static final String FEWER = "Use fewer actions per call.";
-
-    private static java.util.function.IntFunction<String> cut(StringBuilder out) {
-        String text = out.toString();
-        return n -> Budget.truncate(text, n, FEWER);
-    }
 }

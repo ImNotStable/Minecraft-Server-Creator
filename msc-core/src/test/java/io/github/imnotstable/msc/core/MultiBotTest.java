@@ -3,11 +3,13 @@ package io.github.imnotstable.msc.core;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.imnotstable.msc.bot.Bot;
+import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tools.PlayerToolsAccess;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.LongSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,11 +52,50 @@ class MultiBotTest {
     void aJoinedBotWithoutActionsStillReportsAndLeaveDropsOnlyThisCallsBots() {
         FakeBot ann = adopt("Ann");
         FakeBot bob = adopt("Bob");
-        assertThat(h.ok("player_test", "join", "Ann\nBob")).contains("[Ann]\n  [chat] <Ann> hi\nAnn ran 0\n[Bob]\nBob ran 0");
+        assertThat(h.ok("player_test", "join", "Ann\nBob"))
+                .containsSubsequence("[Ann]\n  [chat] <Ann> hi\nAnn ran 0\nAnn at ", "\n[Bob]\nBob ran 0");
         assertThat(h.ok("player_test", "join", List.of("Bob"), "leave", true)).contains("left the server");
         assertThat(bob.closed).isTrue();
         assertThat(ann.closed).isFalse();
         assertThat(PlayerToolsAccess.joined(h.core.players())).isTrue();
+    }
+
+    @Test
+    void alternatingTurnsReportEachStateChangeAndOneTotalPerBot() {
+        h.ok("msc_status", "objectives", "win: seen title \"You win\"");
+        adopt("Ann").shows = Set.of("title You win");
+        adopt("Bob");
+        String out = h.ok("player_test", "actions", List.of("Ann: wait 1", "Bob: wait 1",
+                "Ann: wait 1", "Bob: wait 1", "Ann: jump", "Bob: wait 1", "Ann: wait 1", "Bob: wait 1",
+                "Ann: wait 1", "Bob: wait 1"));
+
+        assertThat(out.lines().filter(line -> line.startsWith("["))).containsExactly(
+                "[Ann]", "[Bob]", "[Ann]", "[Bob]", "[Ann]", "[Bob]", "[Ann]", "[Bob]", "[Ann]", "[Bob]");
+        assertThat(out.lines().filter(line -> line.contains(" at "))).containsExactly(
+                "Ann at 0,60,0 yaw 10 pitch 1 on ground, health 20.0, food 20",
+                "Bob at 0,60,0 yaw 10 pitch 1 on ground, health 20.0, food 20",
+                "Ann at 1,60,0 yaw 30 pitch 3 on ground, health 20.0, food 20");
+        assertThat(out.lines().filter(line -> line.startsWith("time:"))).containsExactly(
+                "time: Ann, 1.5 s wall-clock, 30 server ticks (from the server) in this call",
+                "time: Bob, 1.5 s wall-clock, 30 server ticks (from the server) in this call");
+        assertThat(out).endsWith("\nobjectives reached: win");
+    }
+
+    @Test
+    void aCutReportKeepsEveryBotsFinalStatusTimingAndObjectives() {
+        h.ok("msc_status", "objectives", "win: seen title \"You win\"");
+        FakeBot ann = adopt("Ann");
+        FakeBot bob = adopt("Bob");
+        ann.shows = Set.of("title You win");
+        ann.detail = bob.detail = "event ".repeat(140).stripTrailing();
+        String out = h.ok("player_test", "actions", List.of("Ann: wait 1", "Bob: wait 1",
+                "Ann: wait 1", "Bob: wait 1", "Ann: wait 1", "Bob: wait 1", "Ann: wait 1", "Bob: wait 1",
+                "Ann: jump", "Bob: jump"));
+
+        assertThat(out).startsWith("[Ann]\n").hasSizeLessThanOrEqualTo(Budget.DEFAULT_CHARS)
+                .containsSubsequence("[truncated:", "\nAnn at 1,60,0 yaw 50 pitch 5",
+                        "\nBob at 1,60,0 yaw 50 pitch 5", "\ntime: Ann, 1.5 s", "\ntime: Bob, 1.5 s")
+                .endsWith("\nobjectives reached: win");
     }
 
     @Test
@@ -226,6 +267,8 @@ class MultiBotTest {
         Set<String> shows = Set.of();
         Set<String> seen = Set.of();
         String worldSpawn;
+        String detail = "";
+        int position;
         boolean kickOnRun;
         boolean kicked;
         boolean closed;
@@ -257,6 +300,19 @@ class MultiBotTest {
             seen.addAll(shows); // kept until clearSeen, as a real bot keeps what it saw
             kicked = kickOnRun;
             return "  [chat] <Ann> hi\n" + name + " ran " + lines.size() + "\n";
+        }
+
+        @Override
+        public <E extends Exception> TurnReport runTurn(List<String> lines, String world, StepListener<E> result,
+                                                        LongSupplier serverAge, int firstStep) {
+            String text = run(lines, world).stripTrailing();
+            if (lines.contains("jump")) {
+                position++;
+            }
+            Status status = new Status(name + " at " + position + ",60,0",
+                    " yaw " + runs.size() * 10 + " pitch " + runs.size(), " on ground, health 20.0, food 20");
+            Timing timing = new Timing(300_000_000L, 6, true, null, null, List.of());
+            return new TurnReport(detail.isEmpty() ? text : text + "\n" + detail, status, timing);
         }
 
         @Override
