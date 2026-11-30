@@ -11,6 +11,7 @@ import io.github.imnotstable.msc.core.server.WorkspaceProjects;
 import io.github.imnotstable.msc.core.tool.Args;
 import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.ToolException;
+import io.github.imnotstable.msc.core.world.WorldService;
 import io.github.imnotstable.msc.templates.Templates;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -51,9 +52,12 @@ final class DevCycle {
     private final BuildWarmup warmup;
     private final BackgroundWork background;
     private final PlayerTools players;
+    private final WorldService world;
+    /** {@link WorldService#editsApplied} at the last replay of the saved playtests (#111). */
+    private long replayedAtEdits = -1; // -1: nothing replayed yet, so the first unchanged-jar cycle replays
 
     DevCycle(CoreConfig config, ServerManager server, ProjectBuilder builder, ServerRun run, BuildWarmup warmup,
-             BackgroundWork background, PlayerTools players) {
+             BackgroundWork background, PlayerTools players, WorldService world) {
         this.config = config;
         this.server = server;
         this.builder = builder;
@@ -61,6 +65,7 @@ final class DevCycle {
         this.warmup = warmup;
         this.background = background;
         this.players = players;
+        this.world = world;
     }
 
     /** Phase timings, shown on one line at the end so a slow phase is easy to spot. */
@@ -126,6 +131,11 @@ final class DevCycle {
                 tests.thread().interrupt();
             }
         }
+        // A code change is a jar this call deployed: an unchanged jar or a failed build changes nothing (ADR 0132).
+        // Before the replay, so what the replay reaches stays reached.
+        if (rest.deployed()) {
+            world.objectives().codeChanged();
+        }
         time.add("tests", checked.millis());
         if (!checked.ok()) {
             // Only a jar this call deployed is "deployed anyway": an unchanged one was kept, as its line says (#668).
@@ -145,11 +155,19 @@ final class DevCycle {
             if (rest.startup().result().ready() && playtests) {
                 replayPlaytests(project, out);
             }
+        } else if (!rest.deployed() && server.running() && playtests) {
+            // The jar is unchanged and the server runs: a world edit since the last replay can still break a route (#111).
+            if (world.editsApplied() != replayedAtEdits) {
+                replayPlaytests(project, out);
+            } else if (!Playtest.files(project).isEmpty()) {
+                out.add("\nno code or world change since the last replay");
+            }
         }
         return out.text(maxChars, time.line(), hint(maxChars, results, started));
     }
 
     private void replayPlaytests(Path project, Budget.Parts out) throws InterruptedException {
+        replayedAtEdits = world.editsApplied();
         try {
             for (Path file : Playtest.files(project)) {
                 out.add("\n" + players.runSaved(file));

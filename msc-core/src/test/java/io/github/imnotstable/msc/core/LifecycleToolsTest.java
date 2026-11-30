@@ -426,6 +426,61 @@ class LifecycleToolsTest {
     }
 
     @Test
+    void devCycleReplaysOnAnUnchangedJarOnlyAfterAWorldEditAndOnlyWithTheSavedBots() throws Exception {
+        Path folder = Files.createDirectory(project.resolve("playtests"));
+        Files.writeString(folder.resolve("route.txt"), "Alice: wait 1\nBob: wait 1\n");
+        List<String> ran = new ArrayList<>();
+        PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, ran));
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("playtest route: ok");
+        assertThat(ran).containsExactly("Alice: wait 1", "Bob: wait 1");
+        ran.clear();
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged", "no code or world change since the last replay")
+                .doesNotContain("playtest route");
+        assertThat(ran).isEmpty();
+
+        h.ok("build_batch", "steps", "fill 0,70,0 3,70,3 stone");
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged", "playtest route: ok")
+                .doesNotContain("no code or world change");
+        assertThat(ran).containsExactly("Alice: wait 1", "Bob: wait 1");
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("no code or world change since the last replay");
+    }
+
+    @Test
+    void devCycleReplaysTheFirstTimeAfterAServerStartWithNoEdits() throws Exception {
+        Files.writeString(Files.createDirectory(project.resolve("playtests")).resolve("route.txt"), "Alice: wait 1\n");
+        PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+        h.ok("dev_cycle", "project", "demo", "playtests", false);
+        h.ok("server_stop");
+        h.ok("server_start", "timeoutSeconds", 30);
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged", "playtest route: ok");
+    }
+
+    @Test
+    void devCycleReopensAReachedObjectiveOnlyWhenItDeploysAChangedJar() throws Exception {
+        PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+        h.ok("dev_cycle", "project", "demo");
+        h.ok("msc_status", "objectives", "spawn greeting: seen title \"Spawn ready\"");
+        assertThat(h.ok("player_test", "actions", "wait 1", "leave", true)).contains("objectives reached: spawn greeting");
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged");
+        assertThat(h.ok("msc_status", "builds", true)).contains("spawn greeting (seen title \"Spawn ready\"): reached")
+                .doesNotContain("before the last code change");
+
+        Files.writeString(project.resolve("broken.flag"), "");
+        assertThat(h.ok("dev_cycle", "project", "demo")).startsWith("BUILD FAILED");
+        assertThat(h.ok("msc_status", "builds", true)).doesNotContain("before the last code change");
+        Files.delete(project.resolve("broken.flag"));
+
+        Files.writeString(project.resolve("version.txt"), "2.0");
+        assertThat(h.ok("dev_cycle", "project", "demo", "playtests", false)).contains("server ready");
+        assertThat(h.ok("msc_status", "builds", true)).contains("reached before the last code change");
+    }
+
+    @Test
     void devCycleBuildsDeploysRestartsAndReportsRuntimeErrors() throws Exception {
         h.ok("server_start", "timeoutSeconds", 30);
         String first = h.ok("dev_cycle", "project", "demo");
