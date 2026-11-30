@@ -142,9 +142,11 @@ class GameObjectivesTest {
         // Reached by a teleport, but no walk leads there: listed, not gated.
         String out = record(o, new Game(Set.of("world 11 1 11"), Set.of(), null, null,
                 "not reachable from 0,1,0 to 11,1,11. Closest: 2,1,0\ngap to the east: 5 blocks"), Set.of());
-        assertThat(out).endsWith("reach the vault: no walkable path from spawn 0,1,0: not reachable from 0,1,0 to "
-                + "11,1,11. Closest: 2,1,0 gap to the east: 5 blocks");
-        assertThat(o.line()).contains("- reach the vault: reached; no walkable path from spawn");
+        // A bot reached it, so the finding is the soft one: the world may differ from the walked one.
+        assertThat(out).contains("reach the vault: a bot walked it (").endsWith("); the static check finds no path now: "
+                + "the world may differ from the walked one").doesNotContain("no walkable path");
+        assertThat(o.line()).contains("- reach the vault: reached; a bot walked it (");
+        assertThat(o.list()).contains("a bot walked it (").doesNotContain("no walkable path");
         record(o, new Game(Set.of("world 11 1 11"), Set.of(), null, null, null), Set.of());
         assertThat(o.line()).isEmpty();
     }
@@ -265,6 +267,15 @@ class GameObjectivesTest {
     }
 
     @Test
+    void anObjectiveNoBotReachedKeepsTheFlatNoPathLine() {
+        GameObjectives o = objectives();
+        o.declare("spawn: 0,1,0\nvault: region 10,1,10 12,3,12");
+        assertThat(record(o, new Game(Set.of(), Set.of(), null, null, "not reachable from 0,1,0 to 11,1,11"), Set.of()))
+                .endsWith("vault: no walkable path from spawn 0,1,0: not reachable from 0,1,0 to 11,1,11");
+        assertThat(o.line()).contains("; no walkable path from spawn: not reachable");
+    }
+
+    @Test
     void saysWhyAWalkWasNotCheckedAndKeepsTheLastFinding() {
         GameObjectives o = objectives();
         o.declare("spawn: 0,0,0\nvault: region 10,1,10 12,3,12");
@@ -275,7 +286,7 @@ class GameObjectivesTest {
             throw new IllegalStateException("nobody can stand at 0,0,0 (stone)");
         }, new ArrayList<>()), Set.of());
         assertThat(out).endsWith("vault: walk not checked: nobody can stand at 0,0,0 (stone)");
-        assertThat(o.line()).contains("no walkable path from spawn: not reachable");
+        assertThat(o.line()).contains("a bot walked it (").contains("the static check finds no path now");
         // An area too large is said and clears the finding; too far to read at all is silent.
         out = record(o, new Game(there, Set.of(), null, null, (s, g) -> {
             throw new Walk.Unchecked("area too large: edge");
@@ -296,7 +307,7 @@ class GameObjectivesTest {
         o.declare("spawn: 0,1,0" + vault);
         record(o, new Game(there, Set.of(), null, null, "not reachable"), Set.of());
         o.declare("spawn: 0,1,0" + vault);
-        assertThat(o.line()).contains("no walkable path");
+        assertThat(o.line()).contains("the static check finds no path now");
         o.declare("spawn: 5,1,5" + vault);
         assertThat(o.line()).isEmpty();
         record(o, new Game(there, Set.of(), null, null, "not reachable"), Set.of());

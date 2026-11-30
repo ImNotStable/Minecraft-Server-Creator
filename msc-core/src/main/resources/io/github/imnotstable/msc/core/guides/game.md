@@ -58,7 +58,7 @@ PLAY IT
 KEEP IT PLAYED THROUGH
 - Save a passing playthrough with player_test save=<name>. An attack without a target in reach counts as a miss. Replay reports how many swings missed. Use the same project= as dev_cycle, which replays it after deploy and restart.
 - A dev_cycle that deploys a new jar is a code change (an unchanged jar or a failed build is not): it reopens every reached objective, and msc_status and dev_cycle list the open ones until a bot reaches them again. Replay after the last change, not before it.
-- "no walkable path from spawn": a gap wider than a sprint jump, a drop that hurts, a wall or a door the route cannot open. Fix the level (or give the player the way you meant: a ladder, a bridge, a button that opens the door), then play again.
+- "no walkable path from spawn": a gap wider than a sprint jump, a drop that hurts, a wall or a door the route cannot open. Fix the level (or give the player the way you meant: a ladder, a bridge, a button that opens the door), then play again. "a bot walked it (date); the static check finds no path now": a bot did reach it, but the world is not the one it walked: rebuild what changed or play it again.
 - A jump the bot misses is hard for players too: widen it or say how in the game.
 
 RESET BEFORE EACH PLAYTHROUGH
