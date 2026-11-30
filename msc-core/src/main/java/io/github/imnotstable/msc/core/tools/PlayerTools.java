@@ -24,6 +24,7 @@ import io.github.imnotstable.msc.protocol.world.BlockGrid;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
 import io.github.imnotstable.msc.renderer.HudOverlay;
+import io.github.imnotstable.msc.renderer.Marker;
 import io.github.imnotstable.msc.renderer.RenderResult;
 import io.github.imnotstable.msc.renderer.View;
 import io.github.imnotstable.msc.renderer.WorldRenderer;
@@ -308,12 +309,13 @@ public final class PlayerTools implements AutoCloseable {
                 left = playing.size() == 1 ? "left the server" : String.join(", ", playing.values().stream()
                         .map(Bot::name).toList()) + " left the server";
             }
-            RenderResult image = shot == null || proxy ? null : screen(shot, world);
+            PlayerView view = shot == null || proxy ? null : screen(shot, world);
+            RenderResult image = view == null ? null : view.image();
             String viewLine = shot == null ? null : image == null
                     ? "view: no image behind a proxy (no agent reads the world); " + shot.summary()
                     : "view: " + image.width() + "x" + image.height() + ", " + shot.summary()
                             + (shots > 1 ? " (the last of " + shots + " view steps)" : "") + "; " + VIEW_CAPTION
-                            + markerLine(image.caption())
+                            + view.markerLine()
                             + "\nsaved: " + WorldTools.saveRender(config.dataDir().resolve("renders"), image.png());
             String tail = viewLine == null ? left : left == null ? viewLine : viewLine + "\n" + left;
             String text = new Budget.Parts().cut(cut(out)).text(Budget.DEFAULT_CHARS, tail, FEWER);
@@ -332,17 +334,18 @@ public final class PlayerTools implements AutoCloseable {
         }
     }
 
-    /** What a view image shows and leaves out: blocks are read when the call ends, entities at the view step. */
-    static final String VIEW_CAPTION = "approximate client screen: blocks as at the end of this call, entities as this "
-            + "client saw them at the view step (numbered dots), pixel font; no health/xp bars or crosshair";
+    /** What a view image shows and leaves out: blocks and signs are read when the call ends, entities at the view step. */
+    static final String VIEW_CAPTION = "approximate client screen: blocks and signs as at the end of this call, "
+            + "entities as this client saw them at the view step (numbered dots), pixel font; no health/xp bars or crosshair";
     /** About this many characters of the renderer's marker list follow the caption. */
     static final int MARKER_CHARS = 160;
 
     /**
      * The renderer's numbered marker list from a render caption, without its colour legend and cut at an entry
-     * boundary to about {@link #MARKER_CHARS}, as "\nmarkers: 1 zombie at 3,64,5; ..."; "" when nothing is marked.
+     * boundary to about {@link #MARKER_CHARS}, as "\nmarkers: 1 zombie at 3,64,5; ...; +N more"; "" when nothing is
+     * marked.
      */
-    static String markerLine(String caption) {
+    static String markerLine(String caption, int markerCount) {
         String prefix = "Markers, numbered (";
         int at = caption.indexOf(prefix);
         if (at < 0) {
@@ -352,7 +355,10 @@ public final class PlayerTools implements AutoCloseable {
         String line = caption.substring(caption.indexOf("): ", at) + 3, end < 0 ? caption.length() : end);
         if (line.length() > MARKER_CHARS) {
             int cut = line.lastIndexOf("; ", MARKER_CHARS);
-            line = (cut > 0 ? line.substring(0, cut) : line.substring(0, MARKER_CHARS)) + "; ...";
+            String kept = cut > 0 ? line.substring(0, cut) : line.substring(0, MARKER_CHARS);
+            int keptCount = kept.split("; ").length;
+            int leftOut = markerCount - keptCount;
+            line = kept + "; +" + leftOut + " more";
         }
         return "\nmarkers: " + line;
     }
@@ -362,11 +368,13 @@ public final class PlayerTools implements AutoCloseable {
     /** 16:9 at world_render's default width: about 200 image tokens. */
     static final int VIEW_WIDTH = 512;
 
+    private record PlayerView(RenderResult image, String markerLine) {}
+
     /**
      * The player's screen from a view step (ADR 0152): the eye view at 512x288 with the HUD drawn where a client at
      * GUI scale 2 puts it. Plain shapes and a pixel font stand in for the client's; it judges nothing.
      */
-    private RenderResult screen(Screen shot, String fallbackWorld) throws Exception {
+    private PlayerView screen(Screen shot, String fallbackWorld) throws Exception {
         String in = shot.world() != null ? shot.world() : fallbackWorld;
         int x = (int) Math.floor(shot.x());
         int y = (int) Math.floor(shot.eyeY());
@@ -382,8 +390,10 @@ public final class PlayerTools implements AutoCloseable {
         BlockGrid grid = worlds.readAll(region, WorldTools.MAX_RENDER_BLOCKS, "player_test view", null, signs);
         List<Ops.EntitySummary> seen = shot.entities().stream()
                 .map(e -> new Ops.EntitySummary(e.type(), e.x(), e.y(), e.z(), e.name())).toList();
-        return renderer.renderScreen(grid, new View.Camera(shot.x(), shot.eyeY(), shot.z(), shot.yaw(), shot.pitch(),
-                70), hud, VIEW_WIDTH, WorldTools.markers(seen, signs));
+        List<Marker> markers = WorldTools.markers(seen, signs);
+        RenderResult image = renderer.renderScreen(grid, new View.Camera(shot.x(), shot.eyeY(), shot.z(), shot.yaw(),
+                shot.pitch(), 70), hud, VIEW_WIDTH, markers);
+        return new PlayerView(image, markerLine(image.caption(), markers.size()));
     }
 
     /**
