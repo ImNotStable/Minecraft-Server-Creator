@@ -635,6 +635,15 @@ public final class PlayerTools implements AutoCloseable {
         return bot;
     }
 
+    /** The server's world age in ticks, or -1 when the agent cannot say; the time line's fallback for ticks. */
+    private long serverAge() {
+        try {
+            return hub.call(Ops.SERVER_INFO, new Ops.Empty()).worldAge();
+        } catch (RuntimeException e) {
+            return -1;
+        }
+    }
+
     /**
      * Runs one bot's lines and adds its report to {@code out}; with {@code chat} (several bots), under the bot's name
      * and without chat lines an earlier report of this call showed. A kick ends the call with what came before it.
@@ -644,7 +653,8 @@ public final class PlayerTools implements AutoCloseable {
         String report;
         try {
             playtest.startTurn();
-            report = bot.run(lines, world, result -> views.capture(playtest.result(result), result.screen()));
+            report = bot.run(lines, world, result -> views.capture(playtest.result(result), result.screen()),
+                    this::serverAge);
         } catch (IllegalArgumentException e) {
             throw new ToolException(e.getMessage());
         }

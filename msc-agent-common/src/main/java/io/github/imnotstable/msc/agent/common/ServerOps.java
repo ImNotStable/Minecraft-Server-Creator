@@ -22,7 +22,7 @@ public final class ServerOps {
 
     public Ops.ServerInfo info() {
         return main.call(() -> new Ops.ServerInfo(server.platform(), server.platformVersion(), server.minecraftVersion(),
-                server.worldNames(), server.onlinePlayers(), server.tps()));
+                server.worldNames(), server.onlinePlayers(), server.tps(), server.worldAge()));
     }
 
     /**
