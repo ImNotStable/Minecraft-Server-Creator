@@ -93,6 +93,17 @@ class BrushStepsTest {
     }
 
     @Test
+    void blendOverBuiltBlocksRewritesThem() throws Exception {
+        // Built stone_bricks pad on top of grass ground: blend reshapes the box, rewriting built blocks into air/grass/stone.
+        Canvas.WorldReader flat = land((x, z) -> 4);
+        Canvas c = draw("""
+                fill 4,5,4 6,5,6 stone_bricks
+                blend 3,4,3 7,6,7
+                """, flat);
+        assertThat(at(c, flat, 5, 5, 5)).isNotEqualTo("minecraft:stone_bricks");
+    }
+
+    @Test
     void paintBySlopeTouchesOnlySteepGround() throws Exception {
         Canvas.WorldReader cliff = land((x, z) -> x < 10 ? 4 : 14);
         Canvas c = draw("paint 0,0,0 20,20,20 andesite slope=60-90", cliff);
