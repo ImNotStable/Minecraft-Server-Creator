@@ -52,15 +52,18 @@ final class PlaytestBot implements Bot {
             if (line.equals("wait 1")) {
                 seen = Set.of("title Spawn ready");
             }
-            String problem = line.startsWith("goto ") ? failure : null;
+            String problem = line.startsWith("goto ") ? failure
+                    : line.equals("until title Missing") ? "not seen in 1200 ticks" : null;
             if (line.equals("say kick")) {
                 connected = false;
             }
             String outcome = problem == null ? "ok" : problem;
             Screen shot = line.equalsIgnoreCase("view") ? new Screen(world, ++view + 0.5, 65.6, 3.1, 20, 0,
                     List.of(), List.of(), null, null, null, List.of(), 0, List.of()) : null;
-            result.accept(new StepResult(outcome, problem == null, shot));
-            report.append(line).append(": ").append(outcome).append('\n');
+            StepResult step = line.equals("attack zombie") ? StepResult.miss("no zombie within reach")
+                    : new StepResult(outcome, problem == null, shot);
+            result.accept(step);
+            report.append(line).append(": ").append(step.text()).append('\n');
         }
         return report.toString();
     }

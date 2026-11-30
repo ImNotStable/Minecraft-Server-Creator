@@ -202,14 +202,14 @@ final class Script {
                 String type = entityType(w);
                 yield onceResult(line, p -> {
                     String hit = p.attackNearest(type, REACH);
-                    return hit == null ? missingEntity(type) : success("hit " + hit);
+                    return hit == null ? StepResult.miss(outOfReach(type)) : success("hit " + hit);
                 }, 5);
             }
             case "interact" -> {
                 String type = entityType(w);
                 yield onceResult(line, p -> {
                     String hit = p.interactNearest(type, REACH);
-                    return hit == null ? missingEntity(type) : success("clicked " + hit);
+                    return hit == null ? failure(outOfReach(type)) : success("clicked " + hit);
                 }, 5);
             }
             case "click" -> {
@@ -295,8 +295,8 @@ final class Script {
         return out;
     }
 
-    private static StepResult missingEntity(String type) {
-        return failure("no " + (type == null ? "entity" : type) + " within reach");
+    private static String outOfReach(String type) {
+        return "no " + (type == null ? "entity" : type) + " within reach";
     }
 
     @FunctionalInterface
@@ -435,6 +435,21 @@ final class Script {
         void start(TestPlayer p) {
             super.start(p);
             deathsAtStart = p.deaths();
+            if (watchesCue()) {
+                TestPlayer.Heard cue = p.heardSinceUntil(this::matchesCue);
+                if (cue != null) {
+                    finish("already shown at step " + cue.step() + " (tick " + cue.tick() + ")");
+                }
+            }
+        }
+
+        private boolean watchesCue() {
+            return kind.equals("chat") || kind.equals("title");
+        }
+
+        private boolean matchesCue(String line) {
+            return line.startsWith(TestPlayer.TITLE) ? kind.equals("title") && has(line.substring(TestPlayer.TITLE.length()))
+                    : kind.equals("chat") && has(line);
         }
 
         private boolean has(String seen) {
@@ -443,9 +458,7 @@ final class Script {
 
         private boolean holds(TestPlayer p) {
             return switch (kind) {
-                case "chat" -> p.heardSincePreviousStep().stream().anyMatch(l -> !l.startsWith(TestPlayer.TITLE) && has(l));
-                case "title" -> p.heardSincePreviousStep().stream()
-                        .anyMatch(l -> l.startsWith(TestPlayer.TITLE) && has(l.substring(TestPlayer.TITLE.length())));
+                case "chat", "title" -> p.heardSinceUntil(this::matchesCue) != null;
                 case "actionbar" -> has(p.hud().actionBar());
                 case "sidebar" -> p.hud().sidebar().stream().anyMatch(this::has);
                 case "bossbar" -> p.hud().bossbars().stream().anyMatch(this::has);

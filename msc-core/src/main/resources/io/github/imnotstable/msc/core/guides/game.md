@@ -49,11 +49,11 @@ PLAY IT
 - player_test with the moves a player makes (walk, forward with jump, use, interact, click, /commands the game gives players). At the end of each run it says which objectives the bot reached and why the others were not.
 - A game for several players: up to 8 bots stay joined; "Ann: walk 10,1,5" and "Bob: attack Ann" run in order, one bot at a time (nothing happens at once: a waiting bot stands frozen, so a PvP timing result may be the test, not your game), and join= adds bots.
 - Earn each objective as a player would. A tp straight into the finish proves nothing: the walk check still reports a region no walkable path reaches from spawn.
-- Use until, not wait, for anything on a timer: "until title Round 1" ends when it shows and, if it never does, says what the screen showed.
+- Use until, not wait, for anything on a timer: Chat and title waits match cues received since that bot's previous until ended, or since the playtest began. An earlier match reports the step and tick where the cue appeared. If no cue matches, the wait reports what the bot saw.
 - server_wait, not polling; world_entities shows mobs and items; server_command "tick sprint 600" skips waits (not on Minestom).
 
 KEEP IT PLAYED THROUGH
-- Save a passing playthrough with player_test save=<name>. Use the same project= as dev_cycle, which replays it after deploy and restart.
+- Save a passing playthrough with player_test save=<name>. An attack without a target in reach counts as a miss. Replay reports how many swings missed. Use the same project= as dev_cycle, which replays it after deploy and restart.
 - Every dev_cycle is a code change: it reopens every reached objective, and msc_status and dev_cycle list the open ones until a bot reaches them again. Replay after the last change, not before it.
 - "no walkable path from spawn": a gap wider than a sprint jump, a drop that hurts, a wall or a door the route cannot open. Fix the level (or give the player the way you meant: a ladder, a bridge, a button that opens the door), then play again.
 - A jump the bot misses is hard for players too: widen it or say how in the game.

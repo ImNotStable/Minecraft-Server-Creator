@@ -207,12 +207,17 @@ public final class TestPlayer implements Bot {
     private boolean sprinting;
     private Script.Step current;
     private long ticks;
-    /** Chat lines and titles heard, newest last, for until; {@code heardCount} counts every one ever heard. */
-    private final java.util.ArrayDeque<String> heard = new java.util.ArrayDeque<>();
+    record Heard(String text, int step, long tick) {
+    }
+
+    /** Chat lines and titles, newest last. Markers count all lines, including discarded ones. */
+    private final java.util.ArrayDeque<Heard> heard = new java.util.ArrayDeque<>();
     private long heardCount;
-    /** heardCount when the running step and the one before it began: until chat matches from the step before. */
     private long heardAtStep;
     private long heardAtPreviousStep;
+    private long heardAtUntilEnd;
+    private AtomicInteger scriptStep = new AtomicInteger();
+    private boolean scriptActive;
     private long deaths;
     /** When this call's deaths came (clock time), for the time line; guarded by this (the packet thread adds). */
     private final List<Long> deathsAt = new ArrayList<>();
@@ -336,6 +341,17 @@ public final class TestPlayer implements Bot {
     @Override
     public <E extends Exception> String run(List<String> lines, String world, StepListener<E> onResult,
                                             LongSupplier serverAge) throws InterruptedException, E {
+        startScript(new AtomicInteger(), false);
+        try {
+            return runTurn(lines, world, onResult, serverAge, 1);
+        } finally {
+            endScript();
+        }
+    }
+
+    @Override
+    public <E extends Exception> String runTurn(List<String> lines, String world, StepListener<E> onResult,
+                                                LongSupplier serverAge, int firstStep) throws InterruptedException, E {
         List<Script.Step> steps = new ArrayList<>();
         for (String line : lines) {
             steps.add(Script.parse(line));
@@ -351,16 +367,14 @@ public final class TestPlayer implements Bot {
         }
         StringBuilder out = new StringBuilder();
         drainEvents(out); // what happened since the last call, joining included
-        synchronized (heard) {
-            heardAtStep = heardCount; // until matches nothing heard before this call
-        }
+        int number = firstStep;
         for (Script.Step step : steps) {
             if (!connected()) {
                 out.append("stopped: disconnected").append(disconnect != null ? " (" + disconnect + ")" : "")
                         .append('\n');
                 break;
             }
-            begin(step);
+            begin(step, number++);
             StepResult result = awaitResult(step, Script.Step.WAIT);
             onResult.accept(result);
             out.append(step.text()).append(": ").append(result.text()).append('\n');
@@ -503,18 +517,48 @@ public final class TestPlayer implements Bot {
         refreshView();
     }
 
-    /** Make {@code step} the running step; the tick thread runs it from the next tick. */
+    @Override
+    public synchronized void startScript(AtomicInteger stepNumber, boolean joinedThisCall) {
+        scriptActive = true;
+        scriptStep = stepNumber;
+        heardAtStep = heardAtPreviousStep = heardCount;
+        heardAtUntilEnd = joinedThisCall ? 0 : heardCount;
+    }
+
+    @Override
+    public synchronized void endScript() {
+        scriptActive = false;
+        scriptStep = new AtomicInteger();
+        trimHeard();
+    }
+
     void begin(Script.Step step) {
+        begin(step, scriptStep.get() + 1);
+    }
+
+    /** Make {@code step} the running step; the tick thread runs it from the next tick. */
+    private void begin(Script.Step step, int number) {
         locate();
         step.prepare(this); // outside the lock: it may read the world through the agent
-        synchronized (heard) {
+        synchronized (this) {
             heardAtPreviousStep = heardAtStep;
             heardAtStep = heardCount;
-        }
-        synchronized (this) {
+            scriptStep.set(number);
             step.start(this);
             current = step;
+            if (step instanceof Script.Until && step.resultNow() != null) {
+                endStep();
+            }
         }
+    }
+
+    /** Called under the player's lock, when the current step finishes for any reason. */
+    private void endStep() {
+        if (current instanceof Script.Until) {
+            heardAtUntilEnd = heardCount;
+            trimHeard();
+        }
+        current = null;
     }
 
     /**
@@ -530,7 +574,7 @@ public final class TestPlayer implements Bot {
         synchronized (this) {
             step.finish(result);
             if (current == step) {
-                current = null;
+                endStep();
             }
         }
         return result;
@@ -673,14 +717,14 @@ public final class TestPlayer implements Bot {
                 if (!act(life.tick()).has(Life.Action.MOVE)) {
                     // until only watches: it still ends while the player cannot move, as when dead.
                     if (current instanceof Script.Until until && until.check(this)) {
-                        current = null;
+                        endStep();
                     }
                     return;
                 }
                 Script.Step step = current;
                 if (view == null && step != null && step.endsOnTeleport() && relocate) {
                     step.fail("stopped: " + RELOCATING);
-                    current = null;
+                    endStep();
                     step = null;
                 }
                 Physics.Input in = step == null ? Physics.Input.NONE : step.input(this);
@@ -690,7 +734,7 @@ public final class TestPlayer implements Bot {
                     } catch (Exception e) {
                         if (step != null) {
                             step.fail("stopped: cannot read blocks (" + e.getMessage() + ")");
-                            current = null;
+                            endStep();
                         }
                         return;
                     }
@@ -703,7 +747,7 @@ public final class TestPlayer implements Bot {
                     send(packet);
                 }
                 if (step != null && step.check(this)) {
-                    current = null;
+                    endStep();
                 }
             }
         } catch (RuntimeException e) {
@@ -807,29 +851,38 @@ public final class TestPlayer implements Bot {
     static final String TITLE = "\0title ";
     private static final int MAX_HEARD = 100;
 
-    private void hear(String line) {
-        synchronized (heard) {
-            if (heard.size() == MAX_HEARD) {
-                heard.removeFirst();
-            }
-            heard.add(line);
-            heardCount++;
+    private synchronized void hear(String line) {
+        heard.addLast(new Heard(line, scriptStep.get(), ticks));
+        heardCount++;
+        trimHeard();
+    }
+
+    private void trimHeard() {
+        while (heard.size() > MAX_HEARD && (!scriptActive || heardCount - heard.size() < heardAtUntilEnd)) {
+            heard.removeFirst();
         }
     }
 
     /** Chat lines and titles (marked {@link #TITLE}) heard since the step before the running one began, oldest first. */
-    List<String> heardSincePreviousStep() {
-        synchronized (heard) {
-            int n = (int) Math.min(heard.size(), heardCount - heardAtPreviousStep);
-            return List.copyOf(new ArrayList<>(heard).subList(heard.size() - n, heard.size()));
+    synchronized List<String> heardSincePreviousStep() {
+        int n = (int) Math.min(MAX_HEARD, Math.min(heard.size(), heardCount - heardAtPreviousStep));
+        return heard.stream().skip(heard.size() - n).map(Heard::text).toList();
+    }
+
+    /** The first matching cue since the previous until finished, within this script. */
+    synchronized Heard heardSinceUntil(java.util.function.Predicate<String> matches) {
+        long index = heardCount - heard.size();
+        for (Heard cue : heard) {
+            if (index++ >= heardAtUntilEnd && matches.test(cue.text())) {
+                return cue;
+            }
         }
+        return null;
     }
 
     /** The newest chat line heard, else null. */
-    String lastChat() {
-        synchronized (heard) {
-            return heard.reversed().stream().filter(l -> !l.startsWith(TITLE)).findFirst().orElse(null);
-        }
+    synchronized String lastChat() {
+        return heard.reversed().stream().map(Heard::text).filter(l -> !l.startsWith(TITLE)).findFirst().orElse(null);
     }
 
     synchronized long deaths() {
@@ -1258,7 +1311,7 @@ public final class TestPlayer implements Bot {
                 Script.Step step = current;
                 if (moved > TELEPORT && step != null && step.endsOnTeleport()) {
                     step.fail(String.format("moved by server to %.2f,%.2f,%.2f (%.1f blocks)", nx, ny, nz, moved));
-                    current = null;
+                    endStep();
                 }
                 teleported = moved > TELEPORT;
             }
@@ -1312,7 +1365,7 @@ public final class TestPlayer implements Bot {
         Life.Transition t = act(life.on(input));
         if (t.has(Life.Action.END_STEP) && stopped != null && current != null) {
             current.fail(stopped);
-            current = null;
+            endStep();
         }
         return t;
     }

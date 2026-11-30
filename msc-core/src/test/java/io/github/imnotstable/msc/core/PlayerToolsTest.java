@@ -44,6 +44,23 @@ class PlayerToolsTest {
         }
     }
 
+    @Test
+    void savesAndReplaysAttackMissesButRefusesAnUntilThatFails() throws Exception {
+        Path saved = workspace.resolve("playtests/waves.txt");
+        List<String> actions = List.of("attack zombie", "wait 1");
+        try (CoreHarness h = new CoreHarness(workspace).withAgent()) {
+            PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+            h.ok("msc_status", "objectives", "spawn greeting: seen title \"Spawn ready\"");
+            assertThat(h.ok("player_test", "save", "waves", "actions", actions))
+                    .contains("saved: playtests/waves.txt", "miss: no zombie within reach", "objectives reached: spawn greeting");
+            assertThat(Files.readAllLines(saved)).containsExactlyElementsOf(actions);
+            assertThat(h.ok("player_test", "replay", "waves")).contains("replay: 1 miss", "miss: no zombie within reach");
+            assertThat(h.ok("player_test", "save", "waves", "actions", List.of("attack zombie", "until title Missing")))
+                    .contains("playtest not saved: step 2 \"until title Missing\": not seen in 1200 ticks");
+            assertThat(Files.readAllLines(saved)).containsExactlyElementsOf(actions);
+        }
+    }
+
     @ParameterizedTest
     @CsvSource(value = {"fell: landed at y=58.0", "timed out after 60s", "error: no block view", "the target left"},
             delimiter = '|')

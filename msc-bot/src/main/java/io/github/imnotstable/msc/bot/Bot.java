@@ -2,6 +2,7 @@ package io.github.imnotstable.msc.bot;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongSupplier;
 
 /**
@@ -21,7 +22,14 @@ public interface Bot extends AutoCloseable {
     String run(List<String> lines, String world) throws InterruptedException;
 
     /** One action's outcome, with a screen when the action was a view. */
-    record StepResult(String text, boolean ok, Screen screen) {
+    record StepResult(String text, boolean ok, Screen screen, boolean miss) {
+        public StepResult(String text, boolean ok, Screen screen) {
+            this(text, ok, screen, false);
+        }
+
+        public static StepResult miss(String reason) {
+            return new StepResult("miss: " + reason, true, null, true);
+        }
     }
 
     @FunctionalInterface
@@ -42,6 +50,20 @@ public interface Bot extends AutoCloseable {
     default <E extends Exception> String run(List<String> lines, String world, StepListener<E> result,
                                              LongSupplier serverAge) throws InterruptedException, E {
         return run(lines, world, result);
+    }
+
+    /** Starts a cue window with a step number shared by every bot. A new bot also counts cues from its join. */
+    default void startScript(AtomicInteger stepNumber, boolean joinedThisCall) {
+    }
+
+    /** Runs part of a player_test script, where firstStep is the first action's number in that script. */
+    default <E extends Exception> String runTurn(List<String> lines, String world, StepListener<E> result,
+                                                LongSupplier serverAge, int firstStep) throws InterruptedException, E {
+        return run(lines, world, result, serverAge);
+    }
+
+    /** Ends the cue window and releases its history. */
+    default void endScript() {
     }
 
     /**
