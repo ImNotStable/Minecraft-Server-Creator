@@ -601,6 +601,7 @@ final class Script {
         private final boolean sprint;
         private List<int[]> route;
         private String noRoute;
+        private final List<String> notes = new java.util.ArrayList<>();
         private int next = 1;
         private double best;
         private long bestTick;
@@ -617,10 +618,25 @@ final class Script {
         @Override
         void prepare(TestPlayer p) {
             try {
-                route = p.plan(new io.github.imnotstable.msc.protocol.world.BlockPos(tx, ty, tz));
+                route = p.plan(new io.github.imnotstable.msc.protocol.world.BlockPos(tx, ty, tz), notes);
             } catch (Exception e) {
                 noRoute = e.getMessage() == null ? e.toString() : e.getMessage();
             }
+        }
+
+        /** The planner's notes (a moved target) lead the result. */
+        @Override
+        void finish(String text) {
+            super.finish(notes.isEmpty() ? text : String.join("
+", notes) + "
+" + text);
+        }
+
+        @Override
+        void fail(String text) {
+            super.fail(notes.isEmpty() ? text : String.join("
+", notes) + "
+" + text);
         }
 
         @Override

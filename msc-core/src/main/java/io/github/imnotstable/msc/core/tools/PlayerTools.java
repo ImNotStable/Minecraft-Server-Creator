@@ -770,10 +770,15 @@ public final class PlayerTools implements AutoCloseable {
     }
 
     /** The walk action's route: world_summary path's search over the blocks around both ends, in the player's world. */
-    private List<int[]> route(String world, BlockPos from, BlockPos to) throws Exception {
+    private List<int[]> route(String world, BlockPos from, BlockPos to, List<String> notes) throws Exception {
         Region region = around(world, from, to, to);
         try {
-            return new Walk(worlds.readAll(region, WorldService.MAX_BULK_VOLUME, "walk")).steps(from, to);
+            Walk walk = new Walk(worlds.readAll(region, WorldService.MAX_BULK_VOLUME, "walk"));
+            try {
+                return walk.steps(from, to);
+            } finally {
+                notes.addAll(walk.notes());
+            }
         } catch (ToolException e) {
             // The region is ours, not the caller's: drop the advice about it.
             throw new ToolException(e.getMessage().replace(", and include the floor layer in the region", ""));

@@ -759,7 +759,7 @@ public final class TestPlayer implements Bot {
     }
 
     /** A route from the block the player stands in to {@code to}, from the core's planner. */
-    List<int[]> plan(io.github.imnotstable.msc.protocol.world.BlockPos to) throws Exception {
+    List<int[]> plan(io.github.imnotstable.msc.protocol.world.BlockPos to, List<String> notes) throws Exception {
         if (planner == null) {
             throw new IllegalStateException("this test player has no route planner");
         }
@@ -772,7 +772,7 @@ public final class TestPlayer implements Bot {
             world = view.world();
             from = feet();
         }
-        return planner.route(world, from, to);
+        return planner.route(world, from, to, notes);
     }
 
     /** How many times the server has set the player's position. */
