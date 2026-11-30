@@ -2,6 +2,7 @@ package io.github.imnotstable.msc.bot;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.LongSupplier;
 
 /**
  * A joined test player. The core only talks to this interface, because a bot for an older protocol version is a
@@ -32,6 +33,15 @@ public interface Bot extends AutoCloseable {
     default <E extends Exception> String run(List<String> lines, String world, StepListener<E> result)
             throws InterruptedException, E {
         return run(lines, world);
+    }
+
+    /**
+     * As {@link #run(List, String, StepListener)}; {@code serverAge} reads the server's world age in ticks (-1 when
+     * unknown) before and after the call, for a time line the bot's own world-time packets cannot fill.
+     */
+    default <E extends Exception> String run(List<String> lines, String world, StepListener<E> result,
+                                             LongSupplier serverAge) throws InterruptedException, E {
+        return run(lines, world, result);
     }
 
     /**

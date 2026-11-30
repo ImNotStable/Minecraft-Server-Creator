@@ -76,6 +76,11 @@ final class PaperServer implements AgentServer {
     }
 
     @Override
+    public long worldAge() {
+        return server.getWorlds().isEmpty() ? -1 : server.getWorlds().getFirst().getGameTime();
+    }
+
+    @Override
     public List<String> worldNames() {
         return server.getWorlds().stream().map(World::getName).toList();
     }

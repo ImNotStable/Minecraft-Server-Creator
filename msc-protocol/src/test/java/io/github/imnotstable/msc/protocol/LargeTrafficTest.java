@@ -87,7 +87,7 @@ class LargeTrafficTest {
         OpRouter router = new OpRouter()
                 .on(Ops.WORLD_READ, LargeTrafficTest::bigRead)
                 .on(Ops.WORLD_WRITE, p -> new Ops.EditResult("e", p.grid().blocks().length))
-                .on(Ops.SERVER_INFO, p -> new Ops.ServerInfo("test", "1", "26.3", List.of("world"), 0, 20));
+                .on(Ops.SERVER_INFO, p -> new Ops.ServerInfo("test", "1", "26.3", List.of("world"), 0, 20, null));
         return AgentClient.connect("127.0.0.1", server.port(), TOKEN,
                 new AgentInfo("test", "1", "26.3", router.operations()), router, new Connection.Listener() {
                 }, TIMEOUT);

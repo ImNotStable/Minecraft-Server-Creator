@@ -26,7 +26,7 @@ class ResultWireTest {
             + "\"y\":64.0,\"z\":1.25}],\"signs\":[{\"x\":1,\"y\":64,\"z\":0,\"front\":[\"Shop \\\"<open>\\\"\",\"é ✓\","
             + "\"\",\"\"]}]}}";
     private static final String INFO_FRAME = "{\"type\":\"response\",\"id\":8,\"result\":{\"platform\":\"paper\","
-            + "\"platformVersion\":\"1\",\"minecraftVersion\":\"26.3\",\"worlds\":[\"world\"],\"onlinePlayers\":0,\"tps\":20.0}}";
+            + "\"platformVersion\":\"1\",\"minecraftVersion\":\"26.3\",\"worlds\":[\"world\"],\"onlinePlayers\":0,\"tps\":20.0,\"worldAge\":1234}}";
     private static final String HEIGHTMAP_FRAME = "{\"type\":\"response\",\"id\":9,\"result\":{\"minX\":-3,\"minZ\":4,"
             + "\"sizeX\":1,\"sizeZ\":2,\"heights\":[63,-64]}}";
     private static final String ERROR_FRAME = "{\"type\":\"response\",\"id\":10,\"error\":{\"code\":\"not_found\","
@@ -51,11 +51,17 @@ class ResultWireTest {
     @Test
     void newEncoderWritesTheRecordedBytes() {
         assertThat(frame(7, Ops.WORLD_READ, read())).isEqualTo(READ_FRAME);
-        assertThat(frame(8, Ops.SERVER_INFO, new Ops.ServerInfo("paper", "1", "26.3", List.of("world"), 0, 20.0)))
+        assertThat(frame(8, Ops.SERVER_INFO, new Ops.ServerInfo("paper", "1", "26.3", List.of("world"), 0, 20.0, 1234L)))
                 .isEqualTo(INFO_FRAME);
         assertThat(frame(9, Ops.WORLD_HEIGHTMAP, new Ops.HeightmapResult(-3, 4, 1, 2, new int[] {63, -64})))
                 .isEqualTo(HEIGHTMAP_FRAME);
         assertThat(MessageCodec.encode(Response.fail(10, "not_found", "no world named x"))).isEqualTo(ERROR_FRAME);
+    }
+
+    @Test
+    void serverInfoFromAnOlderAgentHasNoWorldAge() throws ProtocolException {
+        String old = INFO_FRAME.replace(",\"worldAge\":1234", "");
+        assertThat(decode(Ops.SERVER_INFO, old).worldAge()).isNull();
     }
 
     @Test
@@ -66,6 +72,7 @@ class ResultWireTest {
         assertThat(got.entities()).isEqualTo(read().entities());
         assertThat(got.signs()).isEqualTo(read().signs());
         assertThat(decode(Ops.SERVER_INFO, INFO_FRAME).tps()).isEqualTo(20.0);
+        assertThat(decode(Ops.SERVER_INFO, INFO_FRAME).worldAge()).isEqualTo(1234);
         assertThat(decode(Ops.WORLD_HEIGHTMAP, HEIGHTMAP_FRAME).heights()).containsExactly(63, -64);
         Response error = (Response) MessageCodec.decode(ERROR_FRAME);
         assertThat(error).isEqualTo(new Response(10, null, new ProtocolError("not_found", "no world named x")));

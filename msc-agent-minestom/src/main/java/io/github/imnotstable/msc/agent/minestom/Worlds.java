@@ -47,11 +47,20 @@ final class Worlds implements AgentWorlds<Block> {
     /** Every world name, named instances first, each group sorted. */
     @Override
     public List<String> names() {
+        return sorted().stream().map(Worlds::nameOf).toList();
+    }
+
+    /** The age in ticks of the first world in {@link #names} order, or -1 with no instance. */
+    long firstAge() {
+        List<Instance> all = sorted();
+        return all.isEmpty() ? -1 : all.getFirst().getWorldAge();
+    }
+
+    private List<Instance> sorted() {
         List<Instance> all = new ArrayList<>();
         instances.get().forEach(all::add);
         return all.stream()
                 .sorted(Comparator.comparing((Instance i) -> i.getTag(NAME) == null).thenComparing(Worlds::nameOf))
-                .map(Worlds::nameOf)
                 .toList();
     }
 

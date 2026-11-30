@@ -34,6 +34,7 @@ class ServerOpsTest {
         assertThat(info.worlds()).containsExactly("world", "world_nether");
         assertThat(info.onlinePlayers()).isEqualTo(1);
         assertThat(info.tps()).isEqualTo(20.0);
+        assertThat(info.worldAge()).isEqualTo(4200);
     }
 
     @Test

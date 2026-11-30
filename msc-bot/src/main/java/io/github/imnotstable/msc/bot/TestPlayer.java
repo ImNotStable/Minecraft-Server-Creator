@@ -20,6 +20,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.LongSupplier;
 import net.kyori.adventure.text.Component;
 import org.cloudburstmc.math.vector.Vector3d;
 import org.cloudburstmc.math.vector.Vector3i;
@@ -329,6 +330,12 @@ public final class TestPlayer implements Bot {
     @Override
     public <E extends Exception> String run(List<String> lines, String world, StepListener<E> onResult)
             throws InterruptedException, E {
+        return run(lines, world, onResult, () -> -1);
+    }
+
+    @Override
+    public <E extends Exception> String run(List<String> lines, String world, StepListener<E> onResult,
+                                            LongSupplier serverAge) throws InterruptedException, E {
         List<Script.Step> steps = new ArrayList<>();
         for (String line : lines) {
             steps.add(Script.parse(line));
@@ -337,6 +344,7 @@ public final class TestPlayer implements Bot {
         recheckWorld();
         long start = clock.getAsLong();
         long startTicks = worldAge;
+        long serverStart = serverAge.getAsLong();
         synchronized (this) {
             visited.clear();
             deathsAt.clear();
@@ -359,7 +367,9 @@ public final class TestPlayer implements Bot {
             drainEvents(out);
         }
         synchronized (this) {
-            out.append(status()).append(timeLine(start, startTicks, !steps.isEmpty()));
+            long serverEnd = steps.isEmpty() ? -1 : serverAge.getAsLong();
+            long serverTicks = serverStart >= 0 && serverEnd >= serverStart ? serverEnd - serverStart : -1;
+            out.append(status()).append(timeLine(start, startTicks, !steps.isEmpty(), serverTicks));
         }
         return out.toString();
     }
@@ -537,10 +547,19 @@ public final class TestPlayer implements Bot {
      * resolution depends on how often the server sends time packets.
      */
     synchronized String timeLine(long start, long startTicks, boolean stepped) {
+        return timeLine(start, startTicks, stepped, -1);
+    }
+
+    /** As above; {@code serverTicks} (-1 when unknown) is what the server's world age advanced, used when the packets say nothing. */
+    synchronized String timeLine(long start, long startTicks, boolean stepped, long serverTicks) {
         long endTicks = worldAge;
         long elapsed = clock.getAsLong() - start;
         String ticks;
-        if (startTicks < 0) {
+        boolean packetsKnown = startTicks >= 0 && !(endTicks < startTicks
+                || (endTicks == startTicks && elapsed > Duration.ofSeconds(2).toNanos()));
+        if (!packetsKnown && serverTicks >= 0) {
+            ticks = serverTicks + " server ticks (from the server)";
+        } else if (startTicks < 0) {
             ticks = "server ticks unknown (no world-time packet came before the call)";
         } else if (endTicks < startTicks || (endTicks == startTicks && elapsed > Duration.ofSeconds(2).toNanos())) {
             ticks = "server ticks unknown (the server's time updates did not advance)";

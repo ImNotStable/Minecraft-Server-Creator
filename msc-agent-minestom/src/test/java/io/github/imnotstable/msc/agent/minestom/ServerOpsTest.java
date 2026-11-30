@@ -56,6 +56,19 @@ class ServerOpsTest {
     }
 
     @Test
+    void infoWorldAgeGrowsWithTicks(Env env) {
+        MscAgent.name(env.createEmptyInstance(), "world");
+        ServerOps ops = ops(env);
+        long before = ops.info().worldAge();
+
+        env.tick();
+        env.tick();
+
+        assertThat(before).isGreaterThanOrEqualTo(0);
+        assertThat(ops.info().worldAge()).isGreaterThan(before);
+    }
+
+    @Test
     void commandCapturesTheMessagesItSends(Env env) {
         Command echo = new Command("echo");
         var word = ArgumentType.Word("word");
