@@ -100,9 +100,53 @@ class WalkTest {
 
     @Test
     void refusesPlacesNobodyCanStand() {
-        assertThatThrownBy(() -> row("##########").path(new BlockPos(0, 3, 0), TO)).isInstanceOf(ToolException.class)
-                .hasMessageContaining("nobody can stand at 0,3,0");
+        // A column with no floor at all: nothing to snap to, and no nearest spot to name.
+        assertThatThrownBy(() -> row("#########.").path(FROM, new BlockPos(9, 3, 0))).isInstanceOf(ToolException.class)
+                .hasMessageContaining("nobody can stand at 9,3,0").hasMessageNotContaining("nearest standing spot");
         assertThatThrownBy(() -> row("##########").path(new BlockPos(20, 1, 0), TO)).hasMessageContaining("outside the region");
+    }
+
+    @Test
+    void snapsATargetInTheGroundUpOrInTheAirDown() {
+        // x 9 is two blocks of stone above the floor: (9,1,0) is inside the ground, the nearest spot is y=3.
+        Walk hill = row("##########", ".....#####", "......####");
+        assertThat(hill.path(FROM, new BlockPos(9, 1, 0)))
+                .startsWith("to 9,1,0: feet at y=3 (nearest standing spot in that column)
+reachable:");
+        assertThat(hill.steps(FROM, new BlockPos(9, 1, 0)).getLast()).startsWith(9, 3, 0);
+        // Two blocks up in the air over flat ground snaps down; a target that needs no move says nothing.
+        assertThat(row("##########").path(FROM, new BlockPos(9, 3, 0)))
+                .isEqualTo("to 9,3,0: feet at y=1 (nearest standing spot in that column)
+reachable: 9 moves
+route: 0,1,0 > 9,1,0");
+        // At equal distance the spot above wins: stone at y=2 over a floor, target y=1 is inside stone with spots at y=3 only.
+        assertThat(row("##########").path(FROM, TO)).doesNotContain("feet at");
+    }
+
+    @Test
+    void namesTheNearestStandingSpotBeyondTheSnapReach() {
+        // A 5-block pillar of stone at x=9 with air only above it: the spot is y=6, out of the 4-block reach from y=1.
+        Walk pillar = new Walk(TextGrid.parse("legend: #=stone
+y=0
+##########
+y=1
+.........#
+y=2
+.........#
+y=3
+.........#
+"
+                + "y=4
+.........#
+y=5
+.........#
+y=6
+..........
+y=7
+..........
+", "world", new BlockPos(0, 0, 0)));
+        assertThatThrownBy(() -> pillar.path(FROM, new BlockPos(9, 1, 0))).isInstanceOf(ToolException.class)
+                .hasMessageContaining("nobody can stand at 9,1,0").hasMessageContaining("nearest standing spot in that column is y=6");
     }
 
     @Test

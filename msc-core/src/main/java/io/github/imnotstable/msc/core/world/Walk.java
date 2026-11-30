@@ -43,6 +43,8 @@ public final class Walk {
     private final BlockGrid grid;
     private final Region region;
     private final byte[] kind;
+    /** Positions {@link #feet} moved, as lines for the result. */
+    private final List<String> notes = new ArrayList<>();
 
     public Walk(BlockGrid grid) {
         this.grid = grid;
@@ -118,13 +120,17 @@ public final class Walk {
 
     /** The answer: a route, or the place closest to the target and what stops the player there. */
     public String path(BlockPos from, BlockPos to) {
+        notes.clear();
         Search found = search(from, to);
         int sx = region.sizeX();
         int layer = sx * region.sizeZ();
+        String told = notes.isEmpty() ? "" : String.join("
+", notes) + "
+";
         if (found.reached()) {
-            return route(found.parent(), found.how(), found.goal(), layer, sx);
+            return told + route(found.parent(), found.how(), found.goal(), layer, sx);
         }
-        return blocked(found.start(), found.target(), pos(found.best(), layer, sx));
+        return told + blocked(found.start(), found.target(), pos(found.best(), layer, sx));
     }
 
     /**
@@ -293,7 +299,13 @@ public final class Walk {
         }
     }
 
-    /** The feet block for a position: the position itself, or the block above when the position is the floor. */
+    /** How far up, then down, a position may be moved to reach a spot a player can stand at. */
+    private static final int SNAP = 4;
+
+    /**
+     * The feet block for a position: the position itself, the block above when the position is the floor, else the
+     * nearest standing spot in the same column within {@link #SNAP} blocks (up before down), noted in {@link #notes}.
+     */
     private BlockPos feet(BlockPos p, String name) {
         if (!region.contains(p.x(), p.y(), p.z())) {
             throw new ToolException(name + " " + Coords.show(p) + " is outside the region " + Coords.show(region)
@@ -305,9 +317,28 @@ public final class Walk {
         if (standable(p.x(), p.y() + 1, p.z())) {
             return new BlockPos(p.x(), p.y() + 1, p.z());
         }
+        int near = nearestStanding(p, SNAP);
+        if (near != Integer.MIN_VALUE) {
+            notes.add(name + " " + Coords.show(p) + ": feet at y=" + near + " (nearest standing spot in that column)");
+            return new BlockPos(p.x(), near, p.z());
+        }
         String here = BlockNames.brief(String.valueOf(grid.stateAt(p.x(), p.y(), p.z())));
+        int far = nearestStanding(p, region.sizeY());
         throw new ToolException("nobody can stand at " + Coords.show(p) + " (" + here + "): give the feet block, "
-                + "with 2 blocks of room above the floor, and include the floor layer in the region");
+                + "with 2 blocks of room above the floor, and include the floor layer in the region"
+                + (far == Integer.MIN_VALUE ? "" : "; the nearest standing spot in that column is y=" + far));
+    }
+
+    /** The y of the standing spot nearest {@code p}'s in its column within {@code reach}, up first; MIN_VALUE if none. */
+    private int nearestStanding(BlockPos p, int reach) {
+        for (int d = 1; d <= reach; d++) {
+            for (int y : new int[] {p.y() + d, p.y() - d}) {
+                if (region.contains(p.x(), y, p.z()) && standable(p.x(), y, p.z())) {
+                    return y;
+                }
+            }
+        }
+        return Integer.MIN_VALUE;
     }
 
     private BlockPos pos(int i, int layer, int sx) {
