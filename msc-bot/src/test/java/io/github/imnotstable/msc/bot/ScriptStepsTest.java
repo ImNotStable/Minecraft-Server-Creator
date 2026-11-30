@@ -48,6 +48,18 @@ class ScriptStepsTest {
     }
 
     @Test
+    void attackWithoutATargetIsAMissButInteractStillFails() throws InterruptedException {
+        TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        Script.Step attack = Script.parse("attack zombie");
+        assertThat(drive(p, attack, 20)).isEqualTo("miss: no zombie within reach");
+        assertThat(attack.await(java.time.Duration.ZERO)).isEqualTo(Bot.StepResult.miss("no zombie within reach"));
+        assertThat(drive(p, Script.parse("attack"), 20)).isEqualTo("miss: no entity within reach");
+        Script.Step interact = Script.parse("interact zombie");
+        assertThat(drive(p, interact, 20)).isEqualTo("no zombie within reach");
+        assertThat(interact.await(java.time.Duration.ZERO).ok()).isFalse();
+    }
+
+    @Test
     void jumpRisesAndLands() {
         TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
         assertThat(drive(p, Script.parse("jump"), 100)).isEqualTo("rose 1.25, landed at y=1.00");

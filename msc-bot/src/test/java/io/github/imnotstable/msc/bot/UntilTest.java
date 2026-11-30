@@ -46,13 +46,70 @@ class UntilTest {
     }
 
     @Test
-    void chatCountsFromTheStepBefore() {
+    void titleTwoStepsBackFinishesImmediatelyEvenInALaterTurn() throws InterruptedException {
         TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        p.startScript(new java.util.concurrent.atomic.AtomicInteger(), false);
+        p.begin(Script.parse("wait 2"));
+        p.tick();
+        long tick = p.ticks();
+        p.receive(new ClientboundSetTitleTextPacket(Component.text("Wave 1 cleared")));
+        p.tick();
+        for (int i = 0; i < 101; i++) {
+            p.receive(new ClientboundSystemChatPacket(Component.text("Unrelated chat " + i), false));
+        }
+        drive(p, Script.parse("wait 2"), 20);
+        assertThat(p.runTurn(java.util.List.of("until title Wave 1 cleared"), "world", ignored -> {}, () -> -1, 4).text())
+                .contains("already shown at step 1 (tick " + tick + ")");
+        assertThat(drive(p, Script.parse("until title Wave 1 cleared max 5"), 20)).startsWith("not seen in 5 ticks");
+        p.endScript();
+    }
+
+    @Test
+    void anUntilThatMatchesHistoryKeepsLaterCuesForTheNextUntil() throws InterruptedException {
+        TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        p.startScript(new java.util.concurrent.atomic.AtomicInteger(), false);
+        p.receive(new ClientboundSetTitleTextPacket(Component.text("Wave 1 cleared")));
+        p.receive(new ClientboundSetTitleTextPacket(Component.text("Wave 2")));
+        assertThat(p.runTurn(java.util.List.of("until title Wave 1 cleared"), "world", ignored -> {}, () -> -1, 1).text())
+                .contains("already shown");
+        assertThat(p.runTurn(java.util.List.of("until title Wave 2"), "world", ignored -> {}, () -> -1, 2).text())
+                .contains("already shown");
+        p.endScript();
+    }
+
+    @Test
+    void cueDuringAnotherBotsTurnReportsThatScriptsStep() {
+        TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        TestPlayer other = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        var number = new java.util.concurrent.atomic.AtomicInteger();
+        p.startScript(number, false);
+        other.startScript(number, false);
+        drive(p, Script.parse("wait 1"), 5);
+        other.begin(Script.parse("wait 1"));
+        p.receive(new ClientboundSetTitleTextPacket(Component.text("Wave 2 cleared")));
+        other.tick();
+        assertThat(drive(p, Script.parse("until title Wave 2 cleared"), 5)).startsWith("already shown at step 2");
+    }
+
+    @Test
+    void chatWaitUsesThePreviousUntilEvenWhenItCheckedState() {
+        TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        p.startScript(new java.util.concurrent.atomic.AtomicInteger(), false);
+        p.receive(new ClientboundSystemChatPacket(Component.text("Old cue"), false));
+        drive(p, Script.parse("until health<=20"), 5);
+        assertThat(drive(p, Script.parse("until chat Old cue max 3"), 5)).startsWith("not seen in 3 ticks");
         drive(p, Script.parse("say go"), 20);
         p.receive(new ClientboundSystemChatPacket(Component.text("Game started!"), false));
         drive(p, Script.parse("wait 2"), 20);
-        // Heard during the say, two steps back: a new until does not take it.
-        assertThat(drive(p, Script.parse("until chat started max 5"), 20)).startsWith("not seen in 5 ticks");
+        assertThat(drive(p, Script.parse("until chat started max 5"), 20)).startsWith("already shown at step 3");
+    }
+
+    @Test
+    void aTitleFromBeforeTheCallIsIgnored() {
+        TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
+        p.receive(new ClientboundSetTitleTextPacket(Component.text("Round 1")));
+        p.startScript(new java.util.concurrent.atomic.AtomicInteger(), false);
+        assertThat(run(p, "until title Round 1 max 3", -1, 5)).startsWith("not seen in 3 ticks");
     }
 
     @Test
@@ -92,6 +149,6 @@ class UntilTest {
         p.receive(said("MscTester", "ready"));
         assertThat(drive(p, Script.parse("until chat ready max 3"), 10)).startsWith("not seen in 3 ticks");
         p.receive(said("Host", "ready"));
-        assertThat(drive(p, Script.parse("until chat ready max 3"), 10)).startsWith("seen at tick");
+        assertThat(drive(p, Script.parse("until chat ready max 3"), 10)).startsWith("already shown at step 1");
     }
 }

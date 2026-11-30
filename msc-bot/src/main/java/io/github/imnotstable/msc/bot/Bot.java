@@ -3,6 +3,7 @@ package io.github.imnotstable.msc.bot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongSupplier;
 
 /**
@@ -22,7 +23,14 @@ public interface Bot extends AutoCloseable {
     String run(List<String> lines, String world) throws InterruptedException;
 
     /** One action's outcome, with a screen when the action was a view. */
-    record StepResult(String text, boolean ok, Screen screen) {
+    record StepResult(String text, boolean ok, Screen screen, boolean miss) {
+        public StepResult(String text, boolean ok, Screen screen) {
+            this(text, ok, screen, false);
+        }
+
+        public static StepResult miss(String reason) {
+            return new StepResult("miss: " + reason, true, null, true);
+        }
     }
 
     @FunctionalInterface
@@ -45,9 +53,20 @@ public interface Bot extends AutoCloseable {
         return run(lines, world, result);
     }
 
-    /** Report a turn with its status and timing separate from actions and events. */
+    /** Starts a cue window with a step number shared by every bot. A new bot also counts cues from its join. */
+    default void startScript(AtomicInteger stepNumber, boolean joinedThisCall) {
+    }
+
+    /** Ends the cue window and releases its history. */
+    default void endScript() {
+    }
+
+    /**
+     * Report a turn with its status and timing separate from actions and events; firstStep is the first action's
+     * number in the player_test script.
+     */
     default <E extends Exception> TurnReport runTurn(List<String> lines, String world, StepListener<E> result,
-                                                    LongSupplier serverAge) throws InterruptedException, E {
+                                                    LongSupplier serverAge, int firstStep) throws InterruptedException, E {
         return new TurnReport(run(lines, world, result, serverAge), null, null);
     }
 

@@ -19,6 +19,7 @@ final class Playtest {
 
     private final List<String> actions;
     private int completed;
+    private int misses;
     private boolean playing;
     private String firstFailure;
 
@@ -92,11 +93,26 @@ final class Playtest {
         playing = false;
     }
 
+    int nextStep() {
+        return completed + 1;
+    }
+
     int result(Bot.StepResult result) {
+        if (result.miss()) {
+            misses++;
+        }
         if (firstFailure == null && !result.ok()) {
             firstFailure = failedStep(completed, result.text());
         }
         return ++completed;
+    }
+
+    String missCount() {
+        return misses + (misses == 1 ? " miss" : " misses");
+    }
+
+    boolean hasMisses() {
+        return misses > 0;
     }
 
     String failure() {

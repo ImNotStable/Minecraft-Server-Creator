@@ -64,7 +64,7 @@ final class Wire {
 
     static Bot.TurnReport turnReport() throws InterruptedException {
         Bot player = new Wire().player;
-        return player.runTurn(List.of(), null, ignored -> {}, () -> -1);
+        return player.runTurn(List.of(), null, ignored -> {}, () -> -1, 1);
     }
 
     /** The part of a session ClientListener uses: sending, switching state, the protocol and its flags. */

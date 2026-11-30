@@ -42,6 +42,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.StringJoiner;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -99,7 +100,7 @@ public final class PlayerTools implements AutoCloseable {
                         .opt("gamemode", "string", "survival, adventure, creative. Default: the game's")
                         .opt("leave", "boolean", "Disconnect its bots after")
                         .opt("fresh", "boolean", "Reset its bots first: scores, items, xp, health, spawn")
-                        .opt("save", "string", "Save passing actions to playtests/<name>.txt")
+                        .opt("save", "string", "Save playtests/<name>.txt (attack misses OK)")
                         .opt("replay", "string", "Run saved actions")
                         .opt("project", "string", "Save/replay project (default .)"),
                 this::run);
@@ -129,7 +130,7 @@ public final class PlayerTools implements AutoCloseable {
                     args.str("gamemode", null), args.bool("fresh", false), args.bool("leave", false),
                     args.has("actions") || replay != null, playtest, true);
             String failure = playtest.failure();
-            String saved = "";
+            String saved = replay != null && playtest.hasMisses() ? "replay: " + playtest.missCount() + "\n" : "";
             if (save != null) {
                 if (failure == null) {
                     Playtest.save(file, actions);
@@ -168,7 +169,8 @@ public final class PlayerTools implements AutoCloseable {
             result = playtest.failure();
             if (result == null) {
                 result = "ok (" + actions.size() + (actions.size() == 1 ? " step, " : " steps, ")
-                        + LogText.seconds((System.nanoTime() - start) / 1_000_000) + ")";
+                        + LogText.seconds((System.nanoTime() - start) / 1_000_000)
+                        + (playtest.hasMisses() ? ", " + playtest.missCount() : "") + ")";
             }
         } catch (InterruptedException e) {
             throw e;
@@ -261,27 +263,33 @@ public final class PlayerTools implements AutoCloseable {
         String world = proxy ? null : worlds.isEmpty() ? "world" : worlds.getFirst();
         StringBuilder out = new StringBuilder(backup.isEmpty() ? "" : backup + "\n");
         Map<String, Bot> playing = new LinkedHashMap<>();
+        AtomicInteger stepNumber = new AtomicInteger();
         try {
             for (Map.Entry<String, String> b : bots.entrySet()) {
                 Bot bot = live.get(b.getKey());
-                if (bot == null) {
+                boolean joinedThisCall = bot == null;
+                if (joinedThisCall) {
                     bot = joining.join(b.getValue(), proxy, gamemode, out);
                 } else {
                     bot.clearSeen(); // seen objectives count this call's screens, a new bot's join included
-                    if (gamemode != null && !proxy) {
-                        // Already joined: said only when the mode was not set, so the actions are not read as in that
-                        // mode (#626).
-                        String mode = gamemode(gamemode, bot.name());
-                        if (!mode.equals(gamemode)) {
-                            out.append(bot.name()).append(": ").append(mode).append('\n');
-                        }
-                    }
                 }
                 playing.put(b.getKey(), bot);
+                if (!fresh) {
+                    bot.startScript(stepNumber, joinedThisCall);
+                }
+                if (!joinedThisCall && gamemode != null && !proxy) {
+                    // Already joined: said only when the mode was not set, so the actions are not read as in that
+                    // mode (#626).
+                    String mode = gamemode(gamemode, bot.name());
+                    if (!mode.equals(gamemode)) {
+                        out.append(bot.name()).append(": ").append(mode).append('\n');
+                    }
+                }
             }
             if (fresh) {
                 out.append(Platform.current(config) == Platform.MINESTOM ? freshMinestom(playing, gamemode)
                         : fresh(playing, gamemode)).append('\n');
+                playing.values().forEach(bot -> bot.startScript(stepNumber, true));
             }
             // Block, item and score objectives already met count only if this run changes them (ADR 0132).
             List<GameObjectives.Probe> probes = proxy ? List.of()
@@ -310,6 +318,7 @@ public final class PlayerTools implements AutoCloseable {
             }
             return views.report(out, reports, goals, left);
         } finally {
+            playing.values().forEach(Bot::endScript);
             if (leave) {
                 // Include a bot adopted before a join or a fresh rejoin failed.
                 Map<String, Bot> joined = live();
@@ -727,7 +736,7 @@ public final class PlayerTools implements AutoCloseable {
         try {
             playtest.startTurn();
             report = bot.runTurn(lines, world, result -> views.capture(playtest.result(result), result.screen()),
-                    this::serverAge);
+                    this::serverAge, playtest.nextStep());
         } catch (IllegalArgumentException e) {
             throw new ToolException(e.getMessage());
         }

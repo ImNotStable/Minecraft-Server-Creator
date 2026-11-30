@@ -304,7 +304,7 @@ class MultiBotTest {
 
         @Override
         public <E extends Exception> TurnReport runTurn(List<String> lines, String world, StepListener<E> result,
-                                                        LongSupplier serverAge) {
+                                                        LongSupplier serverAge, int firstStep) {
             String text = run(lines, world).stripTrailing();
             if (lines.contains("jump")) {
                 position++;

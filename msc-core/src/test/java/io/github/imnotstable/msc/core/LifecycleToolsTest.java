@@ -387,7 +387,7 @@ class LifecycleToolsTest {
     void devCycleReplaysEachSavedFileAfterRestartAndShowsItsFirstFailure() throws Exception {
         Path folder = Files.createDirectory(project.resolve("playtests"));
         Files.writeString(folder.resolve("lanterns.txt"), "jump\ngoto 10,64,3\ngoto 11,64,3\n");
-        Files.writeString(folder.resolve("spawn.txt"), "wait 1\n");
+        Files.writeString(folder.resolve("spawn.txt"), "attack zombie\nwait 1\n");
         Files.writeString(folder.resolve("notes.md"), "Skip this file.");
         List<String> ran = new ArrayList<>();
         PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, ran, "fell: landed at y=58.0"));
@@ -397,10 +397,10 @@ class LifecycleToolsTest {
         assertThat(first.lines().filter(line -> line.startsWith("playtest ")).toList())
                 .hasSize(2).satisfies(lines -> {
                     assertThat(lines.getFirst()).isEqualTo("playtest lanterns: step 2 \"goto 10,64,3\": fell: landed at y=58.0");
-                    assertThat(lines.getLast()).matches("playtest spawn: ok \\(1 step, [0-9.]+s\\)");
+                    assertThat(lines.getLast()).matches("playtest spawn: ok \\(2 steps, [0-9.]+s, 1 miss\\)");
                 });
         assertThat(ran).containsExactly("MscTester: jump", "MscTester: goto 10,64,3", "MscTester: goto 11,64,3",
-                "MscTester: wait 1");
+                "MscTester: attack zombie", "MscTester: wait 1");
         assertThat(h.core.players().joined()).isFalse();
 
         ran.clear();
