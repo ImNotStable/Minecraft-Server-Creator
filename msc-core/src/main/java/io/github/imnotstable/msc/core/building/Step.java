@@ -410,6 +410,36 @@ public sealed interface Step {
             return out;
         }
 
+        /**
+         * What the land came to, measured from {@link #heights()}: the range and mean of the tops, the highest column,
+         * the centre, and the rim. A top below {@code ground} is the dug-out bed; the water's surface is {@code water}.
+         */
+        String summary() {
+            int[] h = heights();
+            BlockPos lo = region.min();
+            int sx = region.sizeX();
+            int min = Integer.MAX_VALUE;
+            int max = Integer.MIN_VALUE;
+            int at = 0;
+            long sum = 0;
+            for (int i = 0; i < h.length; i++) {
+                sum += h[i];
+                min = Math.min(min, h[i]);
+                if (h[i] > max) {
+                    max = h[i];
+                    at = i;
+                }
+            }
+            int cx = (lo.x() + region.max().x()) / 2;
+            int cz = (lo.z() + region.max().z()) / 2;
+            return "terrain: land tops y " + min + ".." + max + " (mean " + Math.round((double) sum / h.length)
+                    + (water == null ? "" : "; tops below ground= are the dug bed, water fills to y " + water)
+                    + "); highest " + max + " at " + (lo.x() + at % sx) + "," + (lo.z() + at / sx)
+                    + "; at the box centre " + cx + "," + cz + ": y " + h[(cz - lo.z()) * sx + cx - lo.x()]
+                    + (edge > 0 ? "; the rim eases to ground=" + ground : "; edge=0: the land fills to the box's sides")
+                    + ". The noise fills the box from its bottom up to its top, so ground= is only the rim.";
+        }
+
         /** The noise's height at a column, 0 (the box's bottom) to 1 (its top). */
         double shape(int x, int z) {
             return switch (noise) {

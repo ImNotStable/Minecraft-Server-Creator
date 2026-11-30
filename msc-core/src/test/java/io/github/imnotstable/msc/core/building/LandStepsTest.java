@@ -66,6 +66,17 @@ class LandStepsTest {
     }
 
     @Test
+    void terrainSummaryReportsWhereTheLandTopEndedUp() throws Exception {
+        Step.Terrain t = (Step.Terrain) new BuildScript("world", null)
+                .parse("terrain 0,-10,0 47,20,47 stone ground=0 water=-1 edge=8 seed=3").get(0);
+        int[] h = t.heights();
+        int min = java.util.Arrays.stream(h).min().getAsInt();
+        int max = java.util.Arrays.stream(h).max().getAsInt();
+        assertThat(t.summary()).contains("land tops y " + min + ".." + max, "highest " + max + " at ",
+                "at the box centre 23,23: y " + h[23 * 48 + 23], "the rim eases to ground=0", "water fills to y -1");
+    }
+
+    @Test
     void terrainRisesUnevenlyAndEasesToTheGroundAtItsRim() throws Exception {
         Canvas c = draw("terrain 0,0,0 63,30,63 stone top=grass_block under=dirt seed=4");
         Set<Integer> heights = new HashSet<>();
