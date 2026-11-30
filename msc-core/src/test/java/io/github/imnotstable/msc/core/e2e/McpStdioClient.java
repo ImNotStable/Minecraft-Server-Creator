@@ -10,6 +10,8 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,8 +23,8 @@ import java.util.concurrent.TimeoutException;
  * Responses are matched to requests by id; anything else the core sends (notifications, logs) is skipped.
  */
 final class McpStdioClient implements AutoCloseable {
-    /** One tools/call result: the joined text, whether it carried an image, and the isError flag. */
-    record Result(String text, boolean image, boolean error) {
+    /** One tools/call result: the joined text, encoded PNGs in reply order, and the isError flag. */
+    record Result(String text, List<String> images, boolean error) {
     }
 
     private final Process process;
@@ -103,17 +105,17 @@ final class McpStdioClient implements AutoCloseable {
         params.add("arguments", args);
         JsonObject result = request("tools/call", params, timeout).getAsJsonObject("result");
         StringBuilder text = new StringBuilder();
-        boolean image = false;
+        List<String> images = new ArrayList<>();
         for (JsonElement e : result.getAsJsonArray("content")) {
             JsonObject part = e.getAsJsonObject();
             switch (part.get("type").getAsString()) {
                 case "text" -> text.append(text.isEmpty() ? "" : "\n").append(part.get("text").getAsString());
-                case "image" -> image = !part.get("data").getAsString().isEmpty();
+                case "image" -> images.add(part.get("data").getAsString());
                 default -> {
                 }
             }
         }
-        return new Result(text.toString(), image, result.has("isError") && result.get("isError").getAsBoolean());
+        return new Result(text.toString(), List.copyOf(images), result.has("isError") && result.get("isError").getAsBoolean());
     }
 
     private JsonObject request(String method, JsonObject params, Duration timeout) throws Exception {
