@@ -9,6 +9,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.jar.Attributes;
+import java.util.jar.JarFile;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -37,13 +39,21 @@ final class CrashSources {
             "(NoClassDefFoundError|ClassNotFoundException): ([\\w./$]+)");
 
     private final Path serverDir;
+    private final Path workspace;
     private final Platform platform;
     private List<Path> roots;
     private List<AddonCheck.Addon> addons;
     private final Map<String, String> owners = new HashMap<>();
 
     CrashSources(Path serverDir, Platform platform) {
+        this(serverDir, platform, null);
+    }
+
+    CrashSources(Path serverDir, Platform platform, Path workspace) {
         this.serverDir = serverDir.toAbsolutePath().normalize();
+        Path parent = this.serverDir.getParent();
+        this.workspace = workspace != null ? workspace.toAbsolutePath().normalize()
+                : parent == null ? this.serverDir : parent;
         this.platform = platform;
     }
 
@@ -94,7 +104,7 @@ final class CrashSources {
         for (Path root : roots()) {
             Path file = root.resolve(rel);
             if (Files.isRegularFile(file)) {
-                String shown = workspace().relativize(file).toString().replace('\\', '/') + ":" + line;
+                String shown = workspace.relativize(file).toString().replace('\\', '/') + ":" + line;
                 return frame.substring(0, frame.indexOf('(')) + " -> " + shown + ": " + code(file, line);
             }
         }
@@ -110,16 +120,44 @@ final class CrashSources {
         }
     }
 
-    private Path workspace() {
-        Path parent = serverDir.getParent();
-        return parent == null ? serverDir : parent;
+    /** The launch jar identifies the entry point, or the failed bind's main frame does when no manifest is available. */
+    Path minestomMainSource(String culprit) {
+        String main = minestomMainClass();
+        if (main == null && culprit.endsWith(".main")) {
+            main = culprit.substring(0, culprit.length() - ".main".length());
+        }
+        if (main == null || !main.matches("[\\w$]+(?:\\.[\\w$]+)*")) {
+            return null;
+        }
+        String path = main.replace('.', '/');
+        String kotlinPath = path.endsWith("Kt") ? path.substring(0, path.length() - 2) : path;
+        for (Path root : roots()) {
+            Path java = root.resolve(path + ".java");
+            if (Files.isRegularFile(java)) {
+                return java;
+            }
+            Path kotlin = root.resolve(kotlinPath + ".kt");
+            if (Files.isRegularFile(kotlin)) {
+                return kotlin;
+            }
+        }
+        return null;
+    }
+
+    private String minestomMainClass() {
+        try (JarFile jar = new JarFile(serverDir.resolve(Platform.MINESTOM.serverJar()).toFile())) {
+            var manifest = jar.getManifest();
+            return manifest == null ? null : manifest.getMainAttributes().getValue(Attributes.Name.MAIN_CLASS);
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     /** The project source folders under the workspace: every {@code src/main/java} and {@code src/main/kotlin}. */
     private List<Path> roots() {
         if (roots == null) {
             roots = new ArrayList<>();
-            find(workspace(), 0);
+            find(workspace, 0);
         }
         return roots;
     }

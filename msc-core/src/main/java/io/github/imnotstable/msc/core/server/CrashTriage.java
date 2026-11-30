@@ -49,6 +49,7 @@ public final class CrashTriage {
     private static final Pattern UNCAUGHT = Pattern.compile("^Exception in thread \"[^\"]*\" (.*)$");
     private static final Pattern UNSUPPORTED_API = Pattern.compile("Unsupported API version (\\S+)");
     private static final Pattern PORT = Pattern.compile("(?:Starting (?:Minecraft )?server|Minestom listening) on \\S*:(\\d+)");
+    private static final Pattern MINESTOM_PORT = Pattern.compile("\"SERVER_PORT\"\\s*,\\s*\"(\\d+)\"");
     private static final Pattern FATAL = Pattern.compile(
             "^(Exception in thread |Encountered an unexpected exception|Exception stopping the server|"
                     + "Failed to start the minecraft server|Crash report saved to|This crash report has been saved to|"
@@ -229,10 +230,16 @@ public final class CrashTriage {
     /**
      * {@link #triage(List, Path, Instant, Platform)}, where {@code holder} names what holds the server's port when the
      * server could not bind it: the fix for that holder when it is one of MSC's own pack hosts (#755), else null. It is
-     * asked once if {@link #gamePort} can determine a port.
+     * asked once if the game port can be determined.
      */
     public static Result triage(List<String> lines, Path serverDir, Instant since, Platform platform,
                                 IntFunction<String> holder) {
+        return triage(lines, serverDir, since, platform, null, null, holder);
+    }
+
+    /** {@code serverPort} is the value of SERVER_PORT passed to the server, if set. */
+    public static Result triage(List<String> lines, Path serverDir, Instant since, Platform platform,
+                                Path workspace, String serverPort, IntFunction<String> holder) {
         String logSource = LOG;
         if (lines.isEmpty()) {
             lines = latestLog(serverDir);
@@ -245,6 +252,7 @@ public final class CrashTriage {
                 port = p.group(1);
             }
         }
+        CrashSources sources = new CrashSources(serverDir, platform, platform == Platform.MINESTOM ? workspace : null);
         List<Finding> found = new ArrayList<>();
         String[] held = null;
         List<LogReader.Entry> fatal = new ArrayList<>();
@@ -261,7 +269,7 @@ public final class CrashTriage {
             if (!matched.isEmpty()) {
                 for (Finding f : matched) {
                     if (f.what().equals(PORT_IN_USE) && held == null) {
-                        Integer gamePort = gamePort(port, serverDir, platform);
+                        Integer gamePort = resolveGamePort(port, serverDir, platform, serverPort, sources, f.culprit());
                         held = new String[] {gamePort == null ? null : holder.apply(gamePort)};
                     }
                     add(found, f.what().equals(PORT_IN_USE) ? portInUse(f, port, platform, held[0]) : f);
@@ -297,7 +305,6 @@ public final class CrashTriage {
             add(found, new Finding(what + (t.inProject() ? " in plugin or mod code" : " in server code"),
                     t.culprit(), t.cause().isEmpty() ? e.text() : t.cause(), t.frames(), exceptionFix(t), source));
         }
-        CrashSources sources = new CrashSources(serverDir, platform);
         found.replaceAll(sources::locate);
         return new Result(found, lines.size(), logSource);
     }
@@ -307,7 +314,8 @@ public final class CrashTriage {
      * which on Minestom is the server's main class, as it has no server.properties.
      */
     private static Finding portInUse(Finding f, String port, Platform platform, String held) {
-        String setIn = platform == Platform.MINESTOM ? "the port in the main class's server.start(...)"
+        String setIn = platform == Platform.MINESTOM
+                ? "SERVER_PORT, or its default in the main class (getOrDefault(\"SERVER_PORT\", ...))"
                 : "server-port in " + ServerPropertiesFile.NAME;
         return new Finding(port == null ? PORT_IN_USE : "server port " + port + " already in use", f.culprit(),
                 f.cause(), f.frames(), held != null ? held : "another process holds the port: server_stop stops a "
@@ -315,16 +323,41 @@ public final class CrashTriage {
     }
 
     /**
-     * The port from the log's start line, or null if unknown on Minestom. Other platforms fall back to the game port
-     * in {@code server.properties}, or 25565 when the file has no game port.
+     * The port from the log's start line. Minestom falls back to the launch environment or the main class's default.
+     * Other platforms fall back to the game port in {@code server.properties}, or 25565 when it has no game port.
      */
     public static Integer gamePort(String logged, Path serverDir, Platform platform) {
+        return gamePort(logged, serverDir, platform, null,
+                platform == Platform.MINESTOM ? System.getenv("SERVER_PORT") : null);
+    }
+
+    /** Resolve the port with the environment value passed to this particular server. */
+    public static Integer gamePort(String logged, Path serverDir, Platform platform, Path workspace,
+                                   String serverPort) {
+        return resolveGamePort(logged, serverDir, platform, serverPort,
+                new CrashSources(serverDir, platform, workspace), "");
+    }
+
+    private static Integer resolveGamePort(String logged, Path serverDir, Platform platform, String serverPort,
+                                           CrashSources sources, String culprit) {
         try {
             if (logged != null) {
                 return Integer.parseInt(logged);
             }
             if (platform == Platform.MINESTOM) {
-                return null;
+                if (serverPort == null) {
+                    Path main = sources.minestomMainSource(culprit);
+                    if (main == null) {
+                        return null;
+                    }
+                    Matcher defaultPort = MINESTOM_PORT.matcher(Files.readString(main));
+                    if (!defaultPort.find()) {
+                        return null;
+                    }
+                    serverPort = defaultPort.group(1);
+                }
+                int port = Integer.parseInt(serverPort);
+                return port > 0 && port <= 65535 ? port : null;
             }
             ServerAddress game = ServerAddress.game(
                     ServerPropertiesFile.read(serverDir.resolve(ServerPropertiesFile.NAME)));

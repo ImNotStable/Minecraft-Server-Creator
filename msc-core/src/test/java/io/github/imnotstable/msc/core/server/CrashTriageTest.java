@@ -211,8 +211,8 @@ class CrashTriageTest {
                   culprit: com.example.lobby.Main.main
                   cause: java.net.BindException: Address already in use
                   at com.example.lobby.Main.main(Main.java:21)
-                  fix: another process holds the port: server_stop stops a leftover server, else change the port in \
-                the main class's server.start(...)""");
+                  fix: another process holds the port: server_stop stops a leftover server, else change SERVER_PORT, \
+                or its default in the main class (getOrDefault("SERVER_PORT", ...))""");
         assertThat(triage("minestom-listener")).isEqualTo("""
                 last logged exception (not fatal) in plugin or mod code [log]
                   culprit: com.example.lobby.Lobby.spread
@@ -281,25 +281,65 @@ class CrashTriageTest {
     }
 
     @Test
-    void minestomWithoutALoggedPortDoesNotBlameTheDefaultPortHolder() throws IOException {
-        Files.writeString(dir.resolve("server.properties"), "server-port=25990\n");
+    void minestomWithoutASourceDefaultDoesNotLookUpAPort() throws IOException {
+        Path run = Files.createDirectory(dir.resolve("run"));
+        Files.writeString(run.resolve("server.properties"), "server-port=25990\n");
+        writeMinestomMain("server.start(\"0.0.0.0\", 25575);");
         List<Integer> asked = new java.util.ArrayList<>();
         java.util.function.IntFunction<String> holder = port -> {
             asked.add(port);
             return port == 25565 ? "port 25565 is held by PID 1234" : null;
         };
-        assertThat(CrashTriage.triage(lines("crash-logs/minestom-uncaught.txt"), dir, null, Platform.MINESTOM, holder)
+        assertThat(CrashTriage.triage(lines("crash-logs/minestom-uncaught.txt"), run, null, Platform.MINESTOM, holder)
                 .render(null)).endsWith("fix: another process holds the port: server_stop stops a leftover server, "
-                        + "else change the port in the main class's server.start(...)");
+                        + "else change SERVER_PORT, or its default in the main class (getOrDefault(\"SERVER_PORT\", ...))");
         assertThat(asked).isEmpty();
+    }
+
+    @Test
+    void minestomBindFailureLooksUpTheFirstDefaultInTheMainSource() throws IOException {
+        Path run = Files.createDirectory(dir.resolve("run"));
+        writeMinestomMain("""
+                int port = Integer.parseInt(System.getenv().getOrDefault("SERVER_PORT",
+                        "25575"));
+                String other = System.getenv().getOrDefault("SERVER_PORT", "25990");
+                """);
+        List<Integer> asked = new java.util.ArrayList<>();
+        assertThat(CrashTriage.triage(lines("crash-logs/minestom-uncaught.txt"), run, null, Platform.MINESTOM, port -> {
+            asked.add(port);
+            return PortOwner.line(port, Long.MAX_VALUE, dir.resolve("server.pid"), Platform.MINESTOM);
+        }).render(null)).contains("fix: port 25575 is held by PID " + Long.MAX_VALUE)
+                .endsWith("or set SERVER_PORT, or change the default in the main class's "
+                        + "getOrDefault(\"SERVER_PORT\", ...)");
+        assertThat(asked).containsExactly(25575);
+    }
+
+    @Test
+    void minestomUsesTheLaunchEnvironmentBeforeTheSourceDefault() throws IOException {
+        Path run = Files.createDirectory(dir.resolve("run"));
+        writeMinestomMain("int port = Integer.parseInt(System.getenv().getOrDefault(\"SERVER_PORT\", \"25575\"));");
+        assertThat(CrashTriage.triage(lines("crash-logs/minestom-uncaught.txt"), run, null, Platform.MINESTOM,
+                dir, "25990", port -> "holder of " + port).render(null)).endsWith("fix: holder of 25990");
     }
 
     @Test
     void minestomUsesTheLoggedPortWhenAvailable() {
         List<String> log = new java.util.ArrayList<>(lines("crash-logs/minestom-uncaught.txt"));
         log.addFirst("Minestom listening on 0.0.0.0:25991");
-        assertThat(CrashTriage.triage(log, dir, null, Platform.MINESTOM, port -> "holder of " + port).render(null))
-                .endsWith("fix: holder of 25991");
+        assertThat(CrashTriage.triage(log, dir, null, Platform.MINESTOM, null, "25990", port -> "holder of " + port)
+                .render(null)).endsWith("fix: holder of 25991");
+    }
+
+    private void writeMinestomMain(String body) throws IOException {
+        Path pkg = Files.createDirectories(dir.resolve("src/main/java/com/example/lobby"));
+        Files.writeString(pkg.resolve("Main.java"), """
+                package com.example.lobby;
+                class Main {
+                    public static void main(String[] args) {
+                        %s
+                    }
+                }
+                """.formatted(body));
     }
 
     @Test
