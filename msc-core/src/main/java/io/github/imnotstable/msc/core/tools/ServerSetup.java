@@ -117,8 +117,7 @@ final class ServerSetup {
             remember(steps, chosen);
             return LoaderInstaller.removedLine(removed, "dev_cycle deploys this project's jar there") + geyserOut
                     + (mode == null ? "" : "mode ignored: Minestom has no server.properties; set the game mode in your "
-                    + "join handler (player.setGameMode) and the difficulty in your own code
-")
+                    + "join handler (player.setGameMode) and the difficulty in your own code\n")
                     + "minestom needs no server download and has no EULA step: the project's own jar is the server and "
                     + "the msc agent is built into it. Server directory: " + dir + "; next: "
                     + WorkspaceProjects.nextDevCycle(config);
