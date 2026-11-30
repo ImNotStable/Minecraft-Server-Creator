@@ -91,6 +91,17 @@ class GameObjectivesTest {
     }
 
     @Test
+    void aServerWithoutScoreboardCommandPointsToSeenAndAVanillaAnswerStillCompares() throws Exception {
+        GameObjectives.Score score = new GameObjectives.Score("wins", "@bot", ">=", 3);
+        Game none = new Game(Set.of(), Set.of(), null, "Unknown command", null);
+        assertThat(score.miss(none)).contains("none of").contains("seen check").doesNotContain("no wins score");
+        Game vanilla = new Game(Set.of(), Set.of(), null, "MscTester has 3 [wins]", null);
+        assertThat(score.miss(vanilla)).isNull();
+        Game low = new Game(Set.of(), Set.of(), null, "MscTester has 1 [wins]", null);
+        assertThat(score.miss(low)).isEqualTo("wins is 1");
+    }
+
+    @Test
     void listsObjectivesUntilABotReachesThemAndACodeChangeReopensThem() {
         GameObjectives o = objectives();
         assertThat(o.line()).isEmpty();
