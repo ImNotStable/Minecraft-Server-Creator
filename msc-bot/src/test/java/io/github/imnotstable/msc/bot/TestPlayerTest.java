@@ -10,6 +10,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import net.kyori.adventure.text.Component;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundSetTimePacket;
 import org.geysermc.mcprotocollib.network.packet.Packet;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatCommandPacket;
@@ -100,6 +102,7 @@ class TestPlayerTest {
     @Test
     void dyingStopsTheStepAndARespawnRevives() throws InterruptedException {
         TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+        p.clock = () -> 0L;
         Script.Step walk = Script.parse("goto 40.5,1,0.5");
         p.begin(walk);
         p.receive(new ClientboundSetHealthPacket(20, 20, 5));
@@ -111,11 +114,69 @@ class TestPlayerTest {
         p.receive(new ClientboundRespawnPacket(spawn("minecraft:overworld"), false, false));
         assertThat(p.dead()).isFalse();
         assertThat(p.run(List.of(), "w")).startsWith("""
-                  [damage] health 20.0 -> 12.0
-                  [damage] health 12.0 -> 0.0
+                  [damage] health 20.0 -> 0.0 in 2 hits over 0.0 s
                   [healed] health 20.0
                   [respawned]
                 MscTester at 0.50,1.00,0.50""");
+    }
+
+    @Test
+    void consecutiveDamageUsesTheFirstHealthAndTimeUntilAnotherEvent() {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+        long[] now = {1_000_000_000L};
+        p.clock = () -> now[0];
+        p.receive(new ClientboundSetHealthPacket(20, 20, 5));
+        for (int health : new int[] {16, 13, 10, 7, 4, 1}) {
+            p.receive(new ClientboundSetHealthPacket(health, 20, 5));
+            // Increases below full health between hits are not logged.
+            p.receive(new ClientboundSetHealthPacket(health + 1, 20, 5));
+            now[0] += 620_000_000L;
+        }
+        p.event("[actionbar] Retreat");
+        p.receive(new ClientboundSetHealthPacket(1, 20, 5));
+        StringBuilder out = new StringBuilder();
+        p.drainEvents(out);
+        assertThat(out.toString()).isEqualTo("""
+                  [damage] health 20.0 -> 1.0 in 6 hits over 3.1 s
+                  [actionbar] Retreat
+                  [damage] health 2.0 -> 1.0
+                """);
+
+        p.receive(new ClientboundSetHealthPacket(0, 20, 5));
+        out.setLength(0);
+        p.drainEvents(out);
+        assertThat(out.toString()).isEqualTo("  [damage] health 1.0 -> 0.0\n");
+    }
+
+    @Test
+    void deathChatIsOnlyDroppedForTheBotThatDied() {
+        Text.useLang(Map.of());
+        try {
+            for (boolean chatFirst : List.of(false, true)) {
+                TestPlayer own = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+                TestPlayer other = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+                Component message = Component.translatable("death.attack.mob", Component.text("MscTester"),
+                        Component.translatable("entity.minecraft.slime"));
+                ClientboundSystemChatPacket chat = new ClientboundSystemChatPacket(message, false);
+                if (chatFirst) {
+                    own.receive(chat);
+                }
+                own.receive(new ClientboundPlayerCombatKillPacket(0, message));
+                if (!chatFirst) {
+                    own.receive(chat);
+                }
+                other.receive(chat);
+                StringBuilder out = new StringBuilder();
+                own.drainEvents(out);
+                other.drainEvents(out);
+                assertThat(out.toString()).isEqualTo("""
+                          [death] death.attack.mob (MscTester, slime)
+                          [chat] death.attack.mob (MscTester, slime)
+                        """);
+            }
+        } finally {
+            Text.useLang(null);
+        }
     }
 
     private static final Packet RESPAWN = new ServerboundClientCommandPacket(ClientCommand.PERFORM_RESPAWN);
