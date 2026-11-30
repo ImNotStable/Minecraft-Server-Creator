@@ -13,7 +13,7 @@ install and workspace. `server_command` was called 81 times, mostly to poll game
 
 Earlier playtests were triaged against main on 2026-11-30.
 
-- Emberfall 5: bots cannot act while waiting for a combat cue (guide note in p95, PR #209; a bot that acts during `until` is not built).
+- None from Emberfall. Not built: a bot that acts during `until` (note in game.md, Gitea PR #209, p95).
 
 ## Where the time went
 
@@ -388,7 +388,7 @@ current, and the tester detached the server and pack host (517, 525, 530–545).
    (498–501, 508). The tester could not tell which block types drove the score, and the fix line gives stock examples (`snow on
    stone, magma in blackstone`), not this ground's blocks. It also says `at the place it gives` without giving a
    place. Fix area is the review output and ledger. Show the material pairs and sample positions behind the score, and identify overlapping review records. Follow-up: proposal p83.
-5. **Open (guide note in p95, PR #209; a bot that acts during `until` is not built). `until title` misses a cue heard earlier in the same call.** `until title` matches only titles heard
+5. **Fixed in #194 (p80). `until title` misses a cue heard earlier in the same call.** `until title` matches only titles heard
    since that bot's previous step (`Script.java` about line 445, `heardSincePreviousStep`). At 517, `Wave 1 cleared`
    arrived during Ann's earlier attack steps, so the later `until title Wave 1 cleared` waited for a title she had
    already been shown, and Ann died standing. At 438, `until title Wave 2` matched at tick 1 because the Wave 2
