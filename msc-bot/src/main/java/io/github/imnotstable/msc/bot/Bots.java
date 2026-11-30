@@ -25,6 +25,9 @@ import java.util.stream.Stream;
  * {@code bot/26.2/protocol-26.2.jar}) that gets its own class loader with a fresh copy of the bot classes.
  */
 public final class Bots {
+    /** Ends a timeout message when its max came from a saved run; Playtest rewrites "the route file" to the real one. */
+    public static final String SAVED_NOTE = " (max from the saved run; raise it in the route file if the game is just slower)";
+
     /** A protocol the test player can speak, and where its classes come from. */
     record Speaker(int protocol, String minecraft, ClassLoader loader) {
     }

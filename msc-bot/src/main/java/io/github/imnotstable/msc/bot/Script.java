@@ -389,7 +389,6 @@ final class Script {
         private final long max;
         /** The max was written by a playtest save, not by hand: a timeout says so. */
         private boolean saved;
-        static final String SAVED_NOTE = " (max from the saved run; raise it in the route file if the game is just slower)";
         private long deathsAtStart;
         /** Index of the cue this until matched, or -1; the next until counts cues after it. */
         long matchedCue = -1;
@@ -499,7 +498,7 @@ final class Script {
                 if (holds(p)) {
                     finish(String.format(Locale.ROOT, "seen at tick %d (%.1fs)", elapsed(p), elapsed(p) / 20.0));
                 } else if (elapsed(p) >= max) {
-                    fail("not seen in " + max + " ticks; " + missed(p) + (saved ? SAVED_NOTE : ""));
+                    fail("not seen in " + max + " ticks; " + missed(p) + (saved ? Bots.SAVED_NOTE : ""));
                 }
             }
             return super.check(p);

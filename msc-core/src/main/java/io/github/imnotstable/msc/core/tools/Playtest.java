@@ -158,10 +158,9 @@ final class Playtest {
         String name = file.getFileName().toString();
         String head = "playtest " + brief(name.substring(0, name.length() - SUFFIX.length()), 32) + ": ";
         // The saved-limit note goes last and would be cut off, so shorten what comes before it instead.
-        int note = result.indexOf(" (max from the saved run");
+        int note = result.indexOf(Bots.SAVED_NOTE);
         if (note >= 0) {
-            return head + brief(result.substring(0, note), 60) + " (max from the saved run; raise it in playtests/" + name
-                    + " if the game is just slower)";
+            return head + brief(result.substring(0, note), 60) + Bots.SAVED_NOTE.replace("the route file", "playtests/" + name);
         }
         return head + brief(result, 80);
     }

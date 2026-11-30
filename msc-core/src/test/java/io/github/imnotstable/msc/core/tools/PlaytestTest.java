@@ -3,6 +3,7 @@ package io.github.imnotstable.msc.core.tools;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.imnotstable.msc.bot.Bot;
+import io.github.imnotstable.msc.bot.Bots;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +27,7 @@ class PlaytestTest {
 
     @Test
     void aSavedLimitNamesTheRouteFileInItsSummary() {
-        String text = "not seen in 120 ticks; heard nothing (max from the saved run; raise it in the route file if the game is just slower)";
+        String text = "not seen in 120 ticks; heard nothing" + Bots.SAVED_NOTE;
         assertThat(Playtest.summary(java.nio.file.Path.of("playtests", "gate.txt"), text))
                 .contains("raise it in playtests/gate.txt if");
     }
