@@ -624,15 +624,24 @@ final class Script {
             }
         }
 
-        /** The planner's notes (a moved target) lead the result. */
+        /** The planner's notes (a moved target) follow the text, so a failure reason stays first. */
+        private String withNotes(String text) {
+            if (notes.isEmpty()) {
+                return text;
+            }
+            // a note starts "to x,y,z: "; the step line already names the target
+            return text + " (target moved: " + notes.stream().map(n -> n.replaceFirst("^to \\S+: ", ""))
+                    .collect(java.util.stream.Collectors.joining("; ")) + ")";
+        }
+
         @Override
         void finish(String text) {
-            super.finish(notes.isEmpty() ? text : String.join("\n", notes) + "\n" + text);
+            super.finish(withNotes(text));
         }
 
         @Override
         void fail(String text) {
-            super.fail(notes.isEmpty() ? text : String.join("\n", notes) + "\n" + text);
+            super.fail(withNotes(text));
         }
 
         @Override
