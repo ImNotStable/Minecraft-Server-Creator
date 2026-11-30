@@ -83,7 +83,7 @@ class ConnectionTest {
 
     private static OpRouter fakeAgent() {
         return new OpRouter()
-                .on(Ops.SERVER_INFO, p -> new Ops.ServerInfo("paper", "test", "26.3", List.of("world"), 0, 20.0))
+                .on(Ops.SERVER_INFO, p -> new Ops.ServerInfo("paper", "test", "26.3", List.of("world"), 0, 20.0, -1))
                 .on(Ops.WORLD_READ, p -> {
                     Region r = p.region().requireWithinLimit();
                     int[] blocks = new int[(int) r.volume()];
@@ -150,7 +150,7 @@ class ConnectionTest {
     @Test
     void malformedResultFailsOnlyThatCall() throws Exception {
         RequestHandler handler = (op, params) -> op.equals("server.info")
-                ? Ops.SERVER_INFO.encodeResult(new Ops.ServerInfo("paper", "1", "26.3", List.of(), 0, 20))
+                ? Ops.SERVER_INFO.encodeResult(new Ops.ServerInfo("paper", "1", "26.3", List.of(), 0, 20, -1))
                 : new RawJson("{\"grid\":}");
         AgentInfo info = new AgentInfo("paper", "test", "26.3", List.of("server.info", "world.read"));
         AgentClient.connect("127.0.0.1", server.port(), TOKEN, info, handler, new Connection.Listener() {

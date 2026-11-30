@@ -33,8 +33,9 @@ public final class Ops {
     public static final OpSpec<Empty, ServerInfo> SERVER_INFO =
             new OpSpec<>("server.info", Empty.class, ServerInfo.class);
 
+    /** {@code worldAge} is the first world's age in ticks, or -1 when the platform cannot say. */
     public record ServerInfo(String platform, String platformVersion, String minecraftVersion,
-                             List<String> worlds, int onlinePlayers, double tps) {
+                             List<String> worlds, int onlinePlayers, double tps, long worldAge) {
     }
 
     /** Run a console command and capture what it printed. */

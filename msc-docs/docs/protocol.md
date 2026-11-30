@@ -89,7 +89,7 @@ Defined with their Java types in `Ops`. Block states are vanilla strings such as
 
 | op | params | result |
 | --- | --- | --- |
-| `server.info` | `{}` | `platform, platformVersion, minecraftVersion, worlds[], onlinePlayers, tps` |
+| `server.info` | `{}` | `platform, platformVersion, minecraftVersion, worlds[], onlinePlayers, tps, worldAge` (the first world's age in ticks, -1 when the platform cannot say) |
 | `server.command` | `command` | `success, output[]` |
 | `world.read` | `region, includeEntities, includeSigns?, includeBlockData?` | `grid, entities[], signs[{x, y, z, front[4], back[4]?}]` (signs only when `includeSigns`, only signs with text, at most 1000; `back` omitted when blank). With `includeBlockData`, a block with block entity data has its own palette entry, the state followed by the data as SNBT (`minecraft:chest[facing=north]{Items:[...]}`); a read whose data passes 4 Mi characters fails with `too_large` |
 | `world.entities` | `region, type?, limit` | `entities[{type, uuid, x, y, z, name?, tags[], health?, maxHealth?}], total` (no blocks read, so no volume limit; loaded chunks only) |
@@ -119,7 +119,7 @@ A `world.write` that fails after changing blocks (its main-thread wait timed out
 
 ```java
 OpRouter router = new OpRouter()
-        .on(Ops.SERVER_INFO, p -> new Ops.ServerInfo("paper", paperVersion, mcVersion, worlds, online, tps))
+        .on(Ops.SERVER_INFO, p -> new Ops.ServerInfo("paper", paperVersion, mcVersion, worlds, online, tps, worldAge))
         .on(Ops.WORLD_WRITE, p -> write(p.grid(), p.updatePhysics()));
 AgentInfo info = new AgentInfo("paper", paperVersion, mcVersion, router.operations());
 AgentLink link = new AgentLink(info, router, log); // CoreAddress.resolve(): env vars, then msc.core.address / msc.token
