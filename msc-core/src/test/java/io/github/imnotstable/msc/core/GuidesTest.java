@@ -61,7 +61,7 @@ class GuidesTest {
     @Test
     void pageFooterListsExactlyTheNextPagesSectionsAndTheLastHasNone() {
         String p1 = h.ok("msc_status", "guide", "build");
-        java.util.regex.Matcher m = Pattern.compile("page=2 \(has ([^)]*)\), or section=<name> for one\]$").matcher(p1);
+        java.util.regex.Matcher m = Pattern.compile("page=2 \\(has ([^)]*)\\), or section=<name> for one\\]$").matcher(p1);
         assertThat(m.find()).as(p1.substring(p1.length() - 200)).isTrue();
         String p2 = h.ok("msc_status", "guide", "build", "page", 2);
         java.util.List<String> names = java.util.List.of(m.group(1).split(", "));
