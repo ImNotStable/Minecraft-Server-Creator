@@ -254,6 +254,7 @@ public final class WorldTools {
                     BlockGrid grid = world.readWithData(region);
                     new Steps("structure_save").then(SAVE_STRUCTURE)
                             .run(SAVE_STRUCTURE, () -> OutputFile.write(file, to -> Schematic.save(grid, to)));
+                    world.markSaved(region);
                     return "saved " + region.sizeX() + "x" + region.sizeY() + "x" + region.sizeZ() + " to " + file
                             + " (" + Files.size(file) + " bytes)";
                 });

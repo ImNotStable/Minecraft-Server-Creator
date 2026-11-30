@@ -31,6 +31,7 @@ public final class Canvas {
     private long placed;
     /** Commands to run after the blocks are written (ADR 0082): entities, biomes, vanilla features. */
     private final List<String> commands = new ArrayList<>();
+    private final List<String> notes = new ArrayList<>();
     /** The tag every entity this build summons carries, so build_undo can remove them. */
     private final String tag = "msc_" + Long.toString(java.util.concurrent.ThreadLocalRandom.current().nextLong() >>> 1, 36);
 
@@ -229,6 +230,15 @@ public final class Canvas {
     /** Queue a server command to run once the blocks are written. */
     public void command(String command) {
         commands.add(command);
+    }
+
+    /** A line for the result about what a step did to fittings (see {@link DetailHits}). */
+    void note(String line) {
+        notes.add(line);
+    }
+
+    List<String> notes() {
+        return List.copyOf(notes);
     }
 
     public List<String> commands() {

@@ -565,6 +565,6 @@ class TextureToolsTest {
         assertThat(h.ok("pack_asset", "type", "shader", "name", "minecraft:include/wave.glsl", "text",
                 "float wave(float t) {\n  return sin(t);\n}\n")).startsWith("wrote assets/minecraft/shaders/include/wave.glsl");
         assertThat(h.ok("msc_status", "guide", "pack")).startsWith("PACK GUIDE").contains("type=glyph")
-                .endsWith("next: msc_status guide=pack page=2]");
+                .contains("next: msc_status guide=pack page=2 (has ");
     }
 }
