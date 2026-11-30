@@ -41,6 +41,7 @@ public final class ServerManager implements AutoCloseable {
     private final LogBuffer log = new LogBuffer(20_000, 4_000_000);
     /** Changed under this monitor; volatile for {@link #serverRun} and {@link #lastRun}. */
     private volatile Process process;
+    private long launchLogMark;
     /** Reads {@link #process}'s output; null before the first start. */
     private LogPump pump;
     private volatile boolean sawDone;
@@ -165,6 +166,11 @@ public final class ServerManager implements AutoCloseable {
 
     public LogBuffer log() {
         return log;
+    }
+
+    /** Output of the running process this workspace launched, excluding previous runs. */
+    public synchronized List<String> runningServerLog() {
+        return process != null && process.isAlive() ? log.since(launchLogMark) : List.of();
     }
 
     public Path serverDir() {
@@ -364,6 +370,7 @@ public final class ServerManager implements AutoCloseable {
             mark = log.mark();
             started = record.locked(held -> launch(held, address, token));
             process = started;
+            launchLogMark = mark;
             startedPump = LogPump.start(started, log, () -> sawDone = true, PUMP_DRAIN);
             pump = startedPump;
         }

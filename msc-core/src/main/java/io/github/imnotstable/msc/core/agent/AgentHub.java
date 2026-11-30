@@ -15,6 +15,8 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -55,6 +57,10 @@ public final class AgentHub implements AutoCloseable {
     private final AtomicInteger refused = new AtomicInteger();
     private CoreServer.AgentSession session;
     private long readyCount;
+    private final List<PlayerJoin> playerJoins = new CopyOnWriteArrayList<>();
+
+    private record PlayerJoin(CoreServer.AgentSession source, String name, CompletableFuture<Void> seen) {
+    }
     /**
      * Counts every change under {@link #lock}, each signalled on {@link #changed}: {@link #require} asks
      * {@link #refusal} without the lock and then waits only while this is unchanged, so no change in between is lost
@@ -117,7 +123,7 @@ public final class AgentHub implements AutoCloseable {
 
             @Override
             public void event(CoreServer.AgentSession s, Event event) {
-                agentEvent(event);
+                agentEvent(s, event);
             }
 
             @Override
@@ -148,13 +154,22 @@ public final class AgentHub implements AutoCloseable {
         }
     }
 
-    private void agentEvent(Event event) {
+    private void agentEvent(CoreServer.AgentSession source, Event event) {
         if (Events.SERVER_STOPPING.equals(event.name())) {
             Object run = lastRun.get();
             update(() -> ending = new Ending(run));
         } else if (Events.SERVER_READY.equals(event.name())) {
             update(() -> readyCount++);
             onReady.run();
+        } else if (Events.PLAYER_JOIN.equals(event.name())) {
+            var name = event.data().get("name");
+            if (name != null && name.isJsonPrimitive() && name.getAsJsonPrimitive().isString()) {
+                for (PlayerJoin join : playerJoins) {
+                    if (join.source() == source && join.name().equalsIgnoreCase(name.getAsString())) {
+                        join.seen().complete(null);
+                    }
+                }
+            }
         }
     }
 
@@ -277,6 +292,15 @@ public final class AgentHub implements AutoCloseable {
     /** Shorten the wait for an agent; tests use this. */
     public void connectWait(Duration wait) {
         this.connectWait = wait;
+    }
+
+    /** Watch for a new join from this agent. Cancel when the caller stops waiting. */
+    public CompletableFuture<Void> watchPlayerJoin(CoreServer.AgentSession source, String name) {
+        CompletableFuture<Void> seen = new CompletableFuture<>();
+        PlayerJoin join = new PlayerJoin(source, name, seen);
+        playerJoins.add(join);
+        seen.whenComplete((result, failure) -> playerJoins.remove(join));
+        return seen;
     }
 
     /** The connected agent, or null. */

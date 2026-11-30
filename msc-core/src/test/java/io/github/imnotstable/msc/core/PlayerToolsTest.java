@@ -3,12 +3,15 @@ package io.github.imnotstable.msc.core;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.imnotstable.msc.bot.Bot;
+import io.github.imnotstable.msc.core.fixture.FakeServerMain;
 import io.github.imnotstable.msc.core.tools.PlayerToolsAccess;
 import io.github.imnotstable.msc.process.ClosedPort;
+import io.github.imnotstable.msc.process.ServerAddress;
 import io.github.imnotstable.msc.process.ServerPropertiesFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -212,6 +215,60 @@ class PlayerToolsTest {
             h.agent.minecraft = "26.2";
             assertThat(h.error("player_test", "actions", List.of("jump")))
                     .contains("no Minecraft server answers at 127.0.0.1:" + closed.port());
+        }
+    }
+
+    @Test
+    void joinsTheAnnouncedMinestomPortWithoutPropertiesAndReportsAnUnseenJoin() throws Exception {
+        try (CoreHarness h = harnessWithRunningServer()) {
+            assertThat(h.core.config().serverDir().resolve(ServerPropertiesFile.NAME)).doesNotExist();
+            h.core.server().log().add("Minestom listening on 0.0.0.0:25566");
+            List<ServerAddress> dialed = new ArrayList<>();
+            PlayerToolsAccess.gameConnection(h.core.players(), (name, address) -> {
+                dialed.add(address);
+                return new PlaytestBot(name, new ArrayList<>());
+            });
+
+            String out = h.ok("player_test", "join", List.of("Alice", "Bobby"));
+
+            assertThat(dialed).containsExactly(new ServerAddress("127.0.0.1", 25566),
+                    new ServerAddress("127.0.0.1", 25566));
+            assertThat(out.lines().filter(line -> line.contains("its agent saw no join"))).containsExactly(
+                    "the server on port 25566 is not this project's dev server (its agent saw no join): "
+                            + "stop the other server or check the port");
+        }
+    }
+
+    @Test
+    void usesThePaperAnnouncementThenFallsBackToPropertiesAfterRestart() throws Exception {
+        try (CoreHarness h = harnessWithRunningServer();
+             ClosedPort configured = CoreHarness.noGameServer(h.core.config().serverDir());
+             ClosedPort announced = ClosedPort.reserve()) {
+            var server = h.core.server();
+            server.log().add("[12:00:01 INFO]: Starting Minecraft server on *:" + announced.port());
+            assertThat(h.error("player_test", "actions", List.of("jump")))
+                    .contains("no Minecraft server answers at 127.0.0.1:" + announced.port());
+
+            assertThat(server.stop(Duration.ofSeconds(15))).isTrue();
+            long readyBefore = h.core.hub().readyCount();
+            assertThat(server.start(Duration.ofSeconds(30)).ready()).isTrue();
+            assertThat(h.core.hub().awaitReady(readyBefore, Duration.ofSeconds(5))).isTrue();
+            assertThat(h.error("player_test", "actions", List.of("jump")))
+                    .contains("no Minecraft server answers at 127.0.0.1:" + configured.port());
+        }
+    }
+
+    private CoreHarness harnessWithRunningServer() throws Exception {
+        CoreHarness h = new CoreHarness(workspace, c -> c.withServerCommand(List.of(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp", System.getProperty("java.class.path"), FakeServerMain.class.getName())));
+        try {
+            assertThat(h.core.server().start(Duration.ofSeconds(30)).ready()).isTrue();
+            h.core.hub().require();
+            return h;
+        } catch (Exception | AssertionError e) {
+            h.close();
+            throw e;
         }
     }
 
