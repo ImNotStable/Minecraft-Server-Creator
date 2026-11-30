@@ -1,6 +1,7 @@
 package io.github.imnotstable.msc.core.server;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
@@ -11,17 +12,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Who listens on a TCP port, asked of the OS ({@code netstat -ano -p tcp} on Windows, {@code ss -ltnp} elsewhere), so a
- * "port already in use" names the process instead of leaving the AI to find it. It only names; it never stops anything.
+ * Who listens on a TCP port, asked of the OS ({@code netstat -ano} on Windows, {@code ss -ltnp} on Linux; elsewhere
+ * nothing is found), so a "port already in use" names the process instead of leaving the AI to find it. It only names;
+ * it never stops anything.
  */
 public final class PortOwner {
-    private static final Pattern NETSTAT = Pattern.compile("^\\s*TCP\\s+\\S+:(\\d+)\\s+\\S+\\s+LISTENING\\s+(\\d+)\\s*$");
+    private static final Pattern NETSTAT = Pattern.compile("^\\s*TCP\\s+\\S+:(\\d+)\\s+(?:0\\.0\\.0\\.0|\\[::]):0\\s+\\S+\\s+(\\d+)\\s*$");
     private static final Pattern SS = Pattern.compile("^LISTEN\\s+\\S+\\s+\\S+\\s+\\S*:(\\d+)\\s.*\\bpid=(\\d+)");
 
     private PortOwner() {
     }
 
-    /** The pid listening on {@code port} in {@code netstat -ano -p tcp} output. */
+    /** The pid listening on {@code port} in {@code netstat -ano} output, IPv4 and IPv6 (a listener has foreign address 0.0.0.0:0 or [::]:0). */
     static OptionalLong fromNetstat(String text, int port) {
         return find(NETSTAT, text, port);
     }
@@ -45,13 +47,23 @@ public final class PortOwner {
     public static OptionalLong pidOn(int port) {
         boolean windows = System.getProperty("os.name", "").toLowerCase().contains("win");
         try {
-            Process p = new ProcessBuilder(windows ? new String[] {"netstat", "-ano", "-p", "tcp"}
-                    : new String[] {"ss", "-ltnp"}).redirectErrorStream(true).start();
-            String out = new String(p.getInputStream().readAllBytes());
-            if (!p.waitFor(5, TimeUnit.SECONDS) || p.exitValue() != 0) {
-                return OptionalLong.empty();
+            // Output goes to a file so the wait is the limit: reading the pipe first blocks until the tool exits.
+            Path file = Files.createTempFile("msc-port", ".txt");
+            try {
+                Process p = new ProcessBuilder(windows ? new String[] {"netstat", "-ano"} : new String[] {"ss", "-ltnp"})
+                        .redirectErrorStream(true).redirectOutput(file.toFile()).start();
+                if (!p.waitFor(5, TimeUnit.SECONDS)) {
+                    p.destroyForcibly();
+                    return OptionalLong.empty();
+                }
+                if (p.exitValue() != 0) {
+                    return OptionalLong.empty();
+                }
+                String out = Files.readString(file, StandardCharsets.ISO_8859_1);
+                return windows ? fromNetstat(out, port) : fromSs(out, port);
+            } finally {
+                Files.deleteIfExists(file);
             }
-            return windows ? fromNetstat(out, port) : fromSs(out, port);
         } catch (IOException e) {
             return OptionalLong.empty();
         } catch (InterruptedException e) {

@@ -13,6 +13,7 @@ class PortOwnerTest {
               Proto  Local Address          Foreign Address        State           PID
               TCP    0.0.0.0:135            0.0.0.0:0              LISTENING       1048
               TCP    0.0.0.0:25565          0.0.0.0:0              LISTENING       1234
+              TCP    [::]:25566             [::]:0                 LISTENING       777
               TCP    [::]:25575             [::]:0                 LISTENING       4321
               TCP    127.0.0.1:255650       127.0.0.1:50000        ESTABLISHED     99
             """;
@@ -27,7 +28,8 @@ class PortOwnerTest {
     void netstatNamesThePidOfTheListener() {
         assertThat(PortOwner.fromNetstat(NETSTAT, 25565)).hasValue(1234);
         assertThat(PortOwner.fromNetstat(NETSTAT, 25575)).hasValue(4321);
-        assertThat(PortOwner.fromNetstat(NETSTAT, 25566)).isEmpty();
+        assertThat(PortOwner.fromNetstat(NETSTAT, 25566)).hasValue(777);
+        assertThat(PortOwner.fromNetstat(NETSTAT, 25567)).isEmpty();
         assertThat(PortOwner.fromNetstat(NETSTAT, 50000)).isEmpty();
     }
 

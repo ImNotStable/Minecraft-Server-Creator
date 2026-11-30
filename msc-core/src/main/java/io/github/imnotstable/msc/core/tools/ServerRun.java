@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.IntFunction;
 
 /** Starting, stopping and detaching the dev server, and the start report the AI reads. */
@@ -55,6 +56,14 @@ final class ServerRun {
 
     /** The hint of a cut of a start report's header lines, which no later call shows again. */
     static final String HEADER_CUT = "The startup log is in server_logs.";
+
+    /** Test hook: who holds a port, instead of asking the OS; null: {@link PortOwner#describe}. */
+    static volatile Function<Integer, String> portLookup;
+
+    private String portHolderLine(int port) {
+        Function<Integer, String> test = portLookup;
+        return test != null ? test.apply(port) : PortOwner.describe(port, config.dataDir().resolve("server.pid"));
+    }
 
     ServerRun(CoreConfig config, AgentHub hub, ServerManager server, ResourcePack pack, PackPublisher publisher,
               ServerSetup setup, EulaPrompts eula, LogMarks marks, WorldService world) {
@@ -249,8 +258,7 @@ final class ServerRun {
         if (note != null) {
             return note;
         }
-        String taken = PortOwner.describe(CrashTriage.gamePort(null, config.serverDir()),
-                config.dataDir().resolve("server.pid"));
+        String taken = portHolderLine(CrashTriage.gamePort(null, config.serverDir()));
         return taken == null ? "server was not running" : "server was not running; " + taken;
     }
 
@@ -582,12 +590,13 @@ final class ServerRun {
 
     /**
      * The fix when an MSC pack host holds the server's {@code port} (#755), told by the host's identity (ADR 0054);
-     * else the process the OS says listens on it ({@link PortOwner}), null when none does. This session's own host lets go of the port, and never takes it again in this session.
+     * else the process the OS says listens on it ({@link PortOwner}), null when none does. This session's own host
+     * lets go of the port, and never takes it again in this session.
      */
     private String packHolder(int port) {
         ResourcePack.Holder who = pack.holder(port);
         if (who == null) {
-            return PortOwner.describe(port, config.dataDir().resolve("server.pid"));
+            return portHolderLine(port);
         }
         return switch (who.kind()) {
             case OWN -> "this session's resource pack host held port " + port + (pack.avoid(port)
