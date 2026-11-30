@@ -131,12 +131,18 @@ public final class Walk {
         return told + blocked(found.start(), found.target(), pos(found.best(), layer, sx));
     }
 
+    /** What {@link #steps} or {@link #path} changed about the request, such as a target moved onto a standing spot. */
+    public List<String> notes() {
+        return List.copyOf(notes);
+    }
+
     /**
      * The route block by block, for a player to follow: each entry is {x, y, z, move} with the feet block and how
      * it is reached ({@code w} walk, {@code u} up one, {@code d} drop, {@code j} jump a gap, {@code c} climb or swim);
      * the first entry is the start. Throws with the same explanation as {@link #path} when there is no route.
      */
     public List<int[]> steps(BlockPos from, BlockPos to) {
+        notes.clear();
         Search found = search(from, to);
         int sx = region.sizeX();
         int layer = sx * region.sizeZ();

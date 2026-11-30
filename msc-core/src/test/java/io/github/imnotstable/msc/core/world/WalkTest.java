@@ -113,6 +113,10 @@ class WalkTest {
         assertThat(hill.path(FROM, new BlockPos(9, 1, 0)))
                 .startsWith("to 9,1,0: feet at y=3 (nearest standing spot in that column)\nreachable:");
         assertThat(hill.steps(FROM, new BlockPos(9, 1, 0)).getLast()).startsWith(9, 3, 0);
+        assertThat(hill.notes()).containsExactly("to 9,1,0: feet at y=3 (nearest standing spot in that column)");
+        Walk flat = row("##########");
+        flat.steps(FROM, TO);
+        assertThat(flat.notes()).isEmpty();
         // Two blocks up in the air over flat ground snaps down; a target that needs no move says nothing.
         assertThat(row("##########").path(FROM, new BlockPos(9, 3, 0))).isEqualTo(
                 "to 9,3,0: feet at y=1 (nearest standing spot in that column)\nreachable: 9 moves\nroute: 0,1,0 > 9,1,0");

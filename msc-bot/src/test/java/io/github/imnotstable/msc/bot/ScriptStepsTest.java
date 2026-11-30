@@ -74,6 +74,34 @@ class ScriptStepsTest {
     }
 
     @Test
+    void walkResultEndsWithThePlannersNotes() {
+        List<int[]> route = List.of(new int[] {0, 1, 0, 'w'}, new int[] {1, 1, 0, 'w'});
+        RoutePlanner moved = (world, from, to, notes) -> {
+            notes.add("to 1,5,0: feet at y=1 (nearest standing spot in that column)");
+            return route;
+        };
+        TestPlayer p = at(new FlatWorld(), moved, 0.5, 1, 0.5);
+        assertThat(drive(p, Script.parse("walk 1,5,0"), 100))
+                .startsWith("reached in")
+                .endsWith("(target moved: feet at y=1 (nearest standing spot in that column))");
+    }
+
+    @Test
+    void aFailedWalkKeepsItsReasonBeforeThePlannersNotes() {
+        List<int[]> route = new ArrayList<>();
+        for (int x = 0; x <= 7; x++) {
+            route.add(new int[] {x, 1, 0, 'w'}); // straight over the gap: a wrong route
+        }
+        RoutePlanner moved = (world, from, to, notes) -> {
+            notes.add("to 7,5,0: feet at y=1 (nearest standing spot in that column)");
+            return route;
+        };
+        TestPlayer p = at(new FlatWorld().gap(4, 5), moved, 0.5, 1, 0.5);
+        assertThat(drive(p, Script.parse("walk 7,5,0"), 200)).startsWith("fell: landed at ")
+                .endsWith("(target moved: feet at y=1 (nearest standing spot in that column))");
+    }
+
+    @Test
     void walkReportsWhereThePlayerFellOffTheRoute() {
         List<int[]> route = new ArrayList<>();
         for (int x = 0; x <= 7; x++) {
