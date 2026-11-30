@@ -64,7 +64,7 @@ class GuidesTest {
         for (String topic : new String[] {"build", "textures", "pack", "ux", "atmosphere", "game"}) {
             String p1 = h.ok("msc_status", "guide", topic);
             assertThat(p1).as("%s page 1", topic).hasSizeLessThanOrEqualTo(Budget.DEFAULT_CHARS);
-            int pages = p1.contains("[page 1 of ") ? Integer.parseInt(p1.replaceAll("(?s).*\[page 1 of (\d+);.*", "$1")) : 1;
+            int pages = p1.contains("[page 1 of ") ? Integer.parseInt(p1.replaceAll("(?s).*\\[page 1 of (\\d+);.*", "$1")) : 1;
             for (int page = 2; page <= pages; page++) {
                 assertThat(h.ok("msc_status", "guide", topic, "page", page)).as("%s page %d", topic, page)
                         .hasSizeLessThanOrEqualTo(Budget.DEFAULT_CHARS);
