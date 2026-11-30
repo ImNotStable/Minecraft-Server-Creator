@@ -127,9 +127,7 @@ final class DevCycle {
             }
         }
         time.add("tests", checked.millis());
-        if (checked.ok()) {
-            out.add(testSummary(project, checkStarted) + "\n");
-        } else {
+        if (!checked.ok()) {
             // Only a jar this call deployed is "deployed anyway": an unchanged one was kept, as its line says (#668).
             out.add("TESTS FAILED in " + LogText.seconds(checked.millis())
                     + (rest.deployed() ? " (the new jar is deployed anyway)" : "") + "\n")
@@ -139,6 +137,9 @@ final class DevCycle {
         String results = checked.ok() ? null : testResults(project, checkStarted);
         boolean started = restart && !server.log().since(logMark).isEmpty();
         out.add(rest.parts());
+        if (checked.ok()) {
+            out.add("\n" + testSummary(project, checkStarted));
+        }
         if (rest.restarted() && playtests) {
             replayPlaytests(project, out);
         }
