@@ -231,7 +231,7 @@ val repoCheckClasses = listOf("io.github.imnotstable.msc.core.DocumentedCommands
     "io.github.imnotstable.msc.core.ServerPropertiesAccessTest", "io.github.imnotstable.msc.core.DecisionsIndexTest",
     "io.github.imnotstable.msc.core.DocumentedResultLinesTest", "io.github.imnotstable.msc.core.FromScratchTest",
     "io.github.imnotstable.msc.core.LicenseNoticesTest", "io.github.imnotstable.msc.core.NoPersonalNameTest",
-    "io.github.imnotstable.msc.core.PluginPinsTest")
+    "io.github.imnotstable.msc.core.PluginPinsTest", "io.github.imnotstable.msc.core.GuideNamesTest")
 val repoChecks = tasks.register<Test>("repoChecks") {
     description = "Runs the tests that scan the whole repository (documented commands, test-source reads, EULA writers, " +
         "server.properties access, ADR index, the from-scratch rule, the Operator name guard, settings plugin pins)."
@@ -287,6 +287,13 @@ repoInputs.on(repoChecks).set("operatorName", rootProject.fileTree(rootDir) {
 
 // PluginPinsTest: the settings plugin pins and the catalog versions they must equal.
 repoInputs.on(repoChecks).set("pluginPins", rootProject.files("settings.gradle.kts", "gradle/libs.versions.toml"))
+
+// GuideNamesTest: the guides, the stdlib sources they name classes from, and the msc-core and msc-bot sources whose
+// replies they quote.
+repoInputs.on(repoChecks).set("guideNames", rootProject.fileTree(rootDir) {
+    include("msc-core/src/main/resources/io/github/imnotstable/msc/core/guides/*.md", "msc-stdlib*/src/main/java/**/*.java",
+        "msc-core/src/main/java/**/*.java", "msc-bot/src/main/java/**/*.java")
+})
 
 // DocumentedResultLinesTest: tools.md's result line counts, checked against real tool results (#419).
 repoInputs.on(repoChecks).set("toolDoc", rootProject.file("msc-docs/docs/tools.md"))
