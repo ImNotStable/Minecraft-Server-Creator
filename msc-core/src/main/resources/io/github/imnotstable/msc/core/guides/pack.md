@@ -53,7 +53,7 @@ MODELS WITH ELEMENTS (type=model): Blockbench-style geometry
   "light_emission":12,"faces":{"north":{"uv":[4,6,12,16],"texture":"#glass","cullface":"north"},"up":{"texture":"#glass"}}}],
   "display":{"gui":{"rotation":[30,225,0],"translation":[0,0,0],"scale":[0.625,0.625,0.625]}}}
 - Coordinates are pixels of one block, -16 to 32 on each axis. Any angle is allowed; or "rotation":{"x":0,"y":45,"z":0,
-  "origin":[8,8,8]}. "rescale":true stretches a 45 degree element back to full size.
+  "origin":[8,8,8]}. "rescale":true stretches a 45 degree element back to full size. "shade_direction_override" sets the direction used for face shading.
 - Faces: down, up, north, south, east, west. uv [u1,v1,u2,v2] in 0-16, rotation 0/90/180/270, tintindex, cullface.
 - Every #slot a shown model uses must be set by it or a parent; a template (used only as a parent) may leave slots.
 - Texture slot values may be {"sprite":"myplugin:block/lamp","force_translucent":true}.
@@ -76,8 +76,9 @@ ITEM DEFINITIONS (type=item): what an item_model shows
   "entries":[{"threshold":0.5,"model":{...}},{"threshold":1,"model":{...}}],"fallback":{...}}
   properties: custom_model_data, damage, count, cooldown, time, compass, use_duration, use_cycle, crossbow/pull,
   bundle/fullness.
+- bundle/selected_item draws the item a bundle has selected.
 - composite {"models":[...]} draws several; special {"model":{"type":"minecraft:head"},"base":"..."}; empty draws nothing.
-- Top-level options: "oversized_in_gui":true (big models in slots), "hand_animation_on_swap":false.
+- Top-level options: "oversized_in_gui":true (big models in slots), "hand_animation_on_swap":false, "swap_animation_scale" (how far the swap animation moves).
 - From code: an item with item_model myplugin:ruby uses items/ruby.json; custom_model_data drives select/condition.
 
 BLOCKSTATES (type=blockstate)
@@ -94,8 +95,8 @@ EQUIPMENT (type=equipment): armour, elytra, saddles and animal armour as worn
   Textures live at textures/entity/equipment/<layer>/<name>.png: draw texture name=entity/equipment/humanoid/ruby
   (64x32, the vanilla armour layout; copy= a vanilla one to start).
 - Layers: humanoid, humanoid_leggings, humanoid_baby, wings, wolf_body, horse_body, llama_body, happy_ghast_body,
-  nautilus_body, and the saddle layers (pig, strider, camel, camel_husk, horse, donkey, mule, zombie_horse,
-  skeleton_horse, nautilus). "dyeable":{"color_when_undyed":-6265536} makes it take leather dye.
+  nautilus_body, and the saddle layers pig_saddle, strider_saddle, camel_saddle, camel_husk_saddle, horse_saddle,
+  donkey_saddle, mule_saddle, zombie_horse_saddle, skeleton_horse_saddle, nautilus_saddle. "dyeable":{"color_when_undyed":-6265536} makes it take leather dye.
 - From code: the item's equippable component asset_id myplugin:ruby.
 
 TEXTURE METADATA (type=mcmeta): name is the texture, the png must exist
@@ -107,7 +108,7 @@ TEXTURE METADATA (type=mcmeta): name is the texture, the png must exist
   or tile; border may be {"left":4,"top":4,"right":4,"bottom":6}; "stretch_inner":true stretches the middle.
   {"gui":{"scaling":{"type":"tile","width":16,"height":16}}}  repeats. {"gui":{"scaling":{"type":"stretch"}}}  default.
   Replacing a vanilla sprite (minecraft:gui/sprites/widget/button) reskins every button.
-- {"texture":{"blur":false,"clamp":true,"mipmap_strategy":"cutout"}} sampling; {"villager":{"hat":"partial"}}.
+- {"texture":{"blur":false,"clamp":true,"mipmap_strategy":"cutout"}} sampling; mipmap_strategy is auto, mean, cutout, strict_cutout or dark_cutout, and "alpha_cutoff_bias" tunes the cutoff; {"villager":{"hat":"partial"}}.
 - Each json section replaces that section only; the others stay. Redrawing the texture keeps them too.
 
 ATLASES (type=atlas): which textures get stitched
