@@ -57,8 +57,7 @@ class WorldToolsTest {
             assertThat(r.ok("world_render", "region", "0,62,0 5,67,5", "view", "top", "size", 64, "entities", false))
                     .doesNotContain("Markers");
             Path saved = ws.resolve(result.text().substring(result.text().indexOf("saved: ") + 7).lines().findFirst().orElseThrow());
-            assertThat(result.text()).contains("
-saved: .msc/renders/");
+            assertThat(result.text()).contains("\nsaved: .msc/renders/");
             assertThat(saved).hasBinaryContent(result.images().getFirst()).startsWith(ws.resolve(".msc/renders"));
             assertThat(Files.readString(ws.resolve("calls.jsonl"))).containsPattern("\"tool\":\"world_render\".*\"imageTokens\":\\d+");
         }
