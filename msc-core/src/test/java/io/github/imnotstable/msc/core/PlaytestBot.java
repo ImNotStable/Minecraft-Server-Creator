@@ -1,9 +1,9 @@
 package io.github.imnotstable.msc.core;
 
 import io.github.imnotstable.msc.bot.Bot;
+import io.github.imnotstable.msc.bot.Screen;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
 
 /** A bot that reports deterministic step results without a Minecraft connection. */
 final class PlaytestBot implements Bot {
@@ -11,10 +11,11 @@ final class PlaytestBot implements Bot {
     private final List<String> ran;
     private final String failure;
     private boolean connected = true;
+    private int view;
     private Set<String> seen = Set.of();
 
     PlaytestBot(String name, List<String> ran) {
-        this(name, ran, "ok");
+        this(name, ran, null);
     }
 
     PlaytestBot(String name, List<String> ran, String failure) {
@@ -44,15 +45,21 @@ final class PlaytestBot implements Bot {
     }
 
     @Override
-    public String run(List<String> lines, String world, Consumer<String> result) {
+    public <E extends Exception> String run(List<String> lines, String world, StepListener<E> result) throws E {
         StringBuilder report = new StringBuilder("chat: someone fell: this chat does not fail the playtest\n");
         for (String line : lines) {
             ran.add(name + ": " + line);
             if (line.equals("wait 1")) {
                 seen = Set.of("title Spawn ready");
             }
-            String outcome = line.startsWith("goto ") ? failure : "ok";
-            result.accept(outcome);
+            String problem = line.startsWith("goto ") ? failure : null;
+            if (line.equals("say kick")) {
+                connected = false;
+            }
+            String outcome = problem == null ? "ok" : problem;
+            Screen shot = line.equalsIgnoreCase("view") ? new Screen(world, ++view + 0.5, 65.6, 3.1, 20, 0,
+                    List.of(), List.of(), null, null, null, List.of(), 0, List.of()) : null;
+            result.accept(new StepResult(outcome, problem == null, shot));
             report.append(line).append(": ").append(outcome).append('\n');
         }
         return report.toString();

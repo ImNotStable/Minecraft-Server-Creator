@@ -421,7 +421,8 @@ class LifecycleToolsTest {
 
         assertThat(h.ok("dev_cycle", "project", "demo")).contains("playtest spawn: ok")
                 .doesNotContain("game objectives not played through");
-        assertThat(h.ok("msc_status", "builds", true)).contains("spawn greeting (seen title \"Spawn ready\"): reached");
+        assertThat(h.ok("msc_status", "builds", true)).contains("spawn greeting (seen title \"Spawn ready\"): reached")
+                .doesNotContain("before the last code change");
     }
 
     @Test

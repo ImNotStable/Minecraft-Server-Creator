@@ -1,10 +1,12 @@
 package io.github.imnotstable.msc.core.tool;
 
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -36,30 +38,32 @@ final class Repeats {
      * tool ({@link #READS}) with the same arguments gave exactly this text and image within the last {@link #WINDOW}
      * calls.
      */
-    synchronized String check(String tool, String args, String text, byte[] png) {
+    synchronized String check(String tool, String args, String text, List<byte[]> images) {
         int call = ++calls;
         seen.values().removeIf(s -> call - s.call() > WINDOW);
-        if (text == null || !READS.contains(tool) || text.length() + (png == null ? 0 : png.length) < MIN_CHARS) {
+        if (text == null || !READS.contains(tool) || text.length() + images.stream().mapToInt(png -> png.length).sum() < MIN_CHARS) {
             return null;
         }
         String key = tool + '\0' + args;
-        byte[] digest = digest(text, png);
+        byte[] digest = digest(text, images);
         Seen last = seen.put(key, new Seen(call, digest));
         if (last == null || !Arrays.equals(last.digest(), digest)) {
             return null;
         }
         int ago = call - last.call();
-        return "same " + (png == null ? "result" : "image and text") + " as your identical " + tool + " call "
-                + ago + (ago == 1 ? " call" : " calls") + " ago: nothing it reads changed since, so it is not repeated "
+        String repeated = images.isEmpty() ? "result" : images.size() == 1 ? "image and text" : "images and text";
+        return "same " + repeated + " as your identical " + tool + " call " + ago + (ago == 1 ? " call" : " calls") + " ago: nothing it reads changed since, so it is not repeated "
                 + "here. Act on that answer; asking again returns the same.";
     }
 
-    private static byte[] digest(String text, byte[] png) {
+    private static byte[] digest(String text, List<byte[]> images) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             md.update(text.getBytes(StandardCharsets.UTF_8));
-            if (png != null) {
-                md.update((byte) 0);
+            ByteBuffer length = ByteBuffer.allocate(Integer.BYTES);
+            for (byte[] png : images) {
+                length.putInt(0, png.length);
+                md.update(length.array());
                 md.update(png);
             }
             return md.digest();

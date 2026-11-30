@@ -6,6 +6,7 @@ import io.github.imnotstable.msc.protocol.transport.OpException;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -14,10 +15,10 @@ import java.util.stream.Collectors;
 
 /** All tools by name. Every call goes through {@link #call}, which turns failures into text and logs the call. */
 public final class ToolRegistry {
-    /** What the model sees. {@code ok} is false when the text is an error; {@code png} is null without an image. */
-    public record Result(String text, boolean ok, byte[] png) {
+    /** What the model sees. {@code ok} is false when the text is an error. */
+    public record Result(String text, boolean ok, List<byte[]> images) {
         public Result(String text, boolean ok) {
-            this(text, ok, null);
+            this(text, ok, List.of());
         }
     }
 
@@ -178,7 +179,7 @@ public final class ToolRegistry {
                 text = "error: internal: " + e;
             }
         }
-        String again = repeats.check(name, args.toString(), ok ? text : null, output == null ? null : output.png());
+        String again = repeats.check(name, args.toString(), ok ? text : null, output == null ? List.of() : output.images());
         if (again != null) {
             output = new Tool.Output(again, null, 0);
             text = again;
@@ -196,6 +197,6 @@ public final class ToolRegistry {
         long ms = (System.nanoTime() - start) / 1_000_000;
         log.record(name, ok, ms, args.toString().length(), text.length(), ok ? null : text,
                 output == null ? 0 : output.imageTokens());
-        return new Result(text, ok, output == null ? null : output.png());
+        return new Result(text, ok, output == null ? List.of() : output.images());
     }
 }
