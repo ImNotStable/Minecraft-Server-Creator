@@ -172,7 +172,7 @@ public final class MetaTools {
                         try {
                             objectivesResult = objectives.declare(String.join("\n", args.strings("objectives")));
                         } catch (IllegalArgumentException e) {
-                            throw new ToolException(e.getMessage());
+                            throw new ToolException("plan saved; objectives not set: " + e.getMessage());
                         }
                         return planResult + "\n\n" + objectivesResult;
                     }

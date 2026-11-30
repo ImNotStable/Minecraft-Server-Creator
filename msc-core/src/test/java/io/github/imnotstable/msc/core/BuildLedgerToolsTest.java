@@ -50,6 +50,13 @@ class BuildLedgerToolsTest {
     }
 
     @Test
+    void aRefusedObjectiveSaysThePlanWasStillSaved() {
+        assertThat(h.error("msc_status", "plan", "smithy: by the ford",
+                "objectives", "key: item tripwire_hook\nkey: item diamond"))
+                .startsWith("error: plan saved; objectives not set: two objectives named key");
+    }
+
+    @Test
     void ledgerArgumentsAreRefusedWhereTheyDoNotFit() {
         assertThat(h.error("msc_status", "guide", "build", "plan", "a: b"))
                 .isEqualTo("error: guide and plan go in separate calls: msc_status takes one of guide, plan, objectives, builds, source or stats per call");
