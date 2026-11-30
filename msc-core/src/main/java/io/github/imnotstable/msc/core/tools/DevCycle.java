@@ -522,7 +522,7 @@ final class DevCycle {
             public FileVisitResult visitFile(Path f, BasicFileAttributes attrs) {
                 if (f.getFileName().toString().endsWith(".schem") && attrs.isRegularFile()
                         && !skipped(root.relativize(f)) && newer(f, since)) {
-                    found.add(root.relativize(f).toString().replace('\', '/'));
+                    found.add(root.relativize(f).toString().replace('\\', '/'));
                 }
                 return FileVisitResult.CONTINUE;
             }
