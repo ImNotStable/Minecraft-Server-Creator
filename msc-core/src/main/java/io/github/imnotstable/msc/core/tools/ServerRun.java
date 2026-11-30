@@ -8,6 +8,7 @@ import io.github.imnotstable.msc.core.server.LogCondenser;
 import io.github.imnotstable.msc.core.server.MachineEula;
 import io.github.imnotstable.msc.core.server.Network;
 import io.github.imnotstable.msc.core.server.Platform;
+import io.github.imnotstable.msc.core.server.PortOwner;
 import io.github.imnotstable.msc.core.server.ServerManager;
 import io.github.imnotstable.msc.core.server.ServerProperties;
 import io.github.imnotstable.msc.core.texture.PackProperties;
@@ -245,7 +246,12 @@ final class ServerRun {
             return LogText.join(lost == null ? stopped : stopped + "; " + lost, ended.host().note());
         }
         String note = ended.note();
-        return note != null ? note : "server was not running";
+        if (note != null) {
+            return note;
+        }
+        String taken = PortOwner.describe(CrashTriage.gamePort(null, config.serverDir()),
+                config.dataDir().resolve("server.pid"));
+        return taken == null ? "server was not running" : "server was not running; " + taken;
     }
 
     /**
@@ -576,12 +582,12 @@ final class ServerRun {
 
     /**
      * The fix when an MSC pack host holds the server's {@code port} (#755), told by the host's identity (ADR 0054);
-     * null when none does. This session's own host lets go of the port, and never takes it again in this session.
+     * else the process the OS says listens on it ({@link PortOwner}), null when none does. This session's own host lets go of the port, and never takes it again in this session.
      */
     private String packHolder(int port) {
         ResourcePack.Holder who = pack.holder(port);
         if (who == null) {
-            return null;
+            return PortOwner.describe(port, config.dataDir().resolve("server.pid"));
         }
         return switch (who.kind()) {
             case OWN -> "this session's resource pack host held port " + port + (pack.avoid(port)

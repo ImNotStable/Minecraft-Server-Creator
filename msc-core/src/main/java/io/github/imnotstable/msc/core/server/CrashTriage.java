@@ -317,7 +317,7 @@ public final class CrashTriage {
      * The port the server could not bind: {@code logged}, from the log's start line, else the game port
      * {@code server.properties} sets, 25565 when it sets none (or there is no file, as on Minestom).
      */
-    private static int gamePort(String logged, Path serverDir) {
+    public static int gamePort(String logged, Path serverDir) {
         try {
             if (logged != null) {
                 return Integer.parseInt(logged);
