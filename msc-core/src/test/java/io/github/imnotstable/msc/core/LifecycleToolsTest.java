@@ -421,7 +421,8 @@ class LifecycleToolsTest {
 
         assertThat(h.ok("dev_cycle", "project", "demo")).contains("playtest spawn: ok")
                 .doesNotContain("game objectives not played through");
-        assertThat(h.ok("msc_status", "builds", true)).contains("spawn greeting (seen title \"Spawn ready\"): reached");
+        assertThat(h.ok("msc_status", "builds", true)).contains("spawn greeting (seen title \"Spawn ready\"): reached")
+                .doesNotContain("before the last code change");
     }
 
     @Test
@@ -1059,6 +1060,28 @@ class LifecycleToolsTest {
             }
             assertThat(ws.resolve("run/libs/dep-1.jar")).hasContent("dependency");
         }
+    }
+
+    /** #59: a structure written since the server started is not in the map it holds, though the jar is unchanged. */
+    @Test
+    void devCycleRestartsOnAnUnchangedJarWhenAStructureChanged() throws Exception {
+        h.ok("dev_cycle", "project", "demo");
+        awaitLogLine("Done (");
+        long logMark = h.core.server().log().mark();
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged");
+
+        Files.writeString(project.resolve("arena.schem"), "map");
+        Files.createDirectories(project.resolve("build"));
+        Files.writeString(project.resolve("build/ignored.schem"), "build output");
+        String third = h.ok("dev_cycle", "project", "demo");
+        assertThat(third).contains("restarted: structures changed (demo/arena.schem)").doesNotContain("jar unchanged",
+                "ignored.schem").contains("server ready");
+        assertThat(h.core.server().log().mark()).isGreaterThan(logMark);
+
+        // Written before this start: nothing changed since, so the server is kept again.
+        awaitLogLine("Done (");
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged").doesNotContain("structures changed");
+        h.ok("server_stop");
     }
 
     @Test
