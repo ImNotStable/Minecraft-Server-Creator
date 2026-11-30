@@ -1,5 +1,6 @@
 package io.github.imnotstable.msc.core.tools;
 
+import io.github.imnotstable.msc.bot.Bot;
 import io.github.imnotstable.msc.bot.Bots;
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.protocol.Limits;
@@ -15,10 +16,6 @@ import java.util.regex.Pattern;
 final class Playtest {
     private static final String SUFFIX = ".txt";
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-]{1,48}");
-    private static final Pattern FAILURE = Pattern.compile(
-            "^(fell:|timed out\\b|error:|stopped:|not seen in\\b|no route:|stuck at\\b|blocked:|"
-                    + "no teleport happened:|could not jump:|no menu open\\b|no clickable chat text\\b|no .* within reach).*$",
-            Pattern.DOTALL);
 
     private final List<String> actions;
     private int completed;
@@ -95,11 +92,11 @@ final class Playtest {
         playing = false;
     }
 
-    void result(String result) {
-        if (firstFailure == null && FAILURE.matcher(result).matches()) {
-            firstFailure = failedStep(completed, result);
+    int result(Bot.StepResult result) {
+        if (firstFailure == null && !result.ok()) {
+            firstFailure = failedStep(completed, result.text());
         }
-        completed++;
+        return ++completed;
     }
 
     String failure() {
