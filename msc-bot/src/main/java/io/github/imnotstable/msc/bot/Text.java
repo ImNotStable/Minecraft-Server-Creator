@@ -128,6 +128,9 @@ final class Text {
         return out.toString();
     }
 
+    private static final String NO_ARGUMENTS =
+            " (sent without its arguments: fix in your code)";
+
     private static void append(Component c, StringBuilder out) {
         if (c instanceof TextComponent t) {
             out.append(t.content());
@@ -147,7 +150,7 @@ final class Text {
                     if (i < 0 || i >= t.arguments().size()) {
                         // The client shows the template unchanged when an argument is missing; so does the report.
                         line.setLength(0);
-                        line.append(text);
+                        line.append(text).append(NO_ARGUMENTS);
                         at = text.length();
                         break;
                     }
