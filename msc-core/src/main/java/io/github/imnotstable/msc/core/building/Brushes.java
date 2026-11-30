@@ -24,6 +24,11 @@ final class Brushes {
         return BlockNames.isAir(state) || Surface.plant(state) || Surface.fluid(state);
     }
 
+    /** Paint's view of empty: also fittings (campfire, lantern, ...), which paint leaves as they are and skips to the block beneath. */
+    private static boolean skin(String state) {
+        return open(state) || DetailHits.detail(state);
+    }
+
     /** The column tops in {@code box}, x-major, {@link Surface#NONE} where none. */
     private static int[] heights(Canvas.Lookup at, Region box) {
         int sx = box.sizeX();
@@ -300,12 +305,12 @@ final class Brushes {
         for (int y = box.min().y(); y <= box.max().y(); y++) {
             for (int z = box.min().z(); z <= box.max().z(); z++) {
                 for (int x = box.min().x(); x <= box.max().x(); x++) {
-                    if (open(at.at(x, y, z))) {
+                    if (skin(at.at(x, y, z))) {
                         continue;
                     }
-                    boolean top = open(at.at(x, y + 1, z));
-                    boolean side = open(at.at(x + 1, y, z)) || open(at.at(x - 1, y, z)) || open(at.at(x, y, z + 1))
-                            || open(at.at(x, y, z - 1));
+                    boolean top = skin(at.at(x, y + 1, z));
+                    boolean side = skin(at.at(x + 1, y, z)) || skin(at.at(x - 1, y, z)) || skin(at.at(x, y, z + 1))
+                            || skin(at.at(x, y, z - 1));
                     boolean face = switch (p.faces()) {
                         case "top" -> top;
                         case "side" -> side && !top;
@@ -340,7 +345,7 @@ final class Brushes {
         for (int[] s : skin) {
             for (int k = 0; k < p.depth(); k++) {
                 int y = s[1] - k;
-                if (y < box.min().y() || open(at.at(s[0], y, s[2]))) {
+                if (y < box.min().y() || skin(at.at(s[0], y, s[2]))) {
                     break;
                 }
                 if (mask.allows(s[0], y, s[2])) {

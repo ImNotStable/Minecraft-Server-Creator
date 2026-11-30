@@ -52,6 +52,26 @@ class DetailHitsTest {
     }
 
     @Test
+    void paintLeavesFittingsAndPaintsTheFloorBeneath() throws Exception {
+        List<Step> parsed = new BuildScript("world", null).parse("""
+                fill 0,0,0 9,0,9 stone_bricks
+                set 3,1,3 campfire[facing=north]
+                set 5,1,5 lantern[hanging=false]
+                paint 0,0,0 9,3,9 mud
+                """);
+        Canvas c = Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, DetailHitsTest::world);
+        assertThat(c.planned(3, 1, 3)).startsWith("minecraft:campfire");
+        assertThat(c.planned(5, 1, 5)).startsWith("minecraft:lantern");
+        assertThat(c.planned(3, 0, 3)).isEqualTo("minecraft:mud");
+        assertThat(c.notes()).isEmpty();
+    }
+
+    @Test
+    void paintCountsAsReshapingForTheSafetyNet() throws Exception {
+        assertThat(DetailHits.reshapes(new BuildScript("world", null).parse("paint 0,0,0 3,3,3 mud").getFirst())).isTrue();
+    }
+
+    @Test
     void fullBlocksWithAFittingSubstringAreNotDetail() {
         assertThat(DetailHits.detail("minecraft:bedrock")).isFalse();
         assertThat(DetailHits.detail("minecraft:sea_lantern")).isFalse();

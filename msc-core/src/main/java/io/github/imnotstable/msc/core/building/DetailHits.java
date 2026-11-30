@@ -9,7 +9,7 @@ import java.util.Map;
 
 /**
  * Finds the fittings (block entities and thin or partial blocks: lanterns, candles, signs, doors, ...) that a step
- * reshaping what is already there (weather, smooth, erode) removed or moved, so the result can say so.
+ * reshaping what is already there (weather, paint, smooth, erode) removed or moved, so the result can say so.
  */
 final class DetailHits {
     private static final int POSITIONS = 5;
@@ -36,7 +36,7 @@ final class DetailHits {
 
     /** Whether {@code step} reshapes blocks that are already there, and so can reach fittings. */
     static boolean reshapes(Step step) {
-        return step instanceof Step.Weather || step instanceof Step.Smooth || step instanceof Step.Erode;
+        return step instanceof Step.Weather || step instanceof Step.Paint || step instanceof Step.Smooth || step instanceof Step.Erode;
     }
 
     static boolean detail(String state) {
