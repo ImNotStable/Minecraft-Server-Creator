@@ -175,7 +175,7 @@ public final class WorldTools {
                         .opt("path", "string", "\"x,y,z x,y,z\": can a player walk/jump from A to B; else the wall or gap")
                         .opt("diff", "string", "structure_save file of this region: what changed since")
                         .opt("review", "boolean", "Score a build and its land (detail, walls, roofs, lights, flat ground, floating blocks); say what to fix. Many: \"a; b\"")
-                        .opt("name", "string", "With review: the build's name in the build ledger (as in the plan); same name on re-reviews")
+                        .opt("name", "string", "With review: the build's plan name in the ledger; same name on re-reviews")
                         .opt("why", "string", "With review: one line on what the build is for, kept in the ledger"),
                 args -> {
                     if (!args.bool("review", false) && (args.has("name") || args.has("why"))) {

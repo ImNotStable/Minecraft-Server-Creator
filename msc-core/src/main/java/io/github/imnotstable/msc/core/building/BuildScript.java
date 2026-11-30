@@ -52,13 +52,13 @@ public final class BuildScript {
             terrain X,Y,Z X,Y,Z B [top=B under=B depth=3 cliff=B bed=B noise=fbm|ridged|terraced|waves scale=N edge=N \
             ground=Y water=Y]   (noise land in the box; rim eases to ground= over edge= blocks; below ground= digs, \
             water= fills; guide=build)
-            path X,Y,Z X,Y,Z ... B [w=3 wander=N depth=N bed=B]   (curved way on the ground; depth= digs a stream)
+            path X,Y,Z X,Y,Z ... B [w=3 wander=N depth=N bed=B]   (curved way; depth= digs a stream)
             scatter X,Y,Z X,Y,Z B|file=PATH,PATH [spacing=8 chance=100 on=B sink=N]   (on the ground, one per cell)
             trim X,Y,Z X,Y,Z B at=top|base|band|corners|sills|lintels|shutters|frames [out=1 level=Y]
             decorate X,Y,Z X,Y,Z B [on=top|ground|floor|edge|corner|wall|ceiling chance=25 spacing=N length=A-B tip=B]
             weather X,Y,Z X,Y,Z [amount=30 swap=a>b break=N chip=B]   (guide=build)
-            flora X,Y,Z X,Y,Z B [chance=35 soil=B]   (your own plant mix on open ground; guide=build)
-            smooth|erode|blend X,Y,Z X,Y,Z   paint X,Y,Z X,Y,Z B [slope=A-B]   (shape what is there)
+            flora X,Y,Z X,Y,Z B [chance=35 soil=B]   (guide=build)
+            smooth|erode|blend X,Y,Z X,Y,Z   paint X,Y,Z X,Y,Z B [slope=A-B]   (guide=build)
             river|tunnel X,Y,Z X,Y,Z ...   cave X,Y,Z X,Y,Z   (guide=build)
             sign|banner|head|book|container X,Y,Z B text="a|b"|patterns=|player=|pages=|items=
             entity X,Y,Z TYPE [data={} still=true]  frame X,Y,Z item= facing=  stand X,Y,Z [head= mainhand=]

@@ -60,7 +60,7 @@ public final class TextureTools {
                 Schema.of().req("name", "string", "Texture name such as item/ruby or myplugin:block/ruby_ore, or a .png path for a file outside the pack")
                         .opt("palette", "strings", "Draw: symbol=#rrggbb or #rrggbbaa entries; \".\" is transparent")
                         .opt("rows", "strings", "Draw: pixel rows, top first, all the same length (16 is standard)")
-                        .opt("copy", "string", "Recolor: the pack texture to copy onto shades of color, keeping its shading")
+                        .opt("copy", "string", "Recolor: the pack texture to copy, onto shades of color")
                         .opt("color", "string", "Base color #rrggbb, for copy")
                         .opt("animate", "string", "scroll (flows down), \"scroll dx,dy\" or pulse (glows)")
                         .range("frames", MIN_FRAMES, Animation.MAX_FRAMES, "Default: one full loop for scroll, 8 for pulse")
@@ -82,7 +82,7 @@ public final class TextureTools {
                     return note + Budget.truncate(PaletteText.view(frame), maxChars - note.length(), hint);
                 }));
         registry.add("model_create",
-                "Write a block or item model from pack textures, and optionally an item definition.",
+                "Write a block or item model from pack textures.",
                 Schema.of().req("name", "string", "Model name such as block/ruby_log")
                         .req("kind", "string", "cube_all, cube_column, cube_bottom_top, orientable, cross, item or handheld")
                         .req("textures", "strings", "slot=texture, for example side=block/ruby_log; one bare name fills every slot")
@@ -115,7 +115,7 @@ public final class TextureTools {
                 textures(args -> packAsset(args, source, config)));
         registry.add("pack",
                 "Zip the workspace's resource pack (pack.mcmeta for Minecraft " + config.minecraft() + ", format "
-                        + pack.packFormat() + "), list problems, send it to a running server. "
+                        + pack.packFormat() + "), list problems. "
                         + "check=true: only list problems.",
                 Schema.of().opt("check", "boolean", "Only check, do not build")
                         .range("limit", 0, Integer.MAX_VALUE, "Problems to list. Default 30 with check, 5 on a build")

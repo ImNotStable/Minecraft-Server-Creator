@@ -50,7 +50,7 @@ public final class BuildTools {
         registry.add("build_batch",
                 "The one build tool. All steps are one edit with one undo id; every block name is checked "
                         + "before any is placed. Put a whole build in one call, not a generator script.\n" + BuildScript.HELP,
-                Schema.of().req("steps", "string", "The steps, one per line")
+                Schema.of().req("steps", "string", "The steps")
                         .opt("world", "string", WORLD).opt("physics", "boolean", PHYSICS)
                         .opt("dryRun", "boolean", DRY_RUN),
                 args -> {
