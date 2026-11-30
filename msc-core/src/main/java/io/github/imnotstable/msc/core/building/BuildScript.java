@@ -424,7 +424,7 @@ public final class BuildScript {
                 o.points(2);
                 o.flags(Set.of());
                 String faces = o.string("faces");
-                int[] slope = o.range("slope", new int[] {0, 90}, 0, 90);
+                int[] slope = o.range("slope", new int[] {0, 90}, 0, 90, "degrees", "steep cliffs are about 60-90");
                 yield new Step.Paint(new Region(world, p.points().get(0), p.points().get(1)), o.block(),
                         faces == null ? "top" : faces, o.integer("depth", 1, 1, 16), slope[0], slope[1],
                         o.integer("chance", 100, 1, 100), o.seed(), o.replace());
@@ -781,6 +781,10 @@ public final class BuildScript {
 
         /** {@code key=N} or {@code key=A-B}, as {min, max}. */
         int[] range(String key, int[] fallback, int min, int max) {
+            return range(key, fallback, min, max, null, null);
+        }
+
+        int[] range(String key, int[] fallback, int min, int max, String unit, String hint) {
             String v = string(key);
             if (v == null) {
                 return fallback;
@@ -790,7 +794,9 @@ public final class BuildScript {
                 int a = Integer.parseInt(ab[0].trim());
                 int b = ab.length == 2 ? Integer.parseInt(ab[1].trim()) : a;
                 if (a < min || b > max || a > b) {
-                    throw new ToolException(key + " must be N or A-B within " + min + " to " + max + ", got " + v);
+                    String prefix = unit == null ? key + " must be" : key + " is in " + unit + ":";
+                    String suffix = hint == null ? "" : " (" + hint + ")";
+                    throw new ToolException(prefix + " N or A-B within " + min + " to " + max + suffix + ", got " + v);
                 }
                 return new int[] {a, b};
             } catch (NumberFormatException e) {

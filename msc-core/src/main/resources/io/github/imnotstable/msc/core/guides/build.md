@@ -103,7 +103,7 @@ DETAIL PASS (use most of these on every build; the steps work on what is already
 - Nature: decorate on=wall (vines, glow lichen) from the wall tops down, on=ground (grass, flowers, leaf bushes) around
   the base with clump=, on=ceiling (hanging roots, weeping vines) under bridges and arches; trees and water nearby.
 - Age and story: weather (moss low and on ledges, cracks on edges, verdigris on copper, swap= for other blocks), break=
-  for a ruin's broken tops with chip= slabs and stairs; rubble at the base, a collapsed roof corner.
+  for a ruin's broken tops with chip= slabs and stairs; rubble at the base, a collapsed roof corner. Weathering, smoothing or eroding over a finished build reaches its fittings (candles, lanterns, signs, doors): limit it with replace= or run it before placing details; the result lists the fittings a step removed or moved.
 - Organic shapes: sphere/dome rough=N for boulders, leaf canopies and hedges, never a perfect ball.
 - Light: lanterns, torches or glowing blocks at doors, paths and windows; no dark interiors.
 - Atmosphere (what a place sounds like, what moves in it, its light and sky): msc_status guide=atmosphere.
