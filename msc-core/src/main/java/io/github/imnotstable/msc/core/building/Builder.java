@@ -12,6 +12,7 @@ import io.github.imnotstable.msc.protocol.op.PartialEdit;
 import io.github.imnotstable.msc.protocol.transport.OpException;
 import io.github.imnotstable.msc.protocol.world.BlockGrid;
 import io.github.imnotstable.msc.protocol.world.Region;
+import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -116,7 +117,12 @@ public final class Builder {
         for (Step s : steps) {
             number++;
             DetailHits hits = DetailHits.reshapes(s) ? DetailHits.take(canvas, s, number) : null;
+            long before = canvas.writes();
             s.draw(canvas);
+            if (canvas.writes() == before && drawsBlocks(s)) {
+                canvas.note("step " + number + " " + s.getClass().getSimpleName().toLowerCase(Locale.ROOT)
+                        + " placed nothing: " + reason(s));
+            }
             String line = hits == null ? null : hits.report(canvas);
             if (line != null) {
                 canvas.note(line);
@@ -125,6 +131,35 @@ public final class Builder {
         Joins.apply(canvas);
         BlockRules.requireWater(canvas);
         return canvas;
+    }
+
+    /** Summons, biomes and groups (whose inner steps are not numbered here) place no blocks of their own. */
+    private static boolean drawsBlocks(Step s) {
+        return !(s instanceof Step.Summon || s instanceof Step.Biome || s instanceof Step.Group);
+    }
+
+    /** Why a step placed nothing: its replace= filter, or for steps that read surfaces, what they did not find. */
+    private static String reason(Step s) {
+        for (RecordComponent c : s.getClass().getRecordComponents()) {
+            try {
+                if (c.getName().equals("replace") && c.getAccessor().invoke(s) instanceof List<?> l && !l.isEmpty()) {
+                    return "replace= matched no block in its box";
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return switch (s) {
+            case Step.Decorate d when d.on().equals("top") ->
+                "no top surface in its box (on=top needs the air above a block inside the box; raise the box top)";
+            case Step.Decorate d -> "no " + d.on() + " surface in its box";
+            case Step.Light l -> "no " + l.on() + " surface in its box";
+            case Step.Trim _ -> "no block in its box to trim";
+            case Step.Scatter _ -> "no surface in its box to scatter on";
+            case Step.Paint _ -> "no exposed face in its box matched";
+            case Step.Weather _ -> "no exposed block in its box to age";
+            default -> "nothing in its box changed";
+        };
     }
 
     private String build(Region bounds, List<Step> steps, boolean physics, String tool) throws InterruptedException {

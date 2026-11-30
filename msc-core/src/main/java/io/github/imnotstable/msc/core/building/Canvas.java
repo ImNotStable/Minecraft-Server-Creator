@@ -29,6 +29,7 @@ public final class Canvas {
     private final List<Region> readAhead = new ArrayList<>();
     private final List<BlockGrid> worldReads = new ArrayList<>();
     private long placed;
+    private long writes;
     /** Commands to run after the blocks are written (ADR 0082): entities, biomes, vanilla features. */
     private final List<String> commands = new ArrayList<>();
     private final List<String> notes = new ArrayList<>();
@@ -66,6 +67,7 @@ public final class Canvas {
         if (state == null || !bounds.contains(x, y, z)) {
             return;
         }
+        writes++;
         int i = bounds.index(x, y, z);
         if (cells[i] < 0) {
             placed++;
@@ -253,6 +255,11 @@ public final class Canvas {
     /** Blocks this build sets, counting each position once. */
     public long placed() {
         return placed;
+    }
+
+    /** Every in-bounds set so far, overwrites included: a step that leaves this unchanged did nothing. */
+    long writes() {
+        return writes;
     }
 
     /** Count per block, most common first; a block with block entity data counts as its block. */
