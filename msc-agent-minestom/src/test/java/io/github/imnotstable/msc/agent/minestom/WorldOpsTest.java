@@ -257,6 +257,20 @@ class WorldOpsTest {
     }
 
     @Test
+    void aBlockGameCodeSetsInAReadsChunkSurvivesTheReadsRelease(Env env) {
+        setUp(env);
+        MinestomWorld agentWorld = new MinestomWorld(world, "world", TIMEOUT);
+
+        Runnable read = agentWorld.loadAreaToRead(16, 0, 16, 0);
+        world.setBlock(17, 70, 1, Block.GOLD_BLOCK);
+        read.run();
+        env.tick();
+
+        assertThat(world.getChunk(1, 0)).as("changed while the read held it: an unload would drop the block").isNotNull();
+        assertThat(at(17, 70, 1)).isEqualTo(Block.GOLD_BLOCK);
+    }
+
+    @Test
     void aReadKeepsTheChunksAnOverlappingReadLoadedUntilItEnds(Env env) {
         setUp(env);
         MinestomWorld agentWorld = new MinestomWorld(world, "world", TIMEOUT);
