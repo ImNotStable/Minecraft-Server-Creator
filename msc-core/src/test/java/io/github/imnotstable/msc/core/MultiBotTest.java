@@ -142,7 +142,8 @@ class MultiBotTest {
         bob.gets = Set.of("tripwire_hook");
         assertThat(h.ok("player_test", "actions", List.of("Ann: jump", "Bob: jump"))).contains("objectives reached: key");
         assertThat(h.ok("player_test", "actions", List.of("Ann: jump", "Bob: jump")))
-                .contains("key (already met before this run");
+                .contains("objectives reached: none\n"
+                        + "objectives already reached since the last code change (not again this run): key");
     }
 
     @Test
@@ -160,7 +161,8 @@ class MultiBotTest {
                 .doesNotContain("already met");
         // What an earlier call showed does not count in this one.
         bob.shows = Set.of();
-        assertThat(h.ok("player_test", "actions", "Bob: jump")).contains("win (the bot was not shown title");
+        assertThat(h.ok("player_test", "actions", "Bob: jump")).contains("objectives reached: none\n"
+                + "objectives already reached since the last code change (not again this run): win, wave 3");
     }
 
     @Test
