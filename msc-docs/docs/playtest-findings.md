@@ -14,7 +14,6 @@ install and workspace. `server_command` was called 81 times, mostly to poll game
 Triaged against main on 2026-11-29; every other item below is Fixed or Dropped.
 
 - Lanternfall 1: build dry runs miss collateral damage from weathering and smoothing.
-- Lanternfall 2: saved schematic edits can leave the running Minestom map stale.
 - Lanternfall 3: schematic-load guidance leaves a silent Minestom startup stall.
 - Lanternfall 6: spatial tools use different arguments for their regions.
 
@@ -289,11 +288,13 @@ then stopped the server and pack host.
    delayed entry until it was rebuilt (lines 530–531, 562). Fix area: show removals and moved blocks in dry runs
    per step, and document how to exclude gameplay blocks when weathering or smoothing a built area.
    Known gaps: `decorate` is not covered; steps nested in `repeat` or `group` are not reported.
-2. **Open. Saved map edits can leave the running Minestom world stale.** After `structure_save` saved a revised map,
+2. **Fixed (p59). Saved map edits can leave the running Minestom world stale.** After `structure_save` saved a revised map,
    `dev_cycle` kept the running world because the jar was unchanged (lines 539–548). The tester had to stop and start
    manually. The stop still said 26 blocks were gone and asked for another save even though the saved bounds covered
    those edits (lines 551–554). Fix area: detect changes to external schematics on a dev cycle and use saved bounds to
-   distinguish protected edits from unsaved ones before shutdown.
+   distinguish protected edits from unsaved ones before shutdown. Fixed: `dev_cycle` restarts on an unchanged jar when
+   a `.schem` under the workspace was written since the server started ("restarted: structures changed (...)"), and a
+   `structure_save` counts the earlier edits wholly inside its region as saved, so the stop no longer lists them.
 3. **Open. Schematic-load guidance leads to a silent Minestom startup stall.** The generated standard library index
    omitted `IOException` from `Structures.place` (line 50), which cost a compile retry (line 311).
    Waiting for `Structures.place(...).join()` before `server.start` then returned “server not ready after 180s”
