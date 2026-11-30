@@ -11,23 +11,20 @@ install and workspace. `server_command` was called 81 times, mostly to poll game
 
 ## Still open
 
-Earlier playtests were triaged against main on 2026-11-30.
+Checked against main on 2026-11-30. Letters name the finding in the playtest section below (A: Ashgrove, M: Mossmere,
+F: Mossmere rerun). Emberfall has nothing open; a bot that acts during `until` is not built (note in game.md, #209, p95).
 
-- None from Emberfall. Not built: a bot that acts during `until` (note in game.md, Gitea PR #209, p95).
-- Ashgrove (Paper, 2026-11-30), see its section: `decorate on=edge/corner` refuses a roof rim with a reason that does not say
-  those modes are for indoor floors beside walls (A1); `outline` on a one-layer box fills the layer and says nothing (A2);
-  `clump=` with a single block replaces every match and says nothing (A3); `trim at=base` over a hill covers the path and may
-  count as roof (A4); `dev_cycle` skips saved-playtest replay when the jar is unchanged and `replay=` adds a stray `MscTester`
-  (A5); a foreign process on port 25565 is not named (A6); a `dev_cycle` with an unchanged jar still reopens reached objectives,
-  and the static walk check cannot know the plates open the gate (A7); the flat dev world spawns hostile mobs that kill bots (A8).
-- Mossmere (Minestom, 2026-11-30), see its section: `player_test` joins port 25565 only and joined a foreign server without a
-  warning when the project's server ran on 25566 (M1); the held-port advice says `set server-port` on Minestom, and a
-  hand-written `server.properties` pointed the port lookup at the wrong port (M2); `bare base` stayed at 76% after the edits the review names (M3); `msc_status` refuses `plan`
-  and `objectives` in one call (M4); `blend` overwrites earlier detail without saying so (M5).
-- Mossmere rerun (Minestom, 2026-11-30), see its section: `dev_cycle` with an unchanged jar ignores `restart: true` and replays
-  on a used server (F1); a saved `.schem` came up partly after restarts and `Structures.place` gave no sign (F2); the held-port
-  advice does not name `SERVER_PORT` (F3); the land review judges a hill as a building and advises `trim at=base` over it (F4);
-  the static walk check says plates are unreachable after a bot reached them (F5); `world_summary` takes one region per call (F6).
+**Fixed (merged):**
+- A1, A2, A3: notes in `build_batch` for a mode that cannot do the job (#223; A3 at Builder.java:156).
+- A5 (#221, #227), A6 (#220, #232), A7 first half (#221), A8 (#226, a game.md line).
+- M1 (#233), M2 (#232), M3 (#234), M4 (#235), M5 (#236).
+- F1 (#238).
+
+**In review:** F2 (#241), F3 (#239), F4 (#243, blocker), F5 and the second half of A7 (#240). Move each to Fixed when it
+merges.
+
+**Open, not carded:** A4 (`trim at=base` over a hill; falls to F4/#243); F6 (`world_summary` takes one region per call, a
+clear refusal that costs about 20 s).
 
 ## Where the time went
 
