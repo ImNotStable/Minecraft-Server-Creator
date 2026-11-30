@@ -192,9 +192,9 @@ public final class LifecycleTools {
         return new Registered(backups, players);
     }
 
-    /** A result, then the reviews still failing: a run that ends on dev_cycle sees them (ADR 0084). */
+    /** A result, then the reviews still failing: a run that ends on dev_cycle sees them (ADR 0084); a list unchanged since the last dev_cycle is one line (ADR 0155). */
     static String withOpenReviews(String result, WorldService world) {
-        String open = world.openWork();
+        String open = world.openWorkForCycle();
         // First, not last: a list after a long build log was read past (ADR 0105).
         return open.isEmpty() ? result : open + "\n" + result;
     }

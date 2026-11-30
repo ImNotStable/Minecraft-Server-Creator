@@ -97,6 +97,28 @@ public final class WorldService {
                 .collect(java.util.stream.Collectors.joining("\n"));
     }
 
+    /** After this many unchanged dev_cycle results the full list prints again, so a long session is reminded. */
+    static final int REPEAT_EVERY = 5;
+    private String lastShown = "";
+    private int unchangedRuns;
+
+    /**
+     * The open work for the top of a dev_cycle result (ADR 0155): in full the first time and after any change, then
+     * one line while the text stays the same, in full again every {@value #REPEAT_EVERY}th unchanged run. Empty when
+     * there is none.
+     */
+    public synchronized String openWorkForCycle() {
+        String open = openWork();
+        if (open.equals(lastShown) && !open.isEmpty() && ++unchangedRuns < REPEAT_EVERY) {
+            String count = reviews.count();
+            return (count.isEmpty() ? "open work (" + open.lines().count() + " lines)" : count)
+                    + " (unchanged since your last dev_cycle; msc_status lists them)";
+        }
+        lastShown = open;
+        unchangedRuns = 0;
+        return open;
+    }
+
     /** Sets the ledger and opens the failing reviews it saved, so a restarted core keeps the gate (ADR 0130). */
     public void ledger(BuildLedger ledger) {
         this.ledger = ledger;
