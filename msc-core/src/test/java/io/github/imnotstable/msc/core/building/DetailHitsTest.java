@@ -1,0 +1,53 @@
+package io.github.imnotstable.msc.core.building;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.imnotstable.msc.protocol.world.BlockGrid;
+import io.github.imnotstable.msc.protocol.world.Region;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** The note a reshaping step adds when it removes or moves fittings (candles, lanterns, ...). */
+class DetailHitsTest {
+    private static BlockGrid world(Region r) {
+        int[] blocks = new int[Math.toIntExact(r.volume())];
+        return new BlockGrid(r, List.of("minecraft:air"), blocks);
+    }
+
+    private static List<String> notes(String steps) throws Exception {
+        List<Step> parsed = new BuildScript("world", null).parse(steps);
+        return Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, DetailHitsTest::world).notes();
+    }
+
+    @Test
+    void weatherBreakOverACandleSaysSo() throws Exception {
+        List<String> notes = notes("""
+                fill 0,0,0 9,0,9 stone_bricks
+                fill 0,1,0 9,1,9 candle
+                weather 0,0,0 9,2,9 amount=0 break=100
+                """);
+        assertThat(notes).singleElement().asString().startsWith("step 3 weather: removed ").contains("candle at ");
+    }
+
+    @Test
+    void replaceLeavesTheCandleAndSaysNothing() throws Exception {
+        assertThat(notes("""
+                fill 0,0,0 9,0,9 stone_bricks
+                fill 0,1,0 9,1,9 candle
+                weather 0,0,0 9,2,9 amount=0 break=100 replace=stone_bricks
+                """)).isEmpty();
+    }
+
+    @Test
+    void manyHitsShowFivePositionsAndACount() throws Exception {
+        List<String> notes = notes("""
+                fill 0,0,0 49,0,0 stone_bricks
+                fill 0,1,0 49,1,0 lantern
+                weather 0,0,0 49,2,0 amount=0 break=100
+                """);
+        assertThat(notes).hasSize(1);
+        String line = notes.getFirst();
+        assertThat(line.split(",1,0", -1).length - 1).isLessThanOrEqualTo(5);
+        assertThat(line).contains("lantern").contains(" fittings in all)");
+    }
+}
