@@ -29,7 +29,7 @@ from-scratch rule (ADR 0106): the agent defines the objectives, MSC only measure
    before the run (`GameObjectives.metBefore`, probed after joining) and is met after it; one already met says "already
    met before this run". The game is probed outside `GameObjectives`' lock, which covers only merging the results into
    the file as it is then and the write, so `msc_status` and `dev_cycle` never wait on the walks.
-3. **A code change reopens.** Every `dev_cycle` marks reached objectives "reached before the last code change", as an
+3. **A code change reopens.** Every `dev_cycle` that deploys a changed jar marks reached objectives "reached before the last code change", as an
    edit reopens a passed review (ADR 0096).
 4. **Listed, not gated.** `msc_status` and `dev_cycle` show "game objectives not played through" after the open
    reviews (`WorldService.openWork`): never reached, reopened, or with a walk finding. `msc_status builds=true` lists
