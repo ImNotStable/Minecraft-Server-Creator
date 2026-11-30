@@ -50,18 +50,16 @@ final class Scaffold {
             List<Path> foreign = WorkspaceProjects.notMsc(config, requestedDir);
             if (!foreign.isEmpty()) {
                 Path subfolder = OutputFile.checkFolder(requestedDir.resolve(name), "dir");
+                String names = foreign.stream().limit(3).map(e -> e.getFileName().toString())
+                        .collect(Collectors.joining(", ")) + (foreign.size() > 3 ? ", ..." : "");
                 if (Files.exists(subfolder) && Files.isDirectory(subfolder)) {
                     try (Stream<Path> list = Files.list(subfolder)) {
                         if (list.findAny().isPresent()) {
-                            String names = foreign.stream().limit(3).map(e -> e.getFileName().toString())
-                                    .collect(Collectors.joining(", ")) + (foreign.size() > 3 ? ", ..." : "");
-                            throw new ToolException(requestedDir + " already holds files that are not MSC's (" + names
-                                    + "): give dir=<new folder> to create the project beside them");
+                            throw new ToolException(subfolder + " already exists and is not empty (the workspace root holds "
+                                    + "other files: " + names + "): give dir=<new folder> or another name");
                         }
                     }
                 }
-                String names = foreign.stream().limit(3).map(e -> e.getFileName().toString())
-                        .collect(Collectors.joining(", ")) + (foreign.size() > 3 ? ", ..." : "");
                 foreignNotice = " (the workspace holds other files: " + names + "); use project=" + name;
                 targetDir = subfolder;
             }

@@ -461,8 +461,8 @@ class FollowTheHintsTest {
             assertThat(ws.resolve("Arena/build.gradle.kts")).isRegularFile();
             // An existing non-empty <name>/ still refuses
             assertThat(h.error("project_scaffold", "name", "Arena", "template", "minestom-server"))
-                    .isEqualTo("error: " + ws + " already holds files that are not MSC's (Arena, notes.txt): give "
-                            + "dir=<new folder> to create the project beside them");
+                    .isEqualTo("error: " + ws.resolve("Arena") + " already exists and is not empty (the workspace root holds "
+                            + "other files: Arena, notes.txt): give dir=<new folder> or another name");
             // dir= given and holding foreign files still refuses
             assertThat(h.error("project_scaffold", "name", "Other", "template", "minestom-server", "dir", "."))
                     .isEqualTo("error: " + ws + " already holds files that are not MSC's (Arena, notes.txt): give "
