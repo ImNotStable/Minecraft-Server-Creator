@@ -12,9 +12,10 @@ Codex cards (p115, p116 and p120) trialed a committed-branch handover. All three
 
 1. Builder temps commit all deliverables on their named branch and report the branch and head SHA with a clean
    `git status`. Acceptance requires the commits on that branch.
-2. Before accepting the handover and releasing the temp, `god` checks `git log gitea/main..<branch>` for the reported
-   commits.
-3. A temp without permission to push leaves its commits on the local branch for `god` to push.
+2. Before accepting the handover and releasing the temp, `god` checks `git log gitea/main..<branch>` (local branch) or
+   `git log gitea/main..gitea/<branch>` (pushed) for the reported commits.
+3. A temp without permission to push leaves its commits on the local branch for `god` to push. They survive the
+   temp's teardown because its worktree shares the main repository's refs; a separate clone would lose them.
 
 ## Consequences
 
