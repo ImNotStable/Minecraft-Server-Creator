@@ -47,15 +47,12 @@ class LandReviewTest {
 
     @Test
     void theSpeckleFixNamesTheClashingPairAndOnePosition() {
-        StringBuilder text = new StringBuilder("legend: c=coarse_dirt v=gravel
-y=0
-");
+        StringBuilder text = new StringBuilder("legend: c=coarse_dirt v=gravel\ny=0\n");
         for (int z = 0; z < 40; z++) {
             for (int x = 0; x < 40; x++) {
                 text.append(x % 2 == 1 && z % 2 == 1 ? 'v' : 'c');
             }
-            text.append('
-');
+            text.append('\n');
         }
         String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 0, 0)));
         assertThat(review).contains("speckled ground:", "mostly gravel in coarse_dirt (400, e.g. 1,0,1)");
