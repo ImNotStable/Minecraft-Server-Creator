@@ -63,7 +63,7 @@ class BadInputBehaviourTest {
             new Row("world_summary", Map.of("path", List.of("0,64,0 %s")), "region", REGION),
             new Row("world_slice", "region", REGION),
             new Row("world_entities", "region", REGION),
-            new Row("world_heightmap", "area", "0,0 3,3"),
+            new Row("world_heightmap", "region", "0,0 3,3"),
             new Row("world_render", "region", REGION, "size", 64),
             new Row("world_tour", "region", REGION, "stops", 1),
             new Row("build_batch", Map.of("steps", List.of("%s", "structure 0,70,0 file=%s", "fill %s stone")),

@@ -50,14 +50,14 @@ class WorldToolsTest {
             r.ok("build_batch", "steps", "fill 0,64,0 3,66,3 oak_planks");
             ToolRegistry.Result result = r.call("world_render", "region", "0,62,0 5,67,5", "view", "top", "size", 128);
             assertThat(result.ok()).isTrue();
-            BufferedImage image = ImageIO.read(new ByteArrayInputStream(result.png()));
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(result.images().getFirst()));
             assertThat(Math.max(image.getWidth(), image.getHeight())).isLessThanOrEqualTo(128);
             assertThat(result.text()).startsWith("Top view").contains("oak_planks").contains("\nsaved: ")
                     .contains("\nMarkers, numbered (green dot = creature): 1 cow at 1.5,64,1.5. Behind blocks (hollow or faded): 1.\n");
             assertThat(r.ok("world_render", "region", "0,62,0 5,67,5", "view", "top", "size", 64, "entities", false))
                     .doesNotContain("Markers");
             Path saved = Path.of(result.text().substring(result.text().indexOf("saved: ") + 7));
-            assertThat(saved).hasBinaryContent(result.png()).startsWith(ws.resolve(".msc/renders"));
+            assertThat(saved).hasBinaryContent(result.images().getFirst()).startsWith(ws.resolve(".msc/renders"));
             assertThat(Files.readString(ws.resolve("calls.jsonl"))).containsPattern("\"tool\":\"world_render\".*\"imageTokens\":\\d+");
         }
         assertThat(h.error("world_render", "region", "0,0,0 1,1,1", "view", "sideways")).startsWith("error: ").doesNotContain("\n");
@@ -80,7 +80,7 @@ class WorldToolsTest {
         ToolRegistry.Result result = h.call("world_render", "region", "0,0,0 129,63,127", "size", 64);
         assertThat(result.ok()).as(result.text()).isTrue();
         assertThat(h.agent.reads).hasSize(2);
-        assertThat(result.png()).isNotEmpty();
+        assertThat(result.images()).hasSize(1);
         assertThat(h.error("world_render", "region", "0,0,0 999,63,999"))
                 .isEqualTo("error: region has 64000000 blocks; world_render takes at most 16000000");
         assertThat(h.agent.reads).hasSize(2);
@@ -354,20 +354,24 @@ class WorldToolsTest {
     @Test
     void heightmapIsCompact() {
         h.ok("build_batch", "steps", "fill 1,64,1 2,66,2 stone");
-        assertThat(h.ok("world_heightmap", "area", "0,0 3,3")).isEqualTo("""
+        String expected = """
                 heightmap world x 0..3 z 0..3 min 63 max 66 mean 64 rows=z cols=x
                 each char = height - 63 (0-9 then a-z)
                 0000
                 0330
                 0330
-                0000""");
-        assertThat(h.ok("world_heightmap", "area", "10,10 12,12")).endsWith("flat at y=63");
+                0000""";
+        assertThat(h.ok("world_heightmap", "region", "0,0 3,3")).isEqualTo(expected);
+        assertThat(h.ok("world_heightmap", "region", "0,64,0 3,70,3")).isEqualTo(expected);
+        assertThat(h.error("world_heightmap", "area", "0,0 3,3"))
+                .contains("unknown argument area");
+        assertThat(h.ok("world_heightmap", "region", "10,10 12,12")).endsWith("flat at y=63");
     }
 
     @Test
     void aSteppedHeightmapKeepsTheHighestColumnOfEachCell() {
         h.ok("build_batch", "steps", "fill 1,64,1 1,66,1 stone");
-        assertThat(h.ok("world_heightmap", "area", "0,0 4,3", "step", 2)).isEqualTo("""
+        assertThat(h.ok("world_heightmap", "region", "0,0 4,3", "step", 2)).isEqualTo("""
                 heightmap world x 0..4 z 0..3 min 63 max 66 mean 63 rows=z cols=x step 2 (each cell = highest of 2x2 columns)
                 each char = height - 63 (0-9 then a-z)
                 300
@@ -377,7 +381,7 @@ class WorldToolsTest {
     @Test
     void wideHeightmapsUseRunsAndRepeatedRows() {
         h.ok("build_batch", "steps", "fill 2,100,1 3,100,2 stone");
-        assertThat(h.ok("world_heightmap", "area", "0,0 5,4")).isEqualTo("""
+        assertThat(h.ok("world_heightmap", "region", "0,0 5,4")).isEqualTo("""
                 heightmap world x 0..5 z 0..4 min 63 max 100 mean 68 rows=z cols=x
                 each row: heights by column, v*n = n columns at v, (xN) = row repeated N times
                 63*6

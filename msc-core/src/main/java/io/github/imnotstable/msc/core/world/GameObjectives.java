@@ -205,6 +205,12 @@ public final class GameObjectives {
         return out.toString();
     }
 
+    /** Whether the game has any declared objectives, including ones already reached. */
+    public synchronized boolean isEmpty() {
+        Data data = readQuietly();
+        return data == null || data.objectives().isEmpty();
+    }
+
     /** The saved "spawn:" line's value, "x,y,z [world]", else null. */
     public synchronized String spawn() {
         Data data = readQuietly();
