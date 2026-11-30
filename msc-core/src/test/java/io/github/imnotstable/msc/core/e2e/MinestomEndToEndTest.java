@@ -308,7 +308,7 @@ class MinestomEndToEndTest {
                 new String[] {"wait 20", "look 45 15", "view"}, "name", "MscView", "leave", true);
         assertThat(seen.image()).as("an image").isTrue();
         assertThat(seen.text()).contains("view: 512x288, sidebar 2 lines, 1 boss bar")
-                .contains("; approximate client screen: blocks as at the end of this call, entities as this client")
+                .contains("; approximate client screen: blocks and signs as at the end of this call, entities as this client")
                 .contains("\nmarkers: ").contains("zombie").contains("villager \"Shopkeeper\"")
                 .contains("saved: ");
         String saved = seen.text().lines().filter(l -> l.startsWith("saved: ")).findFirst().orElseThrow()
