@@ -3,6 +3,7 @@ package io.github.imnotstable.msc.core;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import io.github.imnotstable.msc.core.tool.ToolRegistry;
+import io.github.imnotstable.msc.core.tools.LifecycleToolsAccess;
 import io.github.imnotstable.msc.process.ClosedPort;
 import io.github.imnotstable.msc.process.ServerPropertiesFile;
 import io.github.imnotstable.msc.protocol.transport.AgentClient;
@@ -21,6 +22,8 @@ final class CoreHarness implements AutoCloseable {
     private AgentClient.Session session;
 
     CoreHarness(Path workspace, UnaryOperator<CoreConfig> configure) throws Exception {
+        // A held 25565 on this machine must not change what a test sees.
+        LifecycleToolsAccess.portLookup(p -> null);
         core = new Core(configure.apply(CoreConfig.forWorkspace(workspace)));
         core.hub().connectWait(Duration.ofMillis(300));
     }
@@ -139,5 +142,6 @@ final class CoreHarness implements AutoCloseable {
             session.connection().close();
         }
         core.close();
+        LifecycleToolsAccess.portLookup(null);
     }
 }
