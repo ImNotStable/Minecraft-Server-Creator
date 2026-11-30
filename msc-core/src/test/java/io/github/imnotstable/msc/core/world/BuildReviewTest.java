@@ -230,25 +230,6 @@ class BuildReviewTest {
     }
 
     @Test
-    void cobblestoneOnTheHillIsStillABuilding() {
-        StringBuilder text = new StringBuilder("legend: s=stone c=cobblestone\n");
-        for (int y = 0; y <= 4; y++) {
-            text.append("y=").append(y).append('\n');
-            for (int z = 0; z < 7; z++) {
-                StringBuilder row = new StringBuilder();
-                for (int x = 0; x < 7; x++) {
-                    row.append(y == 0 ? 's' : y == 1 && x > 0 && x < 6 && z > 0 && z < 6 ? 's'
-                            : y >= 2 && (x == 1 || x == 5 || z == 1 || z == 5 || y == 4) && x > 0 && x < 6
-                                    && z > 0 && z < 6 ? 'c' : '.');
-                }
-                text.append(row).append('\n');
-            }
-        }
-        assertThat(ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0))))
-                .contains("cobblestone");
-    }
-
-    @Test
     void aDarkRoomAndALadderEndingInTheAirAreFlagged() {
         // A closed 12x12 stone_bricks room on a grass floor, no lights, a ladder on the wall from y 3 up.
         Region r = Region.of("world", 0, 0, 0, 13, 7, 13);

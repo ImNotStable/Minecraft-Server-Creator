@@ -832,9 +832,11 @@ public final class BuildReview {
     private static void raisedLand(BlockGrid grid, String[] names, boolean[] out) {
         Region r = grid.region();
         java.util.ArrayDeque<int[]> todo = new java.util.ArrayDeque<>();
+        boolean[] seen = new boolean[out.length];
         for (int z = r.min().z(); z <= r.max().z(); z++) {
             for (int x = r.min().x(); x <= r.max().x(); x++) {
                 if (spreads(grid, names, x, r.min().y(), z)) {
+                    seen[r.index(x, r.min().y(), z)] = true;
                     todo.add(new int[] {x, r.min().y(), z});
                 }
             }
@@ -846,8 +848,8 @@ public final class BuildReview {
                 int x = p[0] + d[0];
                 int y = p[1] + d[1];
                 int z = p[2] + d[2];
-                if (r.contains(x, y, z) && !out[r.index(x, y, z)] && spreads(grid, names, x, y, z)) {
-                    out[r.index(x, y, z)] = true; // marked now so each block is queued once
+                if (r.contains(x, y, z) && !seen[r.index(x, y, z)] && spreads(grid, names, x, y, z)) {
+                    seen[r.index(x, y, z)] = true;
                     todo.add(new int[] {x, y, z});
                 }
             }
