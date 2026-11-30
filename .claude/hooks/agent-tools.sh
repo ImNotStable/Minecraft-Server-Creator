@@ -1,6 +1,6 @@
 #!/bin/bash
 # Token-saving tools for Claude sessions on this repository (ADR 0116): graphify (code graph), the ponytail plugin,
-# and user-level hooks for sessions that start outside the repository. Cloud only: The Operator's PC has its own setup.
+# and user-level hooks for sessions that start outside the repository. Cloud only: the Operator's PC has its own setup.
 #
 # Cloud project threads start in the folder above the checkout, so Claude Code never loads this repository's
 # .claude/settings.json there and its hooks never run. The cloud environment's setup script runs session-start.sh,
