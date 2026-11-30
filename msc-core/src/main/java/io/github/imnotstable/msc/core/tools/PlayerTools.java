@@ -93,7 +93,7 @@ public final class PlayerTools implements AutoCloseable {
                 Schema.of().opt("actions", "strings", "\"Ann: jump\" runs on bot Ann. goto x,y,z|forward ticks [sprint] "
                                 + "[jump], walk x,y,z (route), jump, look yaw pitch, lookat x,y,z, wait ticks, until chat|title|"
                                 + "actionbar|sidebar|bossbar text|health<=N|near x,y,z|dead, use "
-                                + "[x,y,z], attack [type] (bare: nearest entity, not your fellow test players; attack player for PvP)|interact [type|name], click menu-slot|chat-text, slot 1-9, say text, "
+                                + "[x,y,z], attack [type] (bare: nearest entity, not fellow test players; attack player for PvP)|interact [type|name], click menu-slot|chat-text, slot 1-9, say text, "
                                 + "/command, tp x,y,z, entities, inventory, hud, view (up to 4 images), close")
                         .opt("name", "string", "Bot of unnamed lines. Default MscTester")
                         .opt("join", "strings", "More bots")
