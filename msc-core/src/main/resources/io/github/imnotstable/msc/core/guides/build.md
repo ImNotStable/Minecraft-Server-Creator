@@ -137,7 +137,8 @@ SHAPING STEPS (build_batch; they reshape what the world and earlier steps hold, 
   materials (softens a seam between stone and dirt without changing the shape).
 - paint X,Y,Z X,Y,Z B [faces=top|side|all depth=1 slope=A-B chance=100]: paints the exposed skin. slope= in degrees picks
   by the ground's steepness: stone on cliffs (slope=50-90), grass on flats (slope=0-30), gravel on screes; chance= and
-  a clump= mix splatter it.
+  a clump= mix splatter it. Over or near a build, give replace= with the ground's blocks (replace=grass_block,dirt,stone)
+  so the build's own blocks keep their look.
 - river X,Y,Z X,Y,Z ... bed=B [w=5 depth=3 bank=4 slope=1 wander=w water=B shore=B]: a channel (bed= is yours, no stock mix) whose water holds one
   level that only falls downstream (no water staircases), banks sloping down to it, shore= on the waterline. Points on
   the ground, upstream first.
