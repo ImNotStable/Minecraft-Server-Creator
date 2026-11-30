@@ -428,7 +428,7 @@ class LifecycleToolsTest {
     @Test
     void devCycleReplaysOnAnUnchangedJarOnlyAfterAWorldEditAndOnlyWithTheSavedBots() throws Exception {
         Path folder = Files.createDirectory(project.resolve("playtests"));
-        Files.writeString(folder.resolve("route.txt"), "Alice wait 1\nBob wait 1\n");
+        Files.writeString(folder.resolve("route.txt"), "Alice: wait 1\nBob: wait 1\n");
         List<String> ran = new ArrayList<>();
         PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, ran));
 
