@@ -137,6 +137,10 @@ public final class TestPlayer implements Bot {
     static final int MAX_EVENTS = 300;
     private final java.util.ArrayDeque<String> events = new java.util.ArrayDeque<>();
     private long droppedEvents;
+    // The damage run at the end of events, guarded by events.
+    private int damageHits;
+    private float damageStartHealth;
+    private long damageStartedAt;
     private final Map<Integer, Tracked> entities = new ConcurrentHashMap<>();
     /** Lower-case names of the session's test players: a bare attack, use-on-entity or look passes them by. */
     private volatile Set<String> fellows = Set.of();
@@ -221,6 +225,8 @@ public final class TestPlayer implements Bot {
     private AtomicInteger scriptStep = new AtomicInteger();
     private boolean scriptActive;
     private long deaths;
+    /** The system chat copy expected after a combat kill packet, only used by the packet handler. */
+    private String pendingDeathChat;
     /** When this call's deaths came (clock time), for the time line; guarded by this (the packet thread adds). */
     private final List<Long> deathsAt = new ArrayList<>();
     /** The world's age in server ticks from the last time packet; -1 before the first packet. */
@@ -667,22 +673,44 @@ public final class TestPlayer implements Bot {
             }
             events.clear();
             droppedEvents = 0;
+            damageHits = 0;
         }
     }
 
     void event(String text) {
         seeGlyphs(text);
         synchronized (events) {
+            damageHits = 0;
             // Action bars repeat every second or so: keep one of each in a row.
             if (!events.isEmpty() && events.getLast().equals(text)) {
                 return;
             }
-            // A player left joined hears the server until the next call: keep the newest, count the rest.
-            if (events.size() == MAX_EVENTS) {
-                events.removeFirst();
-                droppedEvents++;
+            enqueueEvent(text);
+        }
+    }
+
+    /** Keep the newest events between calls. Caller holds the events lock. */
+    private void enqueueEvent(String text) {
+        if (events.size() == MAX_EVENTS) {
+            events.removeFirst();
+            droppedEvents++;
+        }
+        events.add(text);
+    }
+
+    private void logDamage(float before, float after) {
+        long now = clock.getAsLong();
+        synchronized (events) {
+            if (damageHits == 0) {
+                damageStartHealth = before;
+                damageStartedAt = now;
+            } else {
+                events.removeLast();
             }
-            events.add(text);
+            damageHits++;
+            String line = String.format(java.util.Locale.ROOT, "[damage] health %.1f -> %.1f", damageStartHealth, after);
+            enqueueEvent(damageHits == 1 ? line
+                    : line + " in " + damageHits + " hits over " + Hud.seconds(now - damageStartedAt));
         }
     }
 
@@ -1171,7 +1199,13 @@ public final class TestPlayer implements Bot {
             case ClientboundPlayerCombatKillPacket p -> {
                 // Another player's kill message is no death of this one.
                 if (p.getPlayerId() == entityId) {
-                    event("[death] " + Text.plain(p.getMessage()));
+                    String message = Text.chatLine(p.getMessage());
+                    String chatLine = "[chat] " + message;
+                    synchronized (events) {
+                        // The system chat copy can arrive on either side of the combat packet.
+                        pendingDeathChat = !message.isEmpty() && !events.removeLastOccurrence(chatLine) ? chatLine : null;
+                        event("[death] " + message);
+                    }
                     synchronized (this) {
                         deaths++;
                         deathsAt.add(clock.getAsLong());
@@ -1185,6 +1219,7 @@ public final class TestPlayer implements Bot {
             case ClientboundSetDefaultSpawnPositionPacket p -> worldSpawn = p.getGlobalPos().getX() + ","
                     + p.getGlobalPos().getY() + "," + p.getGlobalPos().getZ() + " " + p.getGlobalPos().getDimension().asString();
             case ClientboundRespawnPacket p -> {
+                pendingDeathChat = null;
                 boolean wasDead;
                 synchronized (this) {
                     wasDead = life.dead();
@@ -1205,12 +1240,17 @@ public final class TestPlayer implements Bot {
                         clickables.add(c);
                     }
                 }
+                String line = p.isOverlay() ? "[actionbar] " + Text.plain(p.getContent())
+                        : "[chat] " + Text.chatLine(p.getContent());
                 if (!p.isOverlay()) {
                     hear(Text.plain(p.getContent()));
+                    if (line.equals(pendingDeathChat)) {
+                        pendingDeathChat = null;
+                        break;
+                    }
                 }
-                event((p.isOverlay() ? "[actionbar] " : "[chat] ") + Text.plain(p.getContent())
-                        + (found.isEmpty() ? "" : " (click: " + String.join(" | ",
-                                found.stream().map(Clickable::label).toList()) + ")"));
+                event(line + (found.isEmpty() ? "" : " (click: " + String.join(" | ",
+                        found.stream().map(Clickable::label).toList()) + ")"));
             }
             case ClientboundSoundPacket p -> sounds.add(PackContents.qualify(p.getSound().getName()));
             case ClientboundSoundEntityPacket p -> sounds.add(PackContents.qualify(p.getSound().getName()));
@@ -1235,13 +1275,15 @@ public final class TestPlayer implements Bot {
                 }
             }
             case ClientboundPlayerChatPacket p -> {
-                String line = "<" + Text.plain(p.getName()) + "> "
+                String sender = Text.plain(p.getName());
+                String prefix = "<" + sender + "> ";
+                String line = prefix
                         + (p.getUnsignedContent() != null ? Text.plain(p.getUnsignedContent()) : p.getContent());
                 // Its own words are no answer from the game: until chat ready after say ready must wait.
-                if (!Text.plain(p.getName()).equals(name)) {
+                if (!sender.equals(name)) {
                     hear(line);
                 }
-                event("[chat] " + line);
+                event("[chat] " + (p.getUnsignedContent() == null ? line : prefix + Text.chatLine(p.getUnsignedContent())));
             }
             case ClientboundSetTitleTextPacket p -> {
                 hear(TITLE + Text.plain(p.getText()));
@@ -1362,7 +1404,7 @@ public final class TestPlayer implements Bot {
             boolean first = !healthSent; // the first packet is the starting health, not damage
             healthSent = true;
             if (!first && now < health - 0.01f) {
-                event(String.format("[damage] health %.1f -> %.1f", health, now));
+                logDamage(health, now);
             } else if (now > health + 0.01f && now >= 20 && health < 20) {
                 event("[healed] health 20.0");
             }

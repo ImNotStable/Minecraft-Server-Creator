@@ -80,6 +80,15 @@ final class Text {
         return raw(c).strip();
     }
 
+    static String chatLine(Component c) {
+        if (c == null) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder();
+        append(c, out, true);
+        return out.toString().strip();
+    }
+
     /**
      * A menu title. The client turns a translation key into words from its language file, which the bot does not
      * have, so a bare key such as {@code entity.minecraft.villager.farmer} becomes its last part, "Farmer".
@@ -124,14 +133,25 @@ final class Text {
             return "";
         }
         StringBuilder out = new StringBuilder();
-        append(c, out);
+        append(c, out, false);
         return out.toString();
     }
 
     private static final String NO_ARGUMENTS =
             " (sent without its arguments: fix in your code)";
 
-    private static void append(Component c, StringBuilder out) {
+    private static final String ENTITY_KEY_PREFIX = "entity.minecraft.";
+
+    private static void appendArgument(Component c, StringBuilder out, boolean shortEntities) {
+        if (shortEntities && c instanceof TranslatableComponent t && t.key().startsWith(ENTITY_KEY_PREFIX)
+                && t.fallback() == null && t.arguments().isEmpty() && t.children().isEmpty() && format(t) == null) {
+            out.append(t.key().substring(ENTITY_KEY_PREFIX.length()));
+        } else {
+            append(c, out, shortEntities);
+        }
+    }
+
+    private static void append(Component c, StringBuilder out, boolean shortEntities) {
         if (c instanceof TextComponent t) {
             out.append(t.content());
         } else if (c instanceof TranslatableComponent t && format(t) != null) {
@@ -154,7 +174,7 @@ final class Text {
                         at = text.length();
                         break;
                     }
-                    append(t.arguments().get(i).asComponent(), line);
+                    appendArgument(t.arguments().get(i).asComponent(), line, shortEntities);
                 }
                 at = m.end();
             }
@@ -170,13 +190,13 @@ final class Text {
                         out.append(", ");
                     }
                     first = false;
-                    append(a.asComponent(), out);
+                    appendArgument(a.asComponent(), out, shortEntities);
                 }
                 out.append(')');
             }
         }
         for (Component child : c.children()) {
-            append(child, out);
+            append(child, out, shortEntities);
         }
     }
 }
