@@ -503,6 +503,24 @@ class TestPlayerTest {
     }
 
     @Test
+    void timeLineSaysTheTicksAreUnknownWhenWorldAgeStallsBeyondTwoSeconds() {
+        TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
+        long[] now = {0};
+        p.clock = () -> now[0];
+        p.receive(new ClientboundSetTimePacket(5_000, Map.of()));
+        for (int i = 0; i < 40; i++) {
+            p.tick();
+        }
+        now[0] = 2_000_000_000L;
+        assertThat(p.timeLine(0L, 5_000, true)).isEqualTo("\ntime: 2.0 s wall-clock, 0 server ticks in this call");
+
+        now[0] = 3_000_000_000L;
+        p.receive(new ClientboundSetTimePacket(5_000, Map.of()));
+        assertThat(p.timeLine(0L, 5_000, true)).isEqualTo(
+                "\ntime: 3.0 s wall-clock, server ticks unknown (the server's time updates did not advance) in this call");
+    }
+
+    @Test
     void timeLineSaysTheTicksAreUnknownWithoutAWorldTimePacket() {
         TestPlayer p = Players.at(new FlatWorld(), null, 0.5, 1, 0.5);
         p.clock = () -> 0L;

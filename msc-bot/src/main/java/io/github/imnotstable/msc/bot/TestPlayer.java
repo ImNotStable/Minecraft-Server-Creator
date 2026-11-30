@@ -215,8 +215,8 @@ public final class TestPlayer implements Bot {
     private long deaths;
     /** When this call's deaths came (clock time), for the time line; guarded by this (the packet thread adds). */
     private final List<Long> deathsAt = new ArrayList<>();
-    /** The world's game time from the last world-time packet, in server ticks; -1: none came yet. */
-    private volatile long gameTime = -1;
+    /** The world's age in server ticks from the last time packet; -1 before the first packet. */
+    private volatile long worldAge = -1;
     /** When the player first came into the world; the first call after it reports what showed how soon. */
     private Long joinedAt;
     /** The tick of the first login, -1 before it: inventory and hud wait up to {@link #KIT_TICKS} after it. */
@@ -336,7 +336,7 @@ public final class TestPlayer implements Bot {
         useWorld(world);
         recheckWorld();
         long start = clock.getAsLong();
-        long startTicks = gameTime;
+        long startTicks = worldAge;
         synchronized (this) {
             visited.clear();
             deathsAt.clear();
@@ -533,15 +533,21 @@ public final class TestPlayer implements Bot {
     /**
      * The time line after the status (ADR 0016, proposal 32): how long this call took, how soon after a join made in
      * this call the first sidebar, title and chat came, and when the player died. Empty when it would say only the
-     * time of a call with no steps. The seconds are wall-clock; the server ticks, what a round's length is in, come
-     * from the world-time packets, which the server sends about once a second, so they are that coarse.
+     * time of a call with no steps. Seconds are wall-clock. Server ticks come from world-age samples, so their
+     * resolution depends on how often the server sends time packets.
      */
     synchronized String timeLine(long start, long startTicks, boolean stepped) {
-        long endTicks = gameTime;
-        String ticks = startTicks < 0 || endTicks < startTicks
-                ? "server ticks unknown (no world-time packet came before the call)"
-                : (endTicks - startTicks) + " server ticks";
-        StringBuilder line = new StringBuilder("\ntime: " + Hud.seconds(clock.getAsLong() - start)
+        long endTicks = worldAge;
+        long elapsed = clock.getAsLong() - start;
+        String ticks;
+        if (startTicks < 0) {
+            ticks = "server ticks unknown (no world-time packet came before the call)";
+        } else if (endTicks < startTicks || (endTicks == startTicks && elapsed > Duration.ofSeconds(2).toNanos())) {
+            ticks = "server ticks unknown (the server's time updates did not advance)";
+        } else {
+            ticks = (endTicks - startTicks) + " server ticks";
+        }
+        StringBuilder line = new StringBuilder("\ntime: " + Hud.seconds(elapsed)
                 + " wall-clock, " + ticks + " in this call");
         boolean more = false;
         if (joinedAt != null && !joinReported) {
@@ -1082,7 +1088,7 @@ public final class TestPlayer implements Bot {
                 }
             }
             case ClientboundGameEventPacket p -> gameEvent(p);
-            case ClientboundSetTimePacket p -> gameTime = p.getGameTime();
+            case ClientboundSetTimePacket p -> worldAge = p.getGameTime();
             case ClientboundSetDefaultSpawnPositionPacket p -> worldSpawn = p.getGlobalPos().getX() + ","
                     + p.getGlobalPos().getY() + "," + p.getGlobalPos().getZ() + " " + p.getGlobalPos().getDimension().asString();
             case ClientboundRespawnPacket p -> {
