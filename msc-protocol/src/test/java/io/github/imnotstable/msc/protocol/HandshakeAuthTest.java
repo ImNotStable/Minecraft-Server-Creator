@@ -320,7 +320,7 @@ class HandshakeAuthTest {
         AtomicBoolean ran = new AtomicBoolean();
         OpRouter router = new OpRouter().on(Ops.SERVER_INFO, p -> {
             ran.set(true);
-            return new Ops.ServerInfo("paper", "test", "26.3", List.of(), 0, 20, -1);
+            return new Ops.ServerInfo("paper", "test", "26.3", List.of(), 0, 20, null);
         });
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             CompletableFuture<List<String>> seen = fakeCore(listener, challenge, proof);

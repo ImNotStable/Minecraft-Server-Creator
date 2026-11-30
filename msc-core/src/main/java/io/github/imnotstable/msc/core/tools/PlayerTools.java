@@ -635,10 +635,11 @@ public final class PlayerTools implements AutoCloseable {
         return bot;
     }
 
-    /** The server's world age in ticks, or -1 when the agent cannot say; the time line's fallback for ticks. */
+    /** The server's world age in ticks, or -1 when the agent is older or cannot say; the time line's fallback for ticks. */
     private long serverAge() {
         try {
-            return hub.call(Ops.SERVER_INFO, new Ops.Empty()).worldAge();
+            Long age = hub.call(Ops.SERVER_INFO, new Ops.Empty()).worldAge();
+            return age == null ? -1 : age;
         } catch (RuntimeException e) {
             return -1;
         } catch (InterruptedException e) {

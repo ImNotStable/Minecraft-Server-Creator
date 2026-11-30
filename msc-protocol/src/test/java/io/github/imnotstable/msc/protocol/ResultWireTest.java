@@ -51,11 +51,17 @@ class ResultWireTest {
     @Test
     void newEncoderWritesTheRecordedBytes() {
         assertThat(frame(7, Ops.WORLD_READ, read())).isEqualTo(READ_FRAME);
-        assertThat(frame(8, Ops.SERVER_INFO, new Ops.ServerInfo("paper", "1", "26.3", List.of("world"), 0, 20.0, 1234)))
+        assertThat(frame(8, Ops.SERVER_INFO, new Ops.ServerInfo("paper", "1", "26.3", List.of("world"), 0, 20.0, 1234L)))
                 .isEqualTo(INFO_FRAME);
         assertThat(frame(9, Ops.WORLD_HEIGHTMAP, new Ops.HeightmapResult(-3, 4, 1, 2, new int[] {63, -64})))
                 .isEqualTo(HEIGHTMAP_FRAME);
         assertThat(MessageCodec.encode(Response.fail(10, "not_found", "no world named x"))).isEqualTo(ERROR_FRAME);
+    }
+
+    @Test
+    void serverInfoFromAnOlderAgentHasNoWorldAge() throws ProtocolException {
+        String old = INFO_FRAME.replace(",\"worldAge\":1234", "");
+        assertThat(decode(Ops.SERVER_INFO, old).worldAge()).isNull();
     }
 
     @Test

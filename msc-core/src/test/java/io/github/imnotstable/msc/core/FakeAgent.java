@@ -80,7 +80,7 @@ public final class FakeAgent {
 
     public OpRouter router() {
         return new OpRouter()
-                .on(Ops.SERVER_INFO, p -> new Ops.ServerInfo("paper", "fake", minecraft, List.of("world"), 0, 20.0, -1))
+                .on(Ops.SERVER_INFO, p -> new Ops.ServerInfo("paper", "fake", minecraft, List.of("world"), 0, 20.0, null))
                 .on(Ops.SERVER_COMMAND, p -> {
                     synchronized (this) {
                         commands.add(p.command());
