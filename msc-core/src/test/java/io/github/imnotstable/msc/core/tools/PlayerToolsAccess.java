@@ -11,9 +11,9 @@ public final class PlayerToolsAccess {
         return players.adopt(bot);
     }
 
-    /** fresh=true rejoins through {@code join} instead of a server. */
+    /** Joins through the test bot factory instead of a game server. */
     public static void rejoin(PlayerTools players, java.util.function.Function<String, Bot> join) {
-        players.joining = (name, gamemode) -> players.adopt(join.apply(name));
+        players.joining = (name, proxy, gamemode, out) -> players.adopt(join.apply(name));
     }
 
     public static boolean joined(PlayerTools players) {

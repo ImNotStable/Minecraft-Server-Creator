@@ -12,12 +12,13 @@ Minestom server for Minecraft {{minestomMcVersion}}, Java {{javaVersion}}, Gradl
 - Keep the game's rules (scoring, round state, win and lose) in plain classes that take plain values, and test them with plain JUnit: fast, no server needed.
 - Anything that makes Minestom objects (items, blocks, instances, players, events) needs the server's registries: a plain test fails with "Should have been bound". Use `net.minestom.testing`, already on the test classpath: `@EnvTest` on the class and an `Env` parameter on the test method. `Env` has `createFlatInstance()`, `createEmptyInstance()`, `createPlayer(Instance, Pos)`, `listen(Class)`, `tick()` and `destroyInstance(Instance)`.
 - `dev_cycle` runs the tests on every change while the server restarts. A red test does not stop the deploy: the result shows TESTS FAILED and the new jar is running anyway, so fix it before you play.
+- Minestom entity AI is minimal; after adding a hostile, verify it reaches the player with player_test or world_entities over a few seconds; if not, check its navigator/path settings for its size and terrain.
 
 ## Layout
 
 - `src/main/java/{{packagePath}}/{{name}}Server.java`: entry point (`main`).
 - `libs/msc-agent-minestom.jar`: Minecraft Server Creator's agent, started in `main`. Keep it; it stays idle unless Minecraft Server Creator started the server.
-- The world is generated in memory and not saved: it starts fresh on every restart. Save builds with `structure_save` and place them in main with msc-stdlib's Structures.place at the min corner of the saved region.
+- The world starts fresh on every restart. Restore builds saved with `structure_save` at startup with `Structures.place` at the saved region's min corner, and wait for placement only after `server.start` and off the tick thread.
 - `gradle/libs.versions.toml`: dependency and plugin versions.
 - `libs/repo/`: msc-stdlib, an optional library already declared as a dependency. Look its API up with `api_search` (`libs/stdlib/API.md` lists it too); call its Stdlib init method with the server process in main before using it.
 - `.msc/`: Minecraft Server Creator's cache. If its tools are available, use them to start the server and read logs.

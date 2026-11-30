@@ -119,6 +119,27 @@ class LogCondenserTest {
     }
 
     @Test
+    void pickedUpJavaOptionsBannerIsDropped() {
+        List<String> log = List.of(
+                "[12:00:00 INFO]: Starting server",
+                "Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8",
+                "[12:00:01 WARN]: Real warning that should be kept",
+                "[12:00:02 INFO]: Done (1.0s)!");
+        assertThat(LogCondenser.condense(log, 6000)).isEqualTo("""
+                4 lines, 0 errors, 1 warnings
+                12:00:01 WARN Real warning that should be kept""");
+
+        List<String> noteLog = List.of(
+                "[12:00:00 INFO]: Starting server",
+                "NOTE: Picked up _JAVA_OPTIONS: -Xmx2g",
+                "[12:00:01 WARN]: Real warning that should be kept",
+                "[12:00:02 INFO]: Done (1.0s)!");
+        assertThat(LogCondenser.condense(noteLog, 6000)).isEqualTo("""
+                4 lines, 0 errors, 1 warnings
+                12:00:01 WARN Real warning that should be kept""");
+    }
+
+    @Test
     void forgeStyleLinesDropTheLoggerAndTheSameNoiseIsDropped() {
         List<String> log = List.of(
                 "[14:03:37] [main/WARN] [os.dr.wi.re.HkeyPerformanceDataUtil/]: Unable to locate English counter names",
