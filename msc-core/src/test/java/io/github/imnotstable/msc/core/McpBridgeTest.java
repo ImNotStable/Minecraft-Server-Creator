@@ -70,8 +70,8 @@ class McpBridgeTest {
                 // took paging a whole guide; ADR 0141 by 100 for review=: no tool measured what in the world lags;
                 // ADR 0142 by 100 for join= and "Ann: action": no tool played a game with two players; ADR 0147 by
                 // 100 for fresh=: each replay took hand-typed resets per bot; ADR 0149 by 200 for source=: no tool ran
-                // the source review without a build.
-                assertThat(listed.toString().length()).isLessThan(22400);
+                // the source review without a build; ADR 0149 by 50 for the player_test attack|interact bare note (MSC-100).
+                assertThat(listed.toString().length()).isLessThan(22450);
                 JsonObject batch = tools.get(names.indexOf("build_batch")).getAsJsonObject().getAsJsonObject("inputSchema");
                 assertThat(batch.getAsJsonArray("required").toString()).isEqualTo("[\"steps\"]");
                 // Every project template the jar ships (paper-server is only nested in others) is named in project_scaffold's schema, so none goes unseen.

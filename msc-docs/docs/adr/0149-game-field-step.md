@@ -54,3 +54,4 @@ Status: accepted, 2026-11-29. Decided by Claude, from Ryan's proposal 25 (card M
   `GameReview.JAR`.
 - The bot's position line is `String.format` in the default locale; on a machine whose locale writes decimal commas
   `review` refuses with "player_test reported no position" rather than reading a wrong one.
+- Tool listing cap (`McpBridgeTest`): 22450, 50 over the 22400 set here, for the `player_test` note "(bare: not your fellow bots)" on attack|interact (MSC-100); the base listing had under 5 characters of room.
