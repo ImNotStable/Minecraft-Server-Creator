@@ -144,16 +144,16 @@ public final class Builder {
         Region r = f.region();
         if (f.shape().equals("outline") || f.shape().equals("hollow")) {
             if (r.sizeY() == 1) {
-                canvas.noteEmptyStep("step " + number + ": " + f.shape()
+                canvas.noteStep(f.shape()
                         + " on a box 1 block high is the whole layer; walls gives the ring");
             } else if (r.sizeX() == 1 || r.sizeZ() == 1) {
-                canvas.noteEmptyStep("step " + number + ": " + f.shape()
+                canvas.noteStep(f.shape()
                         + " on a box 1 block " + (r.sizeX() == 1 ? "wide" : "deep")
                         + " is the whole box; " + f.shape() + " needs a box at least 3 thick on each side");
             }
         }
         if (f.block().clump() > 0 && f.block().states().size() == 1 && !f.replace().isEmpty()) {
-            canvas.noteEmptyStep("step " + number + ": clump= arranges a mix; with one block every match is replaced"
+            canvas.noteStep("clump= arranges a mix; with one block every match is replaced"
                     + " (give a mix, like a:50,b:50)");
         }
     }
