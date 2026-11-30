@@ -99,6 +99,9 @@ class GuidesTest {
         assertThat(one).startsWith("DETAIL PASS").doesNotContain("PALETTE");
         assertThat(h.error("msc_status", "guide", "build", "section", "NOPE"))
                 .contains("no section \"NOPE\"").contains("PALETTE, DETAIL PASS");
+        assertThat(h.error("msc_status", "guide", "build", "section", " ")).contains("no section");
+        assertThat(h.ok("msc_status", "guide", "build", "section", "weather"))
+                .startsWith("weather is not a section; it is in DETAIL STEPS:").contains("- weather X,Y,Z");
     }
 
     @Test

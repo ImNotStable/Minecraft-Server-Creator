@@ -74,6 +74,17 @@ class McpBridgeTest {
                 // MSC-110 (proposal 97) cut 843 characters of repeats (descriptions restating parameters, examples guide=build
                 // carries) and lowered the cap by 543, keeping a 300-character margin.
                 assertThat(listed.toString().length()).isLessThan(21900);
+                int eulaArgs = 0;
+                for (var t : tools) {
+                    var props = t.getAsJsonObject().getAsJsonObject("inputSchema").getAsJsonObject("properties");
+                    if (props != null && props.has("acceptEula")) {
+                        assertThat(props.getAsJsonObject("acceptEula").get("description").getAsString())
+                                .as(t.getAsJsonObject().get("name").getAsString() + " acceptEula")
+                                .contains("Only on the user's yes").contains("https://aka.ms/MinecraftEULA");
+                        eulaArgs++;
+                    }
+                }
+                assertThat(eulaArgs).as("tools with acceptEula (project_scaffold, server_setup, server_start)").isGreaterThanOrEqualTo(3);
                 JsonObject batch = tools.get(names.indexOf("build_batch")).getAsJsonObject().getAsJsonObject("inputSchema");
                 assertThat(batch.getAsJsonArray("required").toString()).isEqualTo("[\"steps\"]");
                 // Every project template the jar ships (paper-server is only nested in others) is named in project_scaffold's schema, so none goes unseen.

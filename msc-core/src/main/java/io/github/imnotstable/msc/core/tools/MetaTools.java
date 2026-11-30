@@ -77,6 +77,16 @@ public final class MetaTools {
                     return section;
                 }
             }
+            // A step name is not a section: point at the section whose bullet starts with it, else mentions it (MSC-115).
+            String word = java.util.regex.Pattern.quote(name.strip());
+            for (String lead : name.isBlank() ? new String[0] : new String[] {"(?m)^- " + word + "[ :]", "(?m)^- .*\\b" + word + "\\b"}) {
+                java.util.regex.Pattern bullet = java.util.regex.Pattern.compile(lead, java.util.regex.Pattern.CASE_INSENSITIVE);
+                for (String section : sections) {
+                    if (bullet.matcher(section).find()) {
+                        return name.strip() + " is not a section; it is in " + sectionName(section) + ":\n\n" + section;
+                    }
+                }
+            }
             throw new ToolException("no section \"" + name + "\" in the " + topic + " guide; sections: "
                     + java.util.Arrays.stream(sections).map(MetaTools::sectionName)
                             .collect(java.util.stream.Collectors.joining(", ")));
