@@ -70,6 +70,24 @@ class StructuresTest {
         assertThat(world.getBlock(17, 51, 1).compare(Block.AIR)).isTrue();
     }
 
+    /** Pins F2's likely cause: with no chunk loader, an unloaded chunk comes back as generated. */
+    @Test
+    void anUnloadedChunkLosesWhatWasPlaced(Env env) throws Exception {
+        Path file = schem(DATA);
+        Instance world = env.createFlatInstance();
+        CompletableFuture<Void> placed = Structures.place(world, file, new Vec(15, 50, 0));
+        for (int i = 0; i < 500 && !placed.isDone(); i++) {
+            env.tick();
+            Thread.sleep(5);
+        }
+        placed.join();
+        assertThat(world.getBlock(16, 50, 1).compare(Block.STONE)).isTrue();
+        world.unloadChunk(world.getChunk(1, 0));
+        world.loadChunk(1, 0).join();
+        assertThat(world.getBlock(16, 50, 1).compare(Block.AIR)).as("chunk 1 after reload").isTrue();
+        assertThat(world.getBlock(15, 50, 0).compare(Block.STONE)).as("chunk 0 stayed loaded").isTrue();
+    }
+
     /** A 40x4x40 build (chunks -1 to 1 in x and z from origin -8) placed on ten fresh generated instances. */
     @Test
     void everyBlockIsSetWhenAMultiChunkPlacementCompletes(Env env) throws Exception {
