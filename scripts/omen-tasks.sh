@@ -22,7 +22,7 @@ while IFS= read -r p; do
 reminder: run scripts/stdlib-graph.sh on omen and commit graph.json + sources.sha256" ;;
     msc-core/*/tools/*|msc-core/*/tool/*) add :msc-core:checkToolDocs
       notes="$notes
-reminder: regenerate tools.md on omen (toolDocs); while omen is down, hand-match the row: Linux CI's checkToolDocs fails on any difference" ;;
+reminder: regenerate tools.md on omen (toolDocs); while omen is down, hand-match the row and the tool-list line (tools.md near line 23): characters += JSON-escaped length of the added text, tokens = (chars + 3) / 4: Linux CI's checkToolDocs fails on any difference" ;;
   esac
 done <<< "$paths"
 # Every tracked text file feeds repoChecks (DocumentedCommandsTest, LicenseNoticesTest, ...), and it takes seconds.

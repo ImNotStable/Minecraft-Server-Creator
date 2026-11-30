@@ -158,6 +158,20 @@ public final class ToolDocs {
         return problems;
     }
 
+    /** The first line where {@code actual} differs from {@code expected}, both quoted, for the out-of-date message. */
+    public static String firstDifference(String expected, String actual) {
+        String[] e = expected.split("\n", -1);
+        String[] a = actual.split("\n", -1);
+        for (int i = 0; i < Math.max(e.length, a.length); i++) {
+            String el = i < e.length ? e[i] : "(end of file)";
+            String al = i < a.length ? a[i] : "(end of file)";
+            if (!el.equals(al)) {
+                return "first difference at line " + (i + 1) + ":\n  expected: " + el + "\n  actual:   " + al;
+            }
+        }
+        return "no difference";
+    }
+
     /** Problems with the hand-written Platforms table in tools.md: each {@link Platform} needs a row. */
     public static List<String> checkPlatforms(String doc) {
         int start = doc.indexOf("### Platforms");
@@ -202,7 +216,8 @@ public final class ToolDocs {
                     System.out.println("updated " + docFile);
                 }
             } else if (!fresh.equals(doc)) {
-                problems.add(docFile + " is out of date with the tool definitions");
+                problems.add(docFile + " is out of date with the tool definitions; "
+                        + firstDifference(fresh, doc));
             }
             problems.addAll(checkPlatforms(fresh));
             problems.addAll(checkWiki(Files.readString(wikiFile, StandardCharsets.UTF_8), tools));

@@ -28,6 +28,14 @@ class ToolDocsTest {
     }
 
     @Test
+    void firstDifferenceNamesTheLineExpectedAndActual() {
+        assertThat(ToolDocs.firstDifference("a\nb\nc", "a\nx\nc"))
+                .isEqualTo("first difference at line 2:\n  expected: b\n  actual:   x");
+        assertThat(ToolDocs.firstDifference("a\nb", "a")).contains("line 2").contains("actual:   (end of file)");
+        assertThat(ToolDocs.firstDifference("a", "a")).isEqualTo("no difference");
+    }
+
+    @Test
     void everyToolMustBeInExactlyOneTable() {
         assertThatThrownBy(() -> ToolDocs.render("<!-- tools: a_tool gone -->\n<!-- /tools -->", List.of(A, B)))
                 .hasMessageContaining("gone, which is not a tool").hasMessageContaining("b_tool is in no table");
