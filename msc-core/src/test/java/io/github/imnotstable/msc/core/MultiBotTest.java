@@ -76,8 +76,8 @@ class MultiBotTest {
                 "Bob at 0,60,0 yaw 10 pitch 1 on ground, health 20.0, food 20",
                 "Ann at 1,60,0 yaw 30 pitch 3 on ground, health 20.0, food 20");
         assertThat(out.lines().filter(line -> line.startsWith("time:"))).containsExactly(
-                "time: Ann, 1.5 s wall-clock, 30 server ticks (from the server) in this call",
-                "time: Bob, 1.5 s wall-clock, 30 server ticks (from the server) in this call");
+                "time: Ann, 1.5 s wall-clock, 30 server ticks (from the server) in Ann's turns",
+                "time: Bob, 1.5 s wall-clock, 30 server ticks (from the server) in Bob's turns");
         assertThat(out).endsWith("\nobjectives reached: win");
     }
 

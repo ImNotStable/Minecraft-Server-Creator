@@ -109,6 +109,8 @@ class GuidesTest {
         for (String s : new String[] {"CORE LOOP", "WIN AND LOSE", "FIRST MINUTE", "PACING", "FEEDBACK", "FAIRNESS"}) {
             assertThat(h.ok("msc_status", "guide", "game", "section", s)).startsWith(s);
         }
+        assertThat(h.ok("msc_status", "guide", "game", "section", "PLAY IT"))
+                .contains("sword's full recharge; on Minestom only if your game adds a cooldown");
         assertThat(h.ok("msc_status", "guide", "game", "section", "RESET BEFORE EACH PLAYTHROUGH"))
                 .contains("scoreboard players reset MscTester");
     }
