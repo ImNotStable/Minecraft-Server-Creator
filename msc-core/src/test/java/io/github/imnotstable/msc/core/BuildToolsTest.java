@@ -222,11 +222,7 @@ class BuildToolsTest {
             Map.entry("light", "light 0,1,0 4,4,4 %s"),
             Map.entry("image", "image 0,1,0 file=flag.png w=4 %s"),
             Map.entry("weather", "weather 0,64,0 8,64,8 %s"),
-            Map.entry("structure", "structure 0,64,0 %s
-legend: #=stone
-y=0
-#
-end"),
+            Map.entry("structure", "structure 0,64,0 %s\nlegend: #=stone\ny=0\n#\nend"),
             Map.entry("copy", "copy 0,64,0 1,64,0 to=5,64,5 %s"));
 
     /** The hint table must not promise an option its step refuses (a wrong hint costs a second refusal). */
