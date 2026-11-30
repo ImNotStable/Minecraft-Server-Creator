@@ -281,12 +281,13 @@ then stopped the server and pack host.
 
 **Findings, worst first.** Evidence numbers refer to lines in the playtest transcript.
 
-1. **Open. Build previews miss damage to gameplay blocks.** `build_batch` dry-ran the shrine with aggregate counts
+1. **Fixed (proposal 60). Build previews miss damage to gameplay blocks.** `build_batch` dry-ran the shrine with aggregate counts
    (line 174), yet a later `world_slice` showed the candle at y=-36 instead of its authored y=-34
    (lines 178–179, 489). The tester traced the shifted altar to `weather break=`. A wide batch with three `smooth`
    passes also crossed the lantern posts, which had to be rebuilt (lines 407–408, 436–437). The broken altar
    delayed entry until it was rebuilt (lines 530–531, 562). Fix area: show removals and moved blocks in dry runs
    per step, and document how to exclude gameplay blocks when weathering or smoothing a built area.
+   Known gaps: `decorate` is not covered; steps nested in `repeat` or `group` are not reported.
 2. **Fixed (p59). Saved map edits can leave the running Minestom world stale.** After `structure_save` saved a revised map,
    `dev_cycle` kept the running world because the jar was unchanged (lines 539–548). The tester had to stop and start
    manually. The stop still said 26 blocks were gone and asked for another save even though the saved bounds covered
