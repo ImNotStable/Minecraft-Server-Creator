@@ -13,8 +13,8 @@ the AI acted on neither item for 230 transcript lines.
 ## Decision
 
 `WorldService.openWorkForCycle()` remembers the last list a dev_cycle showed. The first dev_cycle after any change (a new
-failure, a new region, a fix) still gets the full list, first. While the text is unchanged the result starts with
-`OpenReviews.count()` plus ` (unchanged since your last dev_cycle; msc_status lists them)`, and every fifth unchanged run
+failure, a new region, a fix) still gets the full list, first. While the text is unchanged (ignoring the `(N blocks placed)` count, which grows with every edit) the result starts with
+`OpenReviews.count()` plus ` (unchanged since your last dev_cycle)`, and every fifth unchanged run
 prints the full list again. `msc_status` always prints in full. No new tool, quota or option.
 
 ## Consequences
