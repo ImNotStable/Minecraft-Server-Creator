@@ -37,19 +37,15 @@ class BuildReviewTest {
             text.append("...........\n");
         }
         if (!tops.isEmpty()) {
-            text.append("y=9
-...........
-");
+            text.append("y=9\n...........\n");
             for (int z = 1; z <= 9; z++) {
                 StringBuilder row = new StringBuilder(".");
                 for (int x = 1; x <= 9; x++) {
                     row.append((x * 3 + z * 5) % 4 == 0 ? tops.charAt((x + z) % tops.length()) : '.');
                 }
-                text.append(row).append(".
-");
+                text.append(row).append(".\n");
             }
-            text.append("...........
-");
+            text.append("...........\n");
         }
         return TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0));
     }
