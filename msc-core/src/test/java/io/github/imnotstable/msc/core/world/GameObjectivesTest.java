@@ -95,6 +95,9 @@ class GameObjectivesTest {
         GameObjectives.Score score = new GameObjectives.Score("wins", "@bot", ">=", 3);
         Game none = new Game(Set.of(), Set.of(), null, "Unknown command", null);
         assertThat(score.miss(none)).contains("none of").contains("seen check").doesNotContain("no wins score");
+        Game badSyntax = new Game(Set.of(), Set.of(), null,
+                "Unknown or incomplete command, see below for error", null);
+        assertThat(score.miss(badSyntax)).isEqualTo("no wins score for MscTester").doesNotContain("none of");
         Game vanilla = new Game(Set.of(), Set.of(), null, "MscTester has 3 [wins]", null);
         assertThat(score.miss(vanilla)).isNull();
         Game low = new Game(Set.of(), Set.of(), null, "MscTester has 1 [wins]", null);
