@@ -24,6 +24,7 @@ import io.github.imnotstable.msc.protocol.world.BlockGrid;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
 import io.github.imnotstable.msc.protocol.world.Region;
 import io.github.imnotstable.msc.renderer.HudOverlay;
+import io.github.imnotstable.msc.renderer.Marker;
 import io.github.imnotstable.msc.renderer.RenderResult;
 import io.github.imnotstable.msc.renderer.View;
 import io.github.imnotstable.msc.renderer.WorldRenderer;
@@ -86,9 +87,9 @@ public final class PlayerTools implements AutoCloseable {
 
     public void register(ToolRegistry registry) {
         registry.addImage("player_test",
-                "Run up to " + MAX_BOTS + " bots. Report steps and events.",
+                "Up to " + MAX_BOTS + " bots. Steps, damage, deaths, chat, HUD.",
                 Schema.of().opt("actions", "strings", "\"Ann: jump\" runs on bot Ann. goto x,y,z|forward ticks [sprint] "
-                                + "[jump], walk x,y,z (path route), jump, look yaw pitch, lookat x,y,z, wait ticks, until chat|title|"
+                                + "[jump], walk x,y,z (route), jump, look yaw pitch, lookat x,y,z, wait ticks, until chat|title|"
                                 + "actionbar|sidebar|bossbar text|health<=N|near x,y,z|dead, use "
                                 + "[x,y,z], attack|interact [type|name], click menu-slot|chat-text, slot 1-9, say text, "
                                 + "/command, tp x,y,z, entities, inventory, hud, view (up to 4 images), close")
@@ -339,6 +340,9 @@ public final class PlayerTools implements AutoCloseable {
         }
     }
 
+    private record PlayerView(RenderResult image, String markerLine) {
+    }
+
     private record ViewFrame(int number, int step, Screen shot, BlockGrid blocks, List<Ops.SignText> signs) {
     }
 
@@ -390,7 +394,8 @@ public final class PlayerTools implements AutoCloseable {
                 captions.append(VIEW_CAPTION).append('\n');
                 for (ViewFrame frame : frames) {
                     Screen shot = frame.shot();
-                    RenderResult image = render(frame);
+                    PlayerView view = render(frame);
+                    RenderResult image = view.image();
                     images.add(image.png());
                     tokens += image.estimatedTokens();
                     captions.append(String.format(Locale.ROOT,
@@ -398,7 +403,7 @@ public final class PlayerTools implements AutoCloseable {
                             frame.number(), frame.step(), shot.x(), shot.eyeY(), shot.z(), shot.yaw(),
                             image.width(), image.height(), shot.summary()));
                     Path saved = WorldTools.saveRender(config.dataDir().resolve("renders"), image.png());
-                    captions.append(markerLine(image.caption())).append("\nsaved: ").append(saved).append('\n');
+                    captions.append(view.markerLine()).append("\nsaved: ").append(saved).append('\n');
                 }
                 if (count > MAX_VIEWS) {
                     captions.append(count == MAX_VIEWS + 1 ? "view 4" : "views 4-" + (count - 1))
@@ -414,9 +419,10 @@ public final class PlayerTools implements AutoCloseable {
 
     /**
      * The renderer's numbered marker list from a render caption, without its colour legend and cut at an entry
-     * boundary to about {@link #MARKER_CHARS}, as "\nmarkers: 1 zombie at 3,64,5; ..."; "" when nothing is marked.
+     * boundary to about {@link #MARKER_CHARS}, as "\nmarkers: 1 zombie at 3,64,5; ...; +N more"; "" when nothing is
+     * marked.
      */
-    static String markerLine(String caption) {
+    static String markerLine(String caption, int markerCount) {
         String prefix = "Markers, numbered (";
         int at = caption.indexOf(prefix);
         if (at < 0) {
@@ -426,7 +432,10 @@ public final class PlayerTools implements AutoCloseable {
         String line = caption.substring(caption.indexOf("): ", at) + 3, end < 0 ? caption.length() : end);
         if (line.length() > MARKER_CHARS) {
             int cut = line.lastIndexOf("; ", MARKER_CHARS);
-            line = (cut > 0 ? line.substring(0, cut) : line.substring(0, MARKER_CHARS)) + "; ...";
+            String kept = cut > 0 ? line.substring(0, cut) : line.substring(0, MARKER_CHARS);
+            int keptCount = kept.split("; ").length;
+            int leftOut = markerCount - keptCount;
+            line = kept + "; +" + leftOut + " more";
         }
         return "\nmarkers: " + line;
     }
@@ -446,7 +455,7 @@ public final class PlayerTools implements AutoCloseable {
     }
 
     /** The player's screen from one view step, with the HUD placed as at GUI scale 2 (ADR 0152). */
-    private RenderResult render(ViewFrame frame) {
+    private PlayerView render(ViewFrame frame) {
         Screen shot = frame.shot();
         HudOverlay.Screen hud = new HudOverlay.Screen(shot.sidebar().stream()
                 .map(r -> new HudOverlay.Row(r.text(), r.score())).toList(), shot.bossBars().stream()
@@ -454,8 +463,10 @@ public final class PlayerTools implements AutoCloseable {
                 shot.actionBar(), shot.hotbar(), shot.selected());
         List<Ops.EntitySummary> seen = shot.entities().stream()
                 .map(e -> new Ops.EntitySummary(e.type(), e.x(), e.y(), e.z(), e.name())).toList();
-        return renderer.renderScreen(frame.blocks(), new View.Camera(shot.x(), shot.eyeY(), shot.z(), shot.yaw(), shot.pitch(),
-                70), hud, VIEW_WIDTH, WorldTools.markers(seen, frame.signs()));
+        List<Marker> markers = WorldTools.markers(seen, frame.signs());
+        RenderResult image = renderer.renderScreen(frame.blocks(),
+                new View.Camera(shot.x(), shot.eyeY(), shot.z(), shot.yaw(), shot.pitch(), 70), hud, VIEW_WIDTH, markers);
+        return new PlayerView(image, markerLine(image.caption(), markers.size()));
     }
 
     /**

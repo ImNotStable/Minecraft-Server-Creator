@@ -52,6 +52,7 @@ three boss bars reaching into play, or text lost against a bright floor.
   the omitted view numbers. The Model Context Protocol reply carries the images in the same order as their captions.
 - For each retained image, the core uses the existing agent read for blocks and signs after the bot captures the view
   and before the next action starts. The caption says `blocks as at this step`. The renderer uses that snapshot
-  after the actions finish. HUD, eye pose and tracked entities come from the bot at the view step.
+  after the actions finish. Game timers keep running during the block read, and the reported wall-clock time includes
+  that wait. HUD, eye pose and tracked entities come from the bot at the view step.
 - Automatic `dev_cycle` replays report outcomes without rendering images. `player_test replay` renders views
   exactly as a call with inline actions does.
