@@ -105,6 +105,22 @@ class BrushStepsTest {
     }
 
     @Test
+    void paintSlopeRangeMentionsDegreesAndCliffHint() {
+        Canvas.WorldReader cliff = land((x, z) -> 4);
+        assertThatThrownBy(() -> draw("paint 0,0,0 20,20,20 andesite slope=60-100", cliff))
+                .isInstanceOf(ToolException.class)
+                .hasMessageContaining("slope is in degrees: N or A-B within 0 to 90 (steep cliffs are about 60-90), got 60-100");
+    }
+
+    @Test
+    void rangeCheckKeepsStandardMessageWithoutUnit() {
+        Canvas.WorldReader flat = land((x, z) -> 4);
+        assertThatThrownBy(() -> draw("decorate 0,0,0 10,10,10 lantern length=0-5", flat))
+                .isInstanceOf(ToolException.class)
+                .hasMessageContaining("length must be N or A-B within 1 to 64, got 0-5");
+    }
+
+    @Test
     void riverKeepsOneWaterLevelThatOnlyFallsDownstream() throws Exception {
         // Ground falls from 20 at x 0 to 8 at x 60.
         Canvas.WorldReader slope = land((x, z) -> 20 - x / 5);
