@@ -77,12 +77,12 @@ public final class PortOwner {
      * server (its folder's {@code .msc/server.pid} names the pid) is named by folder. shortcut: another workspace's
      * folder is read from /proc, so only on Linux; elsewhere it reads as not an MSC server.
      */
-    public static String describe(int port, Path ownPidFile) {
+    public static String describe(int port, Path ownPidFile, Platform platform) {
         OptionalLong found = pidOn(port);
-        return found.isEmpty() ? null : line(port, found.getAsLong(), ownPidFile);
+        return found.isEmpty() ? null : line(port, found.getAsLong(), ownPidFile, platform);
     }
 
-    static String line(int port, long pid, Path ownPidFile) {
+    static String line(int port, long pid, Path ownPidFile, Platform platform) {
         var handle = java.lang.ProcessHandle.of(pid);
         String name = handle.flatMap(h -> h.info().command()).map(c -> Path.of(c).getFileName().toString())
                 .orElse("unknown");
@@ -91,8 +91,11 @@ public final class PortOwner {
                 .orElse("");
         String who = "port " + port + " is held by PID " + pid + " (" + name + started + ")";
         Path folder = mscFolder(pid, ownPidFile);
-        return folder == null ? who + "; not an MSC server: stop it yourself or set server-port"
-                : who + "; an MSC server of " + folder + ": stop it there or set server-port";
+        String changePort = platform == Platform.MINESTOM
+                ? ", or set SERVER_PORT, or change the default in the main class's getOrDefault(\"SERVER_PORT\", ...)"
+                : " or set server-port";
+        return folder == null ? who + "; not an MSC server: stop it yourself" + changePort
+                : who + "; an MSC server of " + folder + ": stop it there" + changePort;
     }
 
     private static Path mscFolder(long pid, Path ownPidFile) {

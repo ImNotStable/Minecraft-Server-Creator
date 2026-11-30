@@ -62,7 +62,8 @@ final class ServerRun {
 
     private String portHolderLine(int port) {
         Function<Integer, String> test = portLookup;
-        return test != null ? test.apply(port) : PortOwner.describe(port, config.dataDir().resolve("server.pid"));
+        return test != null ? test.apply(port)
+                : PortOwner.describe(port, config.dataDir().resolve("server.pid"), server.platform());
     }
 
     ServerRun(CoreConfig config, AgentHub hub, ServerManager server, ResourcePack pack, PackPublisher publisher,
@@ -258,7 +259,7 @@ final class ServerRun {
         if (note != null) {
             return note;
         }
-        String taken = portHolderLine(CrashTriage.gamePort(null, config.serverDir()));
+        String taken = portHolderLine(CrashTriage.gamePort(null, config.serverDir(), server.platform()));
         return taken == null ? "server was not running" : "server was not running; " + taken;
     }
 

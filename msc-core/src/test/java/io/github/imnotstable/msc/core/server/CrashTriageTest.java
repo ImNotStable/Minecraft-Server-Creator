@@ -262,7 +262,7 @@ class CrashTriageTest {
 
     /**
      * #755: when one of MSC's own pack hosts holds the server's port, the fix names it, not a leftover. It is asked
-     * with the port from the log, else the one server.properties sets, else 25565 (Minestom has no file).
+     * with the port from the log, or the platform's fallback.
      */
     @Test
     void aPortHeldByAnMscPackHostNamesThatHost() throws IOException {
@@ -278,10 +278,18 @@ class CrashTriageTest {
                 .render(null)).endsWith("fix: this session's resource pack host held port 25565");
         Files.writeString(dir.resolve("server.properties"), "server-port=25990\n");
         CrashTriage.triage(lines("crash-logs/minestom-uncaught.txt"), dir, null, Platform.MINESTOM, holder);
-        assertThat(asked).containsExactly(25570, 25565, 25990);
+        assertThat(asked).containsExactly(25570, 25565, 25565);
         // No MSC host there: the fix is as before.
         assertThat(CrashTriage.triage(lines("crash-logs/paper-port.txt"), dir, null, Platform.PAPER, port -> null)
                 .render(null)).contains("fix: another process holds the port");
+    }
+
+    @Test
+    void minestomUsesTheLoggedPortWhenAvailable() {
+        List<String> log = new java.util.ArrayList<>(lines("crash-logs/minestom-uncaught.txt"));
+        log.addFirst("Minestom listening on 0.0.0.0:25991");
+        assertThat(CrashTriage.triage(log, dir, null, Platform.MINESTOM, port -> "holder of " + port).render(null))
+                .endsWith("fix: holder of 25991");
     }
 
     @Test

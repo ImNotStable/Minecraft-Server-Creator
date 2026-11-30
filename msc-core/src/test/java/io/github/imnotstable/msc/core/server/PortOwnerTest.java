@@ -42,8 +42,15 @@ class PortOwnerTest {
 
     @Test
     void aProcessNobodyKnowsIsNamedNotAnMscServer() {
-        assertThat(PortOwner.line(25565, Long.MAX_VALUE, Path.of("no", ".msc", "server.pid")))
+        assertThat(PortOwner.line(25565, Long.MAX_VALUE, Path.of("no", ".msc", "server.pid"), Platform.PAPER))
                 .startsWith("port 25565 is held by PID " + Long.MAX_VALUE + " (unknown)")
                 .endsWith("not an MSC server: stop it yourself or set server-port");
+    }
+
+    @Test
+    void minestomPointsToTheEnvironmentVariableAndMainClass() {
+        assertThat(PortOwner.line(25565, Long.MAX_VALUE, Path.of("no", ".msc", "server.pid"), Platform.MINESTOM))
+                .endsWith("stop it yourself, or set SERVER_PORT, or change the default "
+                        + "in the main class's getOrDefault(\"SERVER_PORT\", ...)");
     }
 }
