@@ -180,9 +180,20 @@ public final class Builder {
         // One kind of block, or nothing left unchanged: the extra numbers say nothing new.
         return "edit " + id + ": " + changed + " blocks changed"
                 + (changed == canvas.placed() ? "" : " (" + canvas.placed() + " placed)") + ", region "
-                + Coords.show(used) + (canvas.counts().size() > 1 ? "\n" + counts : "") + ran
-                + (backup.isEmpty() ? "" : "\n" + backup) + drops
+                + Coords.show(used) + (canvas.counts().size() > 1 ? "\n" + counts : "")
+                + landLines(steps) + ran + (backup.isEmpty() ? "" : "\n" + backup) + drops
                 + (world.reviews().count().isEmpty() ? "" : "\n" + world.reviews().count());
+    }
+
+    /** One measured line per terrain step: where its land's top ended up (the box's top is not the land's top). */
+    private static String landLines(List<Step> steps) {
+        StringBuilder out = new StringBuilder();
+        for (Step s : steps) {
+            if (s instanceof Step.Terrain t) {
+                out.append('\n').append(t.summary());
+            }
+        }
+        return out.toString();
     }
 
     /** One line per reshaping step that removed or moved fittings, each ending with how to limit it. */
