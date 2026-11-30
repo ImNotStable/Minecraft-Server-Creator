@@ -222,7 +222,7 @@ public final class WorldTools {
                     return builds.isEmpty() ? summary : summary + "\n" + builds;
                 });
         registry.add("world_entities", "List entities in a region: type, name, position, health, tags. Loaded chunks only, except on Minestom.",
-                Schema.of().req("region", "string", REGION).opt("type", "string", "Only this type, such as zombie")
+                Schema.of().req("region", "string", REGION).opt("type", "string", "Only this type, e.g. zombie")
                         .range("limit", 1, Ops.EntitiesResult.MAX_ENTITIES, "Default 50").opt("ids", "boolean", "Add UUIDs")
                         .opt("world", "string", WORLD),
                 args -> world.entities(Coords.region(world.world(args.str("world", null)), args.str("region")),

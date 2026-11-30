@@ -112,7 +112,7 @@ public final class LifecycleTools {
                 Schema.of(), run::detach);
         registry.add("dev_cycle",
                 "Build, deploy, restart and replay. Tests run during restart. An unchanged jar skips restart.",
-                Schema.of().opt("project", "string", "Project folder in the workspace. Default: the workspace")
+                Schema.of().opt("project", "string", "Project folder. Default: the workspace")
                         .opt("restart", "boolean", "Default true. false still deploys")
                         .opt("playtests", "boolean", "Replay saved playtests. Default true")
                         .maxChars(),

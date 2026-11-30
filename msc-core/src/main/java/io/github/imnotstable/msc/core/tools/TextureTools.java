@@ -57,7 +57,7 @@ public final class TextureTools {
         registry.add("texture",
                 "Add a texture to the workspace's resource pack, no server needed. "
                         + "animate animates it; with only name and animate, the texture already there.",
-                Schema.of().req("name", "string", "Texture name such as item/ruby or myplugin:block/ruby_ore, or a .png path for a file outside the pack")
+                Schema.of().req("name", "string", "Such as item/ruby or myplugin:block/ruby_ore, or a .png path for a file outside the pack")
                         .opt("palette", "strings", "Draw: symbol=#rrggbb or #rrggbbaa entries; \".\" is transparent")
                         .opt("rows", "strings", "Draw: pixel rows, top first, all the same length (16 is standard)")
                         .opt("copy", "string", "Recolor: the pack texture to copy, onto shades of color")
@@ -70,7 +70,7 @@ public final class TextureTools {
                 textures(args -> texture(args, pack, source, config, reviews)));
         registry.add("texture_view",
                 "Show a pack texture as a palette and pixel rows, the format texture draws. Animations show frame 1.",
-                Schema.of().req("name", "string", "Texture name such as item/ruby")
+                Schema.of().req("name", "string", "Such as item/ruby")
                         .maxChars(),
                 textures(args -> {
                     int maxChars = Budget.of(args);
@@ -83,7 +83,7 @@ public final class TextureTools {
                 }));
         registry.add("model_create",
                 "Write a block or item model from pack textures.",
-                Schema.of().req("name", "string", "Model name such as block/ruby_log")
+                Schema.of().req("name", "string", "Such as block/ruby_log")
                         .req("kind", "string", "cube_all, cube_column, cube_bottom_top, orientable, cross, item or handheld")
                         .req("textures", "strings", "slot=texture, for example side=block/ruby_log; one bare name fills every slot")
                         .opt("item", "boolean", "Also write an item definition. Default true"),
@@ -119,7 +119,7 @@ public final class TextureTools {
                         + "check=true: only list problems.",
                 Schema.of().opt("check", "boolean", "Only check, do not build")
                         .range("limit", 0, Integer.MAX_VALUE, "Problems to list. Default 30 with check, 5 on a build")
-                        .opt("description", "string", "Pack description, up to two lines")
+                        .opt("description", "string", "Up to two lines")
                         .opt("file", "string", "Also save the zip here, such as ruby-pack.zip")
                         .opt("apply", "boolean", "Send to the running server. Default true")
                         .opt("required", "boolean", "Kick players who decline"),
