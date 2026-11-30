@@ -220,7 +220,7 @@ public final class Builder {
         return "edit " + id + ": " + changed + " blocks changed"
                 + (changed == canvas.placed() ? "" : " (" + canvas.placed() + " placed)") + ", region "
                 + Coords.show(used) + (canvas.counts().size() > 1 ? "\n" + counts : "")
-                + landLines(steps) + emptySteps + fittings(canvas) + ran + (backup.isEmpty() ? "" : "\n" + backup) + drops
+                + landLines(steps) + emptySteps + fittings(canvas, id) + ran + (backup.isEmpty() ? "" : "\n" + backup) + drops
                 + (world.reviews().count().isEmpty() ? "" : "\n" + world.reviews().count());
     }
 
@@ -241,11 +241,11 @@ public final class Builder {
     }
 
     /** One line per reshaping step that removed or moved fittings, each ending with how to limit it. */
-    private static String fittings(Canvas canvas) {
+    private static String fittings(Canvas canvas, String id) {
         StringBuilder out = new StringBuilder();
         for (String line : canvas.notes()) {
             out.append('\n').append(line)
-                    .append(". Limit it with replace=<the materials to age>; use build_undo to undo the edit.");
+                    .append(". Limit it with replace=<the materials to age>; build_undo edit=").append(id).append(" undoes it.");
         }
         return out.toString();
     }

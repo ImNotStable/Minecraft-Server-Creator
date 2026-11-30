@@ -188,7 +188,8 @@ class BuildToolsTest {
                 set 10,64,0 stone
                 """);
         assertThat(out).contains("\nstep 4 fill placed nothing: replace= matched no block in its box"
-                + "\nstep 3 weather: removed ", ". Limit it with replace=<the materials to age>");
+                + "\nstep 3 weather: removed ", ". Limit it with replace=<the materials to age>; build_undo edit="
+                + out.substring(5, out.indexOf(':')) + " undoes it.");
     }
 
     @Test
