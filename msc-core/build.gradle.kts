@@ -231,7 +231,8 @@ val repoCheckClasses = listOf("io.github.imnotstable.msc.core.DocumentedCommands
     "io.github.imnotstable.msc.core.ServerPropertiesAccessTest", "io.github.imnotstable.msc.core.DecisionsIndexTest",
     "io.github.imnotstable.msc.core.DocumentedResultLinesTest", "io.github.imnotstable.msc.core.FromScratchTest",
     "io.github.imnotstable.msc.core.LicenseNoticesTest", "io.github.imnotstable.msc.core.NoPersonalNameTest",
-    "io.github.imnotstable.msc.core.PluginPinsTest", "io.github.imnotstable.msc.core.GuideNamesTest")
+    "io.github.imnotstable.msc.core.PluginPinsTest", "io.github.imnotstable.msc.core.GuideNamesTest",
+    "io.github.imnotstable.msc.core.RegexLiteralTest")
 val repoChecks = tasks.register<Test>("repoChecks") {
     description = "Runs the tests that scan the whole repository (documented commands, test-source reads, EULA writers, " +
         "server.properties access, ADR index, the from-scratch rule, the Operator name guard, settings plugin pins)."
@@ -266,6 +267,11 @@ repoInputs.on(repoChecks).set("eulaWriters", rootProject.fileTree(rootDir) {
 repoInputs.on(repoChecks).set("productionSources", rootProject.fileTree(rootDir) {
     include("msc-*/src/main/**/*.java", "msc-*/src/main/**/*.kt")
     exclude("**/build/**", "msc-templates/src/main/templates/**")
+})
+// RegexLiteralTest: every module's Java sources, tests included, checked for single-backslash b or s in regex literals.
+repoInputs.on(repoChecks).set("javaSources", rootProject.fileTree(rootDir) {
+    include("msc-*/src/**/*.java")
+    exclude("**/build/**")
 })
 // DecisionsIndexTest: the Decisions table and every ADR, checked that each ADR has a row or mention in decisions.md (#411).
 repoInputs.on(repoChecks).set("decisions", rootProject.fileTree(rootDir) {
