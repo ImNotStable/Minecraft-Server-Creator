@@ -111,7 +111,7 @@ public final class LifecycleTools {
                         + "The next session's server_start, dev_cycle or server_stop stops them.",
                 Schema.of(), run::detach);
         registry.add("dev_cycle",
-                "Build, deploy, restart and replay. An unchanged jar skips restart.",
+                "Build, deploy, restart and replay. Tests run during restart. An unchanged jar skips restart.",
                 Schema.of().opt("project", "string", "Project folder in the workspace. Default: the workspace")
                         .opt("restart", "boolean", "Default true. false still deploys")
                         .opt("playtests", "boolean", "Replay saved playtests. Default true")
