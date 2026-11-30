@@ -109,16 +109,17 @@ class BuildLedgerTest {
         BuildLedger ledger = ledger();
         assertThat(ledger.plan("""
                 A river hamlet on the east bank.
-                - smithy: by the ford, 2 storeys, minecraft:spruce_planks with cobbled_deepslate, gable roof
+                - smithy: by the ford, spruce_planks, dark_oak, stone_bricks, cobbled_deepslate and moss_block
                 - inn: on the rise, L-shaped, stone_bricks, hip roof""")).endsWith("2 builds named (smithy, inn); "
                 + "review each with world_summary review=true name=<its name>");
         Region smithy = box(0, 0, 0, 4, 4, 4);
-        assertThat(ledger.reviewed(smithy, PASS, grid(smithy, "minecraft:spruce_planks", "minecraft:oak_log"),
-                "Smithy", null)).isEqualTo("""
+        BlockGrid blocks = grid(smithy, "minecraft:spruce_planks", "minecraft:dark_oak_planks",
+                "minecraft:stone_brick_slab", "minecraft:moss_carpet");
+        assertThat(ledger.reviewed(smithy, PASS, blocks, "Smithy", null)).isEqualTo("""
 
                 ledger: b1 Smithy
-                plan: by the ford, 2 storeys, minecraft:spruce_planks with cobbled_deepslate, gable roof
-                plan names cobbled_deepslate; none here""");
+                plan: by the ford, spruce_planks, dark_oak, stone_bricks, cobbled_deepslate and moss_block
+                plan names cobbled_deepslate, moss_block; none here""");
         assertThat(ledger.list()).startsWith("plan:\nA river hamlet").endsWith("planned, never reviewed: inn");
         // A new plan keeps the builds.
         ledger.plan("smithy: by the ford");
