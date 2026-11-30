@@ -345,8 +345,7 @@ public final class TestPlayer implements Bot {
         try {
             TurnReport report = runTurn(lines, world, onResult, serverAge, 1);
             String time = report.timing().line("", !lines.isEmpty());
-            return report.text() + report.status().line() + (time.isEmpty() ? "" : "
-" + time);
+            return report.text() + report.status().line() + (time.isEmpty() ? "" : "\n" + time);
         } finally {
             endScript();
         }
