@@ -53,4 +53,35 @@ class NothingPlacedNoteTest {
                 .startsWith("step 2 decorate placed nothing: replace= matched no block in its box, or no top surface")
                 .contains("raise the box top");
     }
+
+    @Test
+    void decorateOnEdgeWithNoRoomSaysRoomsOnly() throws Exception {
+        assertThat(notes("""
+                fill 0,0,0 9,0,9 stone_bricks
+                decorate 0,0,0 9,0,9 lantern[hanging=false] on=edge
+                """)).singleElement().asString().contains("no indoor floor beside a wall in its box (edge and corner");
+    }
+
+    @Test
+    void outlineOnOneLayerBoxPointsAtWalls() throws Exception {
+        assertThat(notes("fill 0,0,0 9,0,9 stone_bricks outline")).containsExactly(
+                "step 1: outline on a box 1 block high is the whole layer; walls gives the ring");
+        assertThat(notes("fill 0,0,0 0,5,9 stone_bricks outline")).containsExactly(
+                "step 1: outline on a box 1 block wide is the whole box; outline needs a box at least 3 thick on each side");
+    }
+
+    @Test
+    void clumpWithOneBlockPointsAtMixesOnlyWithReplace() throws Exception {
+        assertThat(notes("fill 0,0,0 3,3,3 stone clump=3")).isEmpty();
+        assertThat(notes("fill 0,0,0 3,3,3 stone clump=3 replace=air")).singleElement().asString()
+                .startsWith("step 1: clump= arranges a mix; with one block every match is replaced");
+    }
+
+    @Test
+    void fillNotesAreStepNotesNotDetailBlocks() throws Exception {
+        List<Step> parsed = new BuildScript("world", null).parse("fill 0,0,0 9,0,9 stone_bricks outline");
+        Canvas canvas = Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, NothingPlacedNoteTest::world);
+        assertThat(canvas.notes()).isEmpty();
+        assertThat(canvas.emptySteps()).hasSize(1);
+    }
 }
