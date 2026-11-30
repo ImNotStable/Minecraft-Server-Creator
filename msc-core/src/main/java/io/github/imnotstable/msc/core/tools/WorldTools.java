@@ -141,7 +141,7 @@ public final class WorldTools {
                     String saved = steps.optional(SAVE_RENDER, () -> file[0] = saveRender(dir, r.png()));
                     String pruned = file[0] == null ? "" : steps.optional(PRUNE_RENDERS,
                             () -> pruneRenders(dir, file[0], KEPT_RENDERS));
-                    return new Tool.Output(r.caption() + (file[0] == null ? "" : "\nsaved: " + file[0]) + saved + pruned,
+                    return new Tool.Output(r.caption() + (file[0] == null ? "" : "\nsaved: " + config.workspace().relativize(file[0]).toString().replace('\\', '/')) + saved + pruned,
                             r.png(), r.estimatedTokens());
                 });
         registry.addImage("world_tour",

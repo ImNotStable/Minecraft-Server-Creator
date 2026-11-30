@@ -56,7 +56,9 @@ class WorldToolsTest {
                     .contains("\nMarkers, numbered (green dot = creature): 1 cow at 1.5,64,1.5. Behind blocks (hollow or faded): 1.\n");
             assertThat(r.ok("world_render", "region", "0,62,0 5,67,5", "view", "top", "size", 64, "entities", false))
                     .doesNotContain("Markers");
-            Path saved = Path.of(result.text().substring(result.text().indexOf("saved: ") + 7));
+            Path saved = ws.resolve(result.text().substring(result.text().indexOf("saved: ") + 7).lines().findFirst().orElseThrow());
+            assertThat(result.text()).contains("
+saved: .msc/renders/");
             assertThat(saved).hasBinaryContent(result.images().getFirst()).startsWith(ws.resolve(".msc/renders"));
             assertThat(Files.readString(ws.resolve("calls.jsonl"))).containsPattern("\"tool\":\"world_render\".*\"imageTokens\":\\d+");
         }
