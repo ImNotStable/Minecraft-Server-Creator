@@ -114,7 +114,7 @@ public final class TextureReview {
     /** Share of opaque pixels whose colour differs from every neighbour inside the texture. */
     static double speckle(Texture t, int opaque) {
         int lone = 0;
-        int[][] steps = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        int[][] ortho = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         for (int y = 0; y < t.height(); y++) {
             for (int x = 0; x < t.width(); x++) {
                 int c = t.get(x, y);
@@ -122,13 +122,38 @@ public final class TextureReview {
                     continue;
                 }
                 boolean like = false;
-                for (int[] s : steps) {
+                for (int[] s : ortho) {
                     like |= t.inside(x + s[0], y + s[1]) && t.get(x + s[0], y + s[1]) == c;
                 }
-                lone += like ? 0 : 1;
+                if (!like && !diagonalStroke(t, x, y, c)) {
+                    lone++;
+                }
             }
         }
         return (double) lone / opaque;
+    }
+
+    private static boolean diagonalStroke(Texture t, int x, int y, int c) {
+        // Runs along the (1, 1) axis
+        int run1 = 1 + countRun(t, x, y, 1, 1, c) + countRun(t, x, y, -1, -1, c);
+        if (run1 >= 3) {
+            return true;
+        }
+        // Runs along the (1, -1) axis
+        int run2 = 1 + countRun(t, x, y, 1, -1, c) + countRun(t, x, y, -1, 1, c);
+        return run2 >= 3;
+    }
+
+    private static int countRun(Texture t, int x, int y, int dx, int dy, int c) {
+        int count = 0;
+        int nx = x + dx;
+        int ny = y + dy;
+        while (t.inside(nx, ny) && t.get(nx, ny) == c) {
+            count++;
+            nx += dx;
+            ny += dy;
+        }
+        return count;
     }
 
     /** Brightness spread of the opaque pixels, 5th to 95th percentile. */
