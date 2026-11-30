@@ -50,6 +50,8 @@ PLAY IT
 - A game for several players: up to 8 bots stay joined; "Ann: walk 10,1,5" and "Bob: attack Ann" run in order, one bot at a time (nothing happens at once: a waiting bot stands frozen, so a PvP timing result may be the test, not your game), and join= adds bots.
 - Earn each objective as a player would. A tp straight into the finish proves nothing: the walk check still reports a region no walkable path reaches from spawn.
 - Use until, not wait, for anything on a timer: chat and title waits match cues received since that bot's previous until ended, or since the playtest began, so "until title Round 1" also counts a title that came during an earlier step. An earlier match reports the step and tick where the cue appeared. If no cue matches, the wait reports what the bot saw.
+- Fights: an attack lands at once; put wait 10 (about a sword's recharge) between swings so mobs move and hit back as they would against a player.
+- A bot in until does nothing else: in a fight, alternate attack and wait, and use until only once the fight is over (the cue still counts, since until matches cues heard since the previous until).
 - server_wait, not polling; world_entities shows mobs and items; server_command "tick sprint 600" skips waits (not on Minestom).
 
 KEEP IT PLAYED THROUGH
