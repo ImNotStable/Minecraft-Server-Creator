@@ -25,6 +25,31 @@ class AgentHubTest {
     }
 
     @Test
+    void aPlayerJoinWatchMatchesOnlyItsBotAndItsAgent() throws Exception {
+        try (AgentHub hub = new AgentHub(0, "t")) {
+            AgentClient.Session first = new FakeAgent().connect(hub.address(), hub.token());
+            var source = hub.require();
+            var seen = hub.watchPlayerJoin(source, "MscTester");
+            var other = hub.watchPlayerJoin(source, "OtherPlayer");
+            JsonObject player = new JsonObject();
+            player.addProperty("name", "MscTester");
+
+            AgentClient.Session second = new FakeAgent().connect(hub.address(), hub.token());
+            second.connection().sendEvent(Events.PLAYER_JOIN, player);
+            // The new agent's ready event is read after its join event on the same connection.
+            long readyBefore = hub.readyCount();
+            second.connection().sendEvent(Events.SERVER_READY, new JsonObject());
+            assertThat(hub.awaitReady(readyBefore, Duration.ofSeconds(5))).isTrue();
+            assertThat(seen.isDone()).isFalse();
+
+            first.connection().sendEvent(Events.PLAYER_JOIN, player);
+            seen.get(5, TimeUnit.SECONDS);
+            assertThat(other.isDone()).isFalse();
+            other.cancel(false);
+        }
+    }
+
+    @Test
     void aFixedPortThatIsLetGoSoonIsWaitedFor() throws Exception {
         // #721: the port a switch's old workspace, or an exiting core, is still letting go.
         ServerSocket holder = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());

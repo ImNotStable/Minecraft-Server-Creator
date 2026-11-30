@@ -17,6 +17,7 @@ import io.github.imnotstable.msc.core.world.Walk;
 import io.github.imnotstable.msc.core.world.WorldService;
 import io.github.imnotstable.msc.core.server.Platform;
 import io.github.imnotstable.msc.core.server.ProxyForwarding;
+import io.github.imnotstable.msc.core.server.ServerManager;
 import io.github.imnotstable.msc.process.ServerAddress;
 import io.github.imnotstable.msc.process.ServerPropertiesFile;
 import io.github.imnotstable.msc.protocol.op.Ops;
@@ -42,6 +43,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.StringJoiner;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -60,10 +63,13 @@ public final class PlayerTools implements AutoCloseable {
     /** An action line for one bot: "Ann: walk 10,1,5". */
     private static final Pattern FOR_BOT = Pattern.compile("([A-Za-z0-9_]{3,16}):\\s*(.*)");
     private static final Pattern WAIT = Pattern.compile("(?is)wait(?:[\\s,].*)?");
+    private static final Pattern LISTENING = Pattern.compile(
+            "(?:Starting Minecraft server on|Minestom listening on) ([^\\s]+):([0-9]{1,5})\\s*$");
     /** Test players joined at once (ADR 0142). */
     static final int MAX_BOTS = 8;
     private final CoreConfig config;
     private final AgentHub hub;
+    private final ServerManager server;
     private final WorldService worlds;
     private final WorldBackups backups;
     /**
@@ -80,9 +86,10 @@ public final class PlayerTools implements AutoCloseable {
             + "lets each run and dev_cycle say what a bot has reached (guide=game)";
     private final WorldRenderer renderer;
 
-    PlayerTools(CoreConfig config, AgentHub hub, WorldService worlds, WorldBackups backups) {
+    PlayerTools(CoreConfig config, AgentHub hub, ServerManager server, WorldService worlds, WorldBackups backups) {
         this.config = config;
         this.hub = hub;
+        this.server = server;
         this.worlds = worlds;
         this.backups = backups;
         this.renderer = WorldTools.renderer(config);
@@ -266,12 +273,13 @@ public final class PlayerTools implements AutoCloseable {
         StringBuilder out = new StringBuilder(backup.isEmpty() ? "" : backup + "\n");
         Map<String, Bot> playing = new LinkedHashMap<>();
         AtomicInteger stepNumber = new AtomicInteger();
+        Set<Integer> unconfirmedPorts = new LinkedHashSet<>();
         try {
             for (Map.Entry<String, String> b : bots.entrySet()) {
                 Bot bot = live.get(b.getKey());
                 boolean joinedThisCall = bot == null;
                 if (joinedThisCall) {
-                    bot = joining.join(b.getValue(), proxy, gamemode, out);
+                    bot = joining.join(b.getValue(), proxy, gamemode, out, unconfirmedPorts);
                     List<Integer> unnamed = script.unnamedLines();
                     if (b.getValue().equalsIgnoreCase(name) && !unnamed.isEmpty()
                             && join.stream().noneMatch(name::equalsIgnoreCase)) {
@@ -299,9 +307,14 @@ public final class PlayerTools implements AutoCloseable {
                 }
             }
             if (fresh) {
-                out.append(Platform.current(config) == Platform.MINESTOM ? freshMinestom(playing, gamemode)
-                        : fresh(playing, gamemode)).append('\n');
+                out.append(Platform.current(config) == Platform.MINESTOM ? freshMinestom(playing, gamemode, unconfirmedPorts)
+                        : fresh(playing, gamemode, unconfirmedPorts)).append('\n');
                 playing.values().forEach(bot -> bot.startScript(stepNumber, true));
+            }
+            for (int port : unconfirmedPorts) {
+                out.append("the server on port ").append(port)
+                        .append(" is not this project's dev server (its agent saw no join): ")
+                        .append("stop the other server or check the port\n");
             }
             Set<String> mates = live().values().stream().map(Bot::name).collect(java.util.stream.Collectors.toSet());
             playing.values().forEach(bot -> bot.fellows(mates));
@@ -569,7 +582,8 @@ public final class PlayerTools implements AutoCloseable {
      * at the world spawn the bot was sent, then rejoins it so the game's join handler (a kit, effects) runs again on
      * the clean player. Blocks the game changed stay the game's to reset.
      */
-    private String fresh(Map<String, Bot> playing, String gamemode) throws Exception {
+    private String fresh(Map<String, Bot> playing, String gamemode, Set<Integer> unconfirmedPorts)
+            throws Exception {
         String saved = worlds.objectives().spawn();
         List<String> where = new ArrayList<>();
         for (Map.Entry<String, Bot> b : playing.entrySet()) {
@@ -579,7 +593,7 @@ public final class PlayerTools implements AutoCloseable {
                 console(command);
             }
             drop(bot);
-            b.setValue(joining.join(bot.name(), false, gamemode, new StringBuilder()));
+            b.setValue(joining.join(bot.name(), false, gamemode, new StringBuilder(), unconfirmedPorts));
             String at = spawn == null ? "not moved: no spawn known" : "at " + (saved != null ? "spawn " : "world spawn ")
                     + spawn;
             if (!where.contains(at)) {
@@ -595,7 +609,8 @@ public final class PlayerTools implements AutoCloseable {
      * inventory, no effects, full health), so a rejoin is the reset. Then the agent's dev {@code tp} moves it to the
      * objectives' spawn line; that tp takes no world, so a spawn naming one leaves the bot where it joined.
      */
-    private String freshMinestom(Map<String, Bot> playing, String gamemode) throws Exception {
+    private String freshMinestom(Map<String, Bot> playing, String gamemode, Set<Integer> unconfirmedPorts)
+            throws Exception {
         String spawn = worlds.objectives().spawn();
         boolean move = spawn != null && !spawn.contains(" ");
         String where = spawn == null ? "not moved: no spawn known"
@@ -603,7 +618,7 @@ public final class PlayerTools implements AutoCloseable {
         for (Map.Entry<String, Bot> b : playing.entrySet()) {
             Bot bot = b.getValue();
             drop(bot);
-            b.setValue(joining.join(bot.name(), false, gamemode, new StringBuilder()));
+            b.setValue(joining.join(bot.name(), false, gamemode, new StringBuilder(), unconfirmedPorts));
             if (move) {
                 Ops.CommandResult tp = hub.call(Ops.SERVER_COMMAND,
                         new Ops.CommandParams("tp " + bot.name() + " " + spawn.replace(',', ' ')));
@@ -637,10 +652,18 @@ public final class PlayerTools implements AutoCloseable {
 
     /** Joins a bot and writes its join message without a line break. Tests can join without a game server. */
     interface Joining {
-        Bot join(String name, boolean proxy, String gamemode, StringBuilder out) throws Exception;
+        Bot join(String name, boolean proxy, String gamemode, StringBuilder out, Set<Integer> unconfirmedPorts)
+                throws Exception;
     }
 
     Joining joining = this::join;
+
+    @FunctionalInterface
+    interface GameConnection {
+        Bot connectToGame(String name, boolean proxy, ServerAddress address) throws Exception;
+    }
+
+    GameConnection gameConnection = this::connectToGame;
 
     /** Consecutive action lines for one bot. */
     record Turn(String bot, List<String> lines) {
@@ -712,27 +735,35 @@ public final class PlayerTools implements AutoCloseable {
     }
 
     /** Joins {@code name}, makes it op and sets its game mode; says so in {@code out}. */
-    private Bot join(String name, boolean proxy, String gamemode, StringBuilder out) throws Exception {
+    private Bot join(String name, boolean proxy, String gamemode, StringBuilder out, Set<Integer> unconfirmedPorts)
+            throws Exception {
         // Bots pings the server and picks the client for its version, or says which versions it speaks.
         ServerAddress address = proxy ? new ServerAddress("127.0.0.1",
                 ProxyForwarding.listenPort(config.serverDir(), Platform.current(config))) : address();
+        var agent = proxy || unconfirmedPorts.contains(address.port()) ? null : hub.current();
+        var seen = agent == null ? null : hub.watchPlayerJoin(agent, name);
         Bot bot;
         try {
-            bot = adopt(proxy ? Bots.join(name, address.host(), address.port(), region -> {
-                throw new IllegalStateException("the proxy has no world");
-            }, null, null, Duration.ofSeconds(20), config.installDir() == null ? null
-                    : config.installDir().resolve("bot")) : Bots.join(name, address.host(), address.port(),
-                    region -> hub.call(Ops.WORLD_READ, new Ops.ReadParams(region, false)).grid(), this::route,
-                    (who, at) -> worldOf(hub.call(Ops.SERVER_INFO, new Ops.Empty()).worlds(), who, at,
-                            region -> hub.call(Ops.WORLD_ENTITIES, new Ops.EntitiesParams(region, PLAYER, 0))
-                                    .entities()),
-                    Duration.ofSeconds(20), config.installDir() == null ? null : config.installDir().resolve("bot")));
+            bot = adopt(gameConnection.connectToGame(name, proxy, address));
+            if (seen != null) {
+                try {
+                    seen.get(5, TimeUnit.SECONDS);
+                } catch (TimeoutException e) {
+                    if (hub.current() == agent) {
+                        unconfirmedPorts.add(address.port());
+                    }
+                }
+            }
         } catch (IllegalStateException e) {
             throw new ToolException(e.getMessage() + (e.getMessage().contains("not_whitelisted")
                     // whitelist add can't help: offline mode stores the lowercased name's UUID.
                     ? ". The whitelist is on: server_command \"whitelist off\", and set white-list=false"
                             + " in " + ServerPropertiesFile.NAME + " so it stays off"
                     : ""));
+        } finally {
+            if (seen != null) {
+                seen.cancel(false);
+            }
         }
         // A dev-server test player: op so commands and tp work, in the mode real players will have.
         // Minestom has only the commands the server registered, so these may not exist there.
@@ -743,6 +774,21 @@ public final class PlayerTools implements AutoCloseable {
                 .append(op ? ", op" : proxy ? ", through the proxy; not op: server_command \"@<backend> op "
                         + name + "\"" : ", not op: the server has no op command").append(')');
         return bot;
+    }
+
+    private Bot connectToGame(String name, boolean proxy, ServerAddress address) throws Exception {
+        Path protocols = config.installDir() == null ? null : config.installDir().resolve("bot");
+        Duration timeout = Duration.ofSeconds(20);
+        if (proxy) {
+            return Bots.join(name, address.host(), address.port(), region -> {
+                throw new IllegalStateException("the proxy has no world");
+            }, null, null, timeout, protocols);
+        }
+        return Bots.join(name, address.host(), address.port(),
+                region -> hub.call(Ops.WORLD_READ, new Ops.ReadParams(region, false)).grid(), this::route,
+                (who, at) -> worldOf(hub.call(Ops.SERVER_INFO, new Ops.Empty()).worlds(), who, at,
+                        region -> hub.call(Ops.WORLD_ENTITIES, new Ops.EntitiesParams(region, PLAYER, 0)).entities()),
+                timeout, protocols);
     }
 
     /** The server's world age in ticks, or -1 when the agent is older or cannot say. */
@@ -955,10 +1001,21 @@ public final class PlayerTools implements AutoCloseable {
     }
 
     /**
-     * Where the dev server takes players: server-ip and server-port from its server.properties, read as the server
-     * reads them and as server_stop's RCON reads them ({@link ServerAddress}).
+     * Where the dev server takes players: its current launch announcement, or server-ip and server-port from
+     * server.properties when it did not announce an address ({@link ServerAddress}).
      */
     private ServerAddress address() throws ToolException {
+        for (String line : server.runningServerLog().reversed()) {
+            Matcher match = LISTENING.matcher(line);
+            if (match.find()) {
+                String host = match.group(1);
+                ServerAddress announced = ServerAddress.game(Map.of("server-ip", host.equals("*") ? "" : host,
+                        ServerAddress.GAME_PORT_KEY, match.group(2)));
+                if (announced != null) {
+                    return announced;
+                }
+            }
+        }
         Map<String, String> p;
         try {
             p = ServerPropertiesFile.read(config.serverDir().resolve(ServerPropertiesFile.NAME));
