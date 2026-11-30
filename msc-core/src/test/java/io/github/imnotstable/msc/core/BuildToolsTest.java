@@ -3,6 +3,7 @@ package io.github.imnotstable.msc.core;
 import org.junit.jupiter.api.Timeout;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.imnotstable.msc.core.building.BuildScript;
 import io.github.imnotstable.msc.protocol.op.Ops;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
 import java.nio.file.Files;
@@ -183,6 +184,66 @@ class BuildToolsTest {
                 .endsWith("fill does not take slope= (paint and river take it)");
         assertThat(h.error("build_batch", "steps", "fill 0,64,0 1,64,1 stone chancee=15"))
                 .endsWith("fill does not take chancee=");
+    }
+
+    /** A minimal valid step per verb; %s is where the option under test goes. */
+    private static final Map<String, String> MINIMAL_STEPS = Map.ofEntries(
+            Map.entry("fill", "fill 0,64,0 1,64,1 stone %s"),
+            Map.entry("cylinder", "cylinder 0,64,0 r=2 h=2 stone %s"),
+            Map.entry("ring", "ring 0,64,0 r=2 stone %s"),
+            Map.entry("disc", "disc 0,64,0 r=2 stone %s"),
+            Map.entry("sphere", "sphere 0,64,0 r=2 stone %s"),
+            Map.entry("dome", "dome 0,64,0 r=2 stone %s"),
+            Map.entry("line", "line 0,64,0 5,64,0 stone %s"),
+            Map.entry("helix", "helix 0,64,0 r=2 h=4 stone %s"),
+            Map.entry("bands", "bands 0,64,0 30=stone %s"),
+            Map.entry("terrain", "terrain 0,64,0 8,64,8 stone %s"),
+            Map.entry("path", "path 0,64,0 8,64,0 stone %s"),
+            Map.entry("scatter", "scatter 0,64,0 8,64,8 stone %s"),
+            Map.entry("trim", "trim 0,64,0 8,64,8 stone at=top %s"),
+            Map.entry("decorate", "decorate 0,64,0 8,64,8 stone %s"),
+            Map.entry("flora", "flora 0,64,0 8,64,8 grass_block %s"),
+            Map.entry("smooth", "smooth 0,64,0 4,64,4 %s"),
+            Map.entry("erode", "erode 0,64,0 4,64,4 %s"),
+            Map.entry("blend", "blend 0,64,0 4,64,4 %s"),
+            Map.entry("paint", "paint 0,64,0 4,64,4 stone %s"),
+            Map.entry("river", "river 0,20,10 60,8,10 %s"),
+            Map.entry("tunnel", "tunnel 0,64,0 8,64,0 %s"),
+            Map.entry("cave", "cave 0,0,0 40,40,40 %s"),
+            Map.entry("sign", "sign 0,1,0 oak_sign[rotation=0] %s"),
+            Map.entry("banner", "banner 0,1,0 white_banner[rotation=0] %s"),
+            Map.entry("head", "head 0,1,0 player_head[rotation=0] %s"),
+            Map.entry("book", "book 0,1,0 lectern[facing=north,has_book=true] %s"),
+            Map.entry("container", "container 0,1,0 chest[facing=north] %s"),
+            Map.entry("entity", "entity 0,65,0 cow %s"),
+            Map.entry("frame", "frame 0,1,0 item=stone facing=north %s"),
+            Map.entry("stand", "stand 0,1,0 %s"),
+            Map.entry("biome", "biome 0,0,0 63,31,31 plains %s"),
+            Map.entry("light", "light 0,1,0 4,4,4 %s"),
+            Map.entry("image", "image 0,1,0 file=flag.png w=4 %s"),
+            Map.entry("weather", "weather 0,64,0 8,64,8 %s"),
+            Map.entry("structure", "structure 0,64,0 %s
+legend: #=stone
+y=0
+#
+end"),
+            Map.entry("copy", "copy 0,64,0 1,64,0 to=5,64,5 %s"));
+
+    /** The hint table must not promise an option its step refuses (a wrong hint costs a second refusal). */
+    @Test
+    void everyListedStepOptionIsAcceptedByItsStep() {
+        for (Map.Entry<String, List<String>> e : BuildScript.stepOptions()) {
+            String template = MINIMAL_STEPS.get(e.getKey());
+            assertThat(template).as("minimal step for " + e.getKey()).isNotNull();
+            assertThat(h.call("build_batch", "steps", template.formatted("zzz=1")).text())
+                    .as(e.getKey() + " minimal step reaches the option check")
+                    .contains(e.getKey() + " does not take zzz=");
+            for (String key : e.getValue()) {
+                assertThat(h.call("build_batch", "steps", template.formatted(key + "=1")).text())
+                        .as(e.getKey() + " takes " + key + "=")
+                        .doesNotContain(e.getKey() + " does not take " + key + "=");
+            }
+        }
     }
 
     @Test

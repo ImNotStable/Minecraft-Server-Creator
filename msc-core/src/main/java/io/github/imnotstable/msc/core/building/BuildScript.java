@@ -109,13 +109,19 @@ public final class BuildScript {
             entry("container", List.of("items", "loot")),
             entry("entity", List.of("data", "still", "yaw", "count")),
             entry("frame", List.of("item", "facing", "fixed", "invisible", "turn", "glow", "data")),
-            entry("stand", List.of("head", "chest", "legs", "feet", "mainhand", "offhand", "arms", "small", "base", "yaw")),
+            entry("stand", List.of("head", "chest", "legs", "feet", "mainhand", "offhand", "arms", "small", "base", "yaw",
+                    "data", "invisible")),
             entry("biome", List.of("only")),
             entry("light", List.of("on", "level", "clump", "grade")),
             entry("image", List.of("file", "plane", "palette", "w", "h", "dither")),
             entry("weather", List.of("swap", "amount", "break", "chip", "clump", "grade")),
             entry("structure", List.of("file", "rotate", "face", "anchor", "air")),
             entry("copy", List.of("to", "rotate", "face", "anchor", "air")));
+
+    /** The step options the hint table lists per verb; a test checks each against its parse case. */
+    public static List<Map.Entry<String, List<String>>> stepOptions() {
+        return STEP_OPTIONS;
+    }
 
     /** Where structures come from: files in the workspace and the world itself. */
     public interface StructureFiles {
