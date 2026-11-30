@@ -39,7 +39,7 @@ class GuidesTest {
         for (String topic : new String[] {"build", "textures", "pack", "ux", "atmosphere", "game"}) {
             // ADR 0081: every page fits a result's cap, ends by naming the next, and together they hold the whole guide.
             StringBuilder all = new StringBuilder(h.ok("msc_status", "guide", topic));
-            for (int page = 2; all.toString().endsWith(" page=" + page + "]"); page++) {
+            for (int page = 2; all.toString().contains(" page=" + page + " (has "); page++) {
                 all.setLength(all.lastIndexOf("\n\n[page "));
                 String next = h.ok("msc_status", "guide", topic, "page", page);
                 assertThat(next).hasSizeLessThanOrEqualTo(io.github.imnotstable.msc.core.tool.Budget.DEFAULT_CHARS)
@@ -56,6 +56,20 @@ class GuidesTest {
             }
         }
         assertThat(h.error("msc_status", "guide", "music")).contains("guide is one of build, textures, pack, ux, atmosphere, game, not \"music\"");
+    }
+
+    @Test
+    void pageFooterListsExactlyTheNextPagesSectionsAndTheLastHasNone() {
+        String p1 = h.ok("msc_status", "guide", "build");
+        java.util.regex.Matcher m = Pattern.compile("page=2 \(has ([^)]*)\), or section=<name> for one\]$").matcher(p1);
+        assertThat(m.find()).as(p1.substring(p1.length() - 200)).isTrue();
+        String p2 = h.ok("msc_status", "guide", "build", "page", 2);
+        java.util.List<String> names = java.util.List.of(m.group(1).split(", "));
+        assertThat(p2).startsWith(names.get(0));
+        for (String n : names) {
+            assertThat(h.ok("msc_status", "guide", "build", "section", n)).startsWith(n).isSubstringOf(p2);
+        }
+        assertThat(p2).doesNotContain("[page ");
     }
 
     @Test
