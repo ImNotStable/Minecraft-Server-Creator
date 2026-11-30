@@ -45,6 +45,7 @@ public final class Structures {
      * or on the tick thread can prevent that tick. The future completes after every covered chunk holds its blocks.
      * Placing does not keep the chunks loaded: tick code that reaches one nobody holds throws
      * {@code NullPointerException: Unloaded chunk}, so load the chunks it uses first.
+     * An unloaded chunk comes back as generated: placed blocks are lost.
      */
     public static CompletableFuture<Void> place(Instance instance, Path file, Point origin) throws IOException {
         Schem s = read(file);
