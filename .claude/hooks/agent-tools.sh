@@ -12,7 +12,11 @@ set -uo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 graphify_version=0.9.120
-export PATH="$HOME/.local/bin:$PATH"
+if [ -x "$HOME/.venvs/graphify/bin/graphify" ]; then
+  export PATH="$HOME/.venvs/graphify/bin:$HOME/.local/bin:$PATH"
+else
+  export PATH="$HOME/.local/bin:$PATH"
+fi
 
 # 1. graphify, the AST-only code graph (no API key). PyPI package "graphifyy".
 if ! graphify --version 2>/dev/null | grep -q "$graphify_version"; then
@@ -21,6 +25,8 @@ if ! graphify --version 2>/dev/null | grep -q "$graphify_version"; then
       uv tool uninstall graphifyy >/dev/null 2>&1 || true
     fi
     uv tool install --quiet --force "graphifyy==$graphify_version" || echo "agent-tools: graphify install failed" >&2
+  elif [ -x "$HOME/.venvs/graphify/bin/graphify" ]; then
+    "$HOME/.venvs/graphify/bin/pip" install --quiet "graphifyy==$graphify_version" || echo "agent-tools: graphify install failed" >&2
   elif command -v graphify >/dev/null && ! graphify --version >/dev/null 2>&1; then
     echo "agent-tools: graphify needs uv (pip --user mixes Python installs)" >&2
   else
