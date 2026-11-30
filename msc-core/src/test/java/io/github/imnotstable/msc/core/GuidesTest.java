@@ -110,7 +110,8 @@ class GuidesTest {
             assertThat(h.ok("msc_status", "guide", "game", "section", s)).startsWith(s);
         }
         assertThat(h.ok("msc_status", "guide", "game", "section", "PLAY IT"))
-                .contains("sword's full recharge; on Minestom only if your game adds a cooldown");
+                .contains("sword's full recharge; on Minestom only if your game adds a cooldown")
+                .contains("The dev world is superflat, and in survival it spawns slimes and night mobs");
         assertThat(h.ok("msc_status", "guide", "game", "section", "RESET BEFORE EACH PLAYTHROUGH"))
                 .contains("scoreboard players reset MscTester");
     }
