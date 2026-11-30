@@ -33,6 +33,7 @@ public final class Canvas {
     /** Commands to run after the blocks are written (ADR 0082): entities, biomes, vanilla features. */
     private final List<String> commands = new ArrayList<>();
     private final List<String> notes = new ArrayList<>();
+    private final List<String> emptySteps = new ArrayList<>();
     /** The tag every entity this build summons carries, so build_undo can remove them. */
     private final String tag = "msc_" + Long.toString(java.util.concurrent.ThreadLocalRandom.current().nextLong() >>> 1, 36);
 
@@ -241,6 +242,14 @@ public final class Canvas {
 
     List<String> notes() {
         return List.copyOf(notes);
+    }
+
+    void noteEmptyStep(String line) {
+        emptySteps.add(line);
+    }
+
+    List<String> emptySteps() {
+        return List.copyOf(emptySteps);
     }
 
     public List<String> commands() {

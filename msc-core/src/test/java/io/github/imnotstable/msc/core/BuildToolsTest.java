@@ -146,6 +146,50 @@ class BuildToolsTest {
     }
 
     @Test
+    void dryRunReportsAnEmptyDecorateStepOnItsOwnLine() {
+        String out = h.ok("build_batch", "steps", """
+                fill 0,64,0 9,64,9 stone_bricks
+                decorate 0,64,0 9,64,9 lantern[hanging=false] on=top spacing=6
+                """, "dryRun", true);
+        assertThat(out.lines()).contains("step 2 decorate placed nothing: no top surface in its box "
+                + "(on=top needs the air above a block inside the box; raise the box top)");
+        assertThat(out).doesNotContain("would touch detail blocks");
+    }
+
+    @Test
+    void editReportsAnEmptyReplaceStepOnItsOwnLine() {
+        String out = h.ok("build_batch", "steps", """
+                fill 0,64,0 9,64,9 stone_bricks
+                fill 0,64,0 9,64,9 oak_planks replace=glass
+                """);
+        assertThat(out).startsWith("edit e1: 100 blocks changed").doesNotContain("Limit it with replace=");
+        assertThat(out.lines()).contains("step 2 fill placed nothing: replace= matched no block in its box");
+    }
+
+    @Test
+    void batchWithNoPlacementsStillNamesTheEmptyStep() {
+        String steps = "fill 0,64,0 9,64,9 oak_planks replace=glass";
+        for (boolean dryRun : List.of(true, false)) {
+            String out = h.ok("build_batch", "steps", steps, "dryRun", dryRun);
+            assertThat(out).startsWith("nothing to place:").endsWith(
+                    "\nstep 1 fill placed nothing: replace= matched no block in its box");
+        }
+    }
+
+    @Test
+    void editListsEmptyStepsBeforeFittingsWarnings() {
+        String out = h.ok("build_batch", "steps", """
+                fill 0,64,0 9,64,9 stone_bricks
+                fill 0,65,0 9,65,9 candle
+                weather 0,64,0 9,66,9 amount=0 break=100
+                fill 0,64,0 9,64,9 oak_planks replace=glass
+                set 10,64,0 stone
+                """);
+        assertThat(out).contains("\nstep 4 fill placed nothing: replace= matched no block in its box"
+                + "\nstep 3 weather: removed ", ". Limit it with replace=<the materials to age>");
+    }
+
+    @Test
     void errorsNameTheLine() {
         assertThat(h.error("build_batch", "steps", "fill 0,64,0 1,64,1 stone\ncylinder 0,64,0 h=3 stone"))
                 .isEqualTo("error: line 2 (cylinder 0,64,0 h=3 stone): cylinder needs r=N");

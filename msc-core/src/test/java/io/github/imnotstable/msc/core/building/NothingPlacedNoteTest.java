@@ -15,7 +15,7 @@ class NothingPlacedNoteTest {
 
     private static List<String> notes(String steps) throws Exception {
         List<Step> parsed = new BuildScript("world", null).parse(steps);
-        return Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, NothingPlacedNoteTest::world).notes();
+        return Builder.drawJoined(new Step.Group(parsed).bounds(), parsed, NothingPlacedNoteTest::world).emptySteps();
     }
 
     @Test
