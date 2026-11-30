@@ -132,11 +132,23 @@ public final class MetaTools {
                         .opt("objectives", "strings", "Game objectives player_test checks, \"name: check\" per line; "
                                 + "see guide=game"),
                 args -> {
-                    int ledgerAsks = (args.has("plan") ? 1 : 0) + (args.bool("builds", false) ? 1 : 0)
-                            + (args.has("objectives") ? 1 : 0) + (args.bool("source", false) ? 1 : 0);
-                    if (ledgerAsks > 0 && ledgerAsks + (args.has("guide") ? 1 : 0)
-                            + (args.bool("stats", false) ? 1 : 0) > 1) {
-                        throw new ToolException("give one of guide, plan, objectives, builds, source or stats");
+                    List<String> givenModes = new java.util.ArrayList<>();
+                    for (String mode : List.of("guide", "plan", "objectives")) {
+                        if (args.has(mode)) {
+                            givenModes.add(mode);
+                        }
+                    }
+                    for (String mode : List.of("builds", "source", "stats")) {
+                        if (args.bool(mode, false)) {
+                            givenModes.add(mode);
+                        }
+                    }
+                    if (givenModes.size() > 1) {
+                        String conflicting = givenModes.size() == 2
+                                ? givenModes.get(0) + " and " + givenModes.get(1)
+                                : String.join(", ", givenModes.subList(0, givenModes.size() - 1)) + " and " + givenModes.getLast();
+                        throw new ToolException(conflicting + " go in separate calls: msc_status takes one of "
+                                + "guide, plan, objectives, builds, source or stats per call");
                     }
                     if (args.bool("source", false)) {
                         // A list only (ADR 0133): it leaves dev_cycle's last review as it was (ADR 0149).
