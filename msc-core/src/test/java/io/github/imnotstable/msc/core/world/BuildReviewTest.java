@@ -16,7 +16,12 @@ class BuildReviewTest {
 
     /** The same box with its blocks alternating {@code a} and {@code b} like a checkerboard. */
     private static BlockGrid box(String a, String b) {
-        StringBuilder text = new StringBuilder("legend: g=grass_block #=" + a + " p=" + b + "\ny=0\n");
+        return box(a, b, "");
+    }
+
+    /** The box with a layer above its roof: grass, fern, poppy and candle tops scattered over the roof's cells. */
+    private static BlockGrid box(String a, String b, String tops) {
+        StringBuilder text = new StringBuilder("legend: G=short_grass F=fern P=poppy C=candle g=grass_block #=" + a + " p=" + b + "\ny=0\n");
         text.append("ggggggggggg\n".repeat(11));
         for (int y = 1; y <= 8; y++) {
             text.append("y=").append(y).append("\n...........\n");
@@ -26,6 +31,17 @@ class BuildReviewTest {
                 for (int x = 1; x <= 9; x++) {
                     boolean on = solid || x == 1 || x == 9;
                     row.append(!on ? '.' : (x + y + z) % 2 == 0 ? '#' : 'p');
+                }
+                text.append(row).append(".\n");
+            }
+            text.append("...........\n");
+        }
+        if (!tops.isEmpty()) {
+            text.append("y=9\n...........\n");
+            for (int z = 1; z <= 9; z++) {
+                StringBuilder row = new StringBuilder(".");
+                for (int x = 1; x <= 9; x++) {
+                    row.append((x * 3 + z * 5) % 4 == 0 ? tops.charAt((x + z) % tops.length()) : '.');
                 }
                 text.append(row).append(".\n");
             }
@@ -108,6 +124,15 @@ class BuildReviewTest {
                 .contains("speckled walls", "speckled roof:").contains("then review this region again\nguides: ");
         assertThat(ReviewFixtures.review(box("stone_bricks", "mossy_stone_bricks"))).contains("speckled faces 0%",
                 "speckled roof 0%").doesNotContain("speckled walls", "speckled roof:");
+    }
+
+    @Test
+    void plantsAndCandlesOnARoofAreLookedThroughButAClashingRoofStillFails() {
+        // The detail pass asks for them; they are not the roof's colour (shrine, review speckle 16% -> 37%).
+        assertThat(ReviewFixtures.review(box("deepslate_tiles", "deepslate_tiles", "GFPC")))
+                .contains("speckled roof 0%").doesNotContain("speckled roof:");
+        assertThat(ReviewFixtures.review(box("deepslate_bricks", "prismarine_bricks", "GFPC")))
+                .contains("speckled roof:");
     }
 
     @Test
