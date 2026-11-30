@@ -48,8 +48,8 @@ MOVEMENT
   pass.
 
 SKY, WEATHER AND TIME
-- A world's weather and time: server_command with the time and weather commands, and this version's game rules for
-  the day and weather cycles turned off to keep them (26.x renamed many rules; check a name with server_command
+- A world's weather and time: server_command with the time and weather commands, and the game rules advance_time and
+  advance_weather set to false to keep them (26.x renamed many rules; check any other name with server_command
   gamerule <name> before you rely on it). Pick them for the place: a lighthouse at dusk, a storm over a wreck.
 - Per region in one world: set each player's own time and weather as they enter (Paper: setPlayerTime, setPlayerWeather)
   and reset it as they leave.
@@ -58,6 +58,9 @@ SKY, WEATHER AND TIME
   write your own in a datapack (data/<ns>/worldgen/biome/<name>.json, restart to load it) after reading this game
   version's biome format in the game's own data: the server jar's data generator writes every vanilla biome file
   (java -DbundlerMainClass=net.minecraft.data.Main -jar server.jar --server, then generated/data/minecraft/worldgen/biome).
+  In this version a biome's sky, fog, particles, ambient sounds and music are `attributes` (minecraft:visual/sky_color,
+  visual/fog_color, visual/water_fog_color, visual/ambient_particles, audio/ambient_sounds, audio/background_music),
+  not `effects`: copy the shape from a generated vanilla file.
 
 CHECK
 - world_summary review=true: the atmosphere line and its "still" and "one light" fixes.
