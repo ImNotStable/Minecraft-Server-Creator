@@ -18,7 +18,7 @@ Minestom server for Minecraft {{minestomMcVersion}}, Java {{javaVersion}}, Gradl
 
 - `src/main/java/{{packagePath}}/{{name}}Server.java`: entry point (`main`).
 - `libs/msc-agent-minestom.jar`: Minecraft Server Creator's agent, started in `main`. Keep it; it stays idle unless Minecraft Server Creator started the server.
-- The world starts fresh on every restart. Restore builds saved with `structure_save` at startup with `Structures.place` at the saved region's min corner, and wait for placement only after `server.start` and off the tick thread.
+- The world starts fresh on every restart. Restore builds saved with `structure_save` at startup with `Structures.place` at the saved region's min corner, and wait for placement only after `server.start` and off the tick thread. A placed build stays only while its chunks stay loaded: tick code that touches a chunk nobody keeps loaded throws `NullPointerException: Unloaded chunk` (or reads air), so load the chunks you use (`instance.loadChunk`) or keep them loaded for as long as the game runs.
 - `gradle/libs.versions.toml`: dependency and plugin versions.
 - `libs/repo/`: msc-stdlib, an optional library already declared as a dependency. Look its API up with `api_search` (`libs/stdlib/API.md` lists it too: about 60k characters, so grep it for a type or method, never read it whole); call its Stdlib init method with the server process in main before using it.
 - `.msc/`: Minecraft Server Creator's cache. If its tools are available, use them to start the server and read logs.

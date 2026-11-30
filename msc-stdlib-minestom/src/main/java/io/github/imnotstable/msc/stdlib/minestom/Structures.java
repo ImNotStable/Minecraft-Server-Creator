@@ -42,7 +42,9 @@ public final class Structures {
     /**
      * Sets the schematic in {@code file} at its lowest corner {@code origin} once all covered chunks load.
      * After the blocks are set, an instance tick completes the future. Waiting for it before {@code server.start}
-     * or on the tick thread can prevent that tick.
+     * or on the tick thread can prevent that tick. The future completes after every covered chunk holds its blocks.
+     * Placing does not keep the chunks loaded: tick code that reaches one nobody holds throws
+     * {@code NullPointerException: Unloaded chunk}, so load the chunks it uses first.
      */
     public static CompletableFuture<Void> place(Instance instance, Path file, Point origin) throws IOException {
         Schem s = read(file);
