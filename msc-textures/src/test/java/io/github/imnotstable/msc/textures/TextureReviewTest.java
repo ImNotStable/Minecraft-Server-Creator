@@ -61,7 +61,8 @@ class TextureReviewTest {
         Texture noiseBlock = of(16, (x, y) -> 40 + 35 * rnd.nextInt(6));
         assertThat(names(noiseBlock, true)).contains("speckle");
 
-        java.util.Random rnd4 = new java.util.Random(42);
+        // seed 2: ~28% of pixels sit in a diagonal run at length 3 (passes), ~34% at length 4 (flagged), so lowering STROKE_RUN fails this
+        java.util.Random rnd4 = new java.util.Random(2);
         Texture fourTone = of(16, (x, y) -> 40 + 60 * rnd4.nextInt(4));
         assertThat(names(fourTone, false)).contains("speckle");
     }
