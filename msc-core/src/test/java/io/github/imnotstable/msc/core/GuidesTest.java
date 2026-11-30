@@ -73,6 +73,12 @@ class GuidesTest {
     }
 
     @Test
+    void buildGuideAllowsExplicitFalseStats() {
+        assertThat(h.ok("msc_status", "guide", "build", "stats", false))
+                .isEqualTo(h.ok("msc_status", "guide", "build"));
+    }
+
+    @Test
     void pageFooterListsExactlyTheNextPagesSectionsAndTheLastHasNone() {
         String p1 = h.ok("msc_status", "guide", "build");
         java.util.regex.Matcher m = Pattern.compile("page=2 \\(has ([^)]*)\\), or section=<name> for one\\]$").matcher(p1);
