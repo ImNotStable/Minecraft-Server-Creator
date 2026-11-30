@@ -13,14 +13,7 @@ install and workspace. `server_command` was called 81 times, mostly to poll game
 
 Earlier playtests were triaged against main on 2026-11-30.
 
-- Emberfall 1: out-of-reach combat actions prevent saving a replay.
-- Emberfall 2: long two-bot reports hide their final state and objective evidence.
-- Emberfall 3: terrain paint previews miss damage to finished builds.
-- Emberfall 4: ground speckle reviews omit the materials behind the score and keep overlapping open records.
-- Emberfall 5: bots cannot act while waiting for a combat cue.
-- Emberfall 6: combined status updates return a generic rejection.
-- Emberfall 7: short bot segments report 0 server ticks in the call, though about 6 passed.
-- Emberfall 8: green dev cycles report test duration without counts.
+- None from Emberfall. Not built: a bot that acts during `until` (note in game.md, Gitea PR #209, p95).
 
 ## Where the time went
 
@@ -369,12 +362,12 @@ current, and the tester detached the server and pack host (517, 525, 530–545).
 
 **Findings, worst first.** Evidence numbers refer to lines in the transcript.
 
-1. **Open. Routine combat misses prevent saving a replay.** `player_test save=full_playthrough` refused to save
+1. **Fixed in #194 (p85). Routine combat misses prevent saving a replay.** `player_test save=full_playthrough` refused to save
    because step 3 found no zombie within reach (lines 513–517). A mob can be out of reach during an ordinary
    fight. The bots later finished the same round and all objectives were recorded (525, 530–540). No replay
    file was produced. Fix area is the script and replay result model. Let authors mark best-effort combat actions
    and require explicit checks for passing the run. Follow-up: proposal p85.
-2. **Open. Long two-bot results cut off the evidence needed to judge the fight.** Five `player_test` responses
+2. **Fixed in #195 (p79). Long two-bot results cut off the evidence needed to judge the fight.** Five `player_test` responses
    hit the cap after repeating each bot's pose and time between actions (lines 409, 438, 449, 517, 533).
    The 91.8-second call cut 241 lines. The tester used short HUD and status calls to recover state (525, 530).
    The final winning call also listed earlier milestones as unmet for that call, even though `msc_status` showed
@@ -382,20 +375,20 @@ current, and the tester detached the server and pack host (517, 525, 530–545).
    before trimming, condense repeated intermediate poses, and label call-local and recorded objective results. Bot sections also run together with no line break:
    `first chat 0.0 s[Bob]` and `in this callobjectives reached:` (517, 535). `PlayerTools.play` (about line 666)
    appends `[name]` right after a report that does not end with a newline. Follow-up: proposal p79.
-3. **Open. A terrain paint preview missed damage to the built ring.** `build_batch` previewed the slope paint and
+3. **Fixed in #191 (p82) and #207 (p94). A terrain paint preview missed damage to the built ring.** `build_batch` previewed the slope paint and
    lighting with aggregate placements (lines 142–143). The edit painted built surfaces, and the post-edit slice
    no longer showed the campfire at `-8,-59,-8` (149–155). Undo restored it, and a narrower detail pass kept it
    (160–165). The cause is that paint is not checked for fittings: the dry run already prints `would touch detail
    blocks`, but `DetailHits.reshapes()` covers only weather, smooth and erode, so a paint step never reports them.
    Fix area is `paint` scope and preview. Show what the edit will replace or cover, including affected
    blocks in a planned build, and expose a way to restrict the paint to specified terrain blocks. Follow-up: proposal p82.
-4. **Open. The ground speckle review gave too little detail to fix the last failure.**
+4. **Fixed in #192 (p83). The ground speckle review gave too little detail to fix the last failure.**
    `world_summary review=true` moved from 30% to 17% after the tester simplified the ground (lines 469, 477–483).
    The next edit left the same figure, and two nearly identical review regions appeared as separate failures
    (498–501, 508). The tester could not tell which block types drove the score, and the fix line gives stock examples (`snow on
    stone, magma in blackstone`), not this ground's blocks. It also says `at the place it gives` without giving a
    place. Fix area is the review output and ledger. Show the material pairs and sample positions behind the score, and identify overlapping review records. Follow-up: proposal p83.
-5. **Open. `until title` misses a cue heard earlier in the same call.** `until title` matches only titles heard
+5. **Fixed in #194 (p80). `until title` misses a cue heard earlier in the same call.** `until title` matches only titles heard
    since that bot's previous step (`Script.java` about line 445, `heardSincePreviousStep`). At 517, `Wave 1 cleared`
    arrived during Ann's earlier attack steps, so the later `until title Wave 1 cleared` waited for a title she had
    already been shown, and Ann died standing. At 438, `until title Wave 2` matched at tick 1 because the Wave 2
@@ -403,20 +396,20 @@ current, and the tester detached the server and pack host (517, 525, 530–545).
    it was waiting for a cue that had passed. The tester alternated short waits with named attacks and continued
    across calls (532–535). Fix area is `until`: also match a cue heard earlier in the call, and document match
    scope and attack pacing. Follow-up: proposal p80.
-6. **Open. Combined status updates return a generic rejection.** `msc_status` refused a call containing both
+6. **Fixed in #196 (p84). Combined status updates return a generic rejection.** `msc_status` refused a call containing both
    `plan` and `objectives` with a list of accepted modes (lines 43–44). The tester saved the plan and objectives
    in separate calls (51–52, 310–311). Fix area is mode validation and tool help. Name the conflicting fields and
    say to send one mode per call. Follow-up: proposal p84.
-7. **Open. Short bot segments report `0 server ticks in this call`, which is false.** Every short segment says
+7. **Fixed in #195 (p81). Short bot segments report `0 server ticks in this call`, which is false.** Every short segment says
    so (lines 517, 535), but 0.3 s is about 6 ticks. `TestPlayer.timeLine` trusts packet ticks when they did not
    move and less than 2 s passed. Minestom sends no time packets, so that reads as a known 0, and the server's own
    count (p75) is ignored. This is a defect in the p58/p75 work, not roughness. Fix area is `timeLine`: use the
    server's count when packets give none. Follow-up: proposal p81.
-8. **Open. A green cycle gives test duration without a test count.** `dev_cycle` showed `tests 0.9s` after the
+8. **Fixed in #200 (p90). A green cycle gives test duration without a test count.** `dev_cycle` showed `tests 0.9s` after the
    schematic restart (line 508), with `jar 0.9s` after only a schematic change. That suggests Gradle's test task
    was up to date, so no tests ran that cycle; the counts would have to say `up to date`. The generated Gradle test
    reports confirmed 11 passes. Fix area is the `dev_cycle` summary. Report passed, skipped, failed and up-to-date
-   counts when the build provides them. Ranked last; no proposal.
+   counts when the build provides them. Fixed by PR #200 (proposal 90): green dev_cycle now says how many tests ran, or that Gradle skipped them.
 
 **Probe results.**
 
