@@ -99,7 +99,7 @@ public final class WorldService {
 
     /** After this many unchanged dev_cycle results the full list prints again, so a long session is reminded. */
     static final int REPEAT_EVERY = 5;
-    private String lastShown = "";
+    private String lastKey = "";
     private int unchangedRuns;
 
     /**
@@ -109,12 +109,14 @@ public final class WorldService {
      */
     public synchronized String openWorkForCycle() {
         String open = openWork();
-        if (open.equals(lastShown) && !open.isEmpty() && ++unchangedRuns < REPEAT_EVERY) {
+        // The blocks-placed count of a never-reviewed build keeps growing while the work stays the same.
+        String key = open.replaceAll("\(\d+ blocks placed\)", "");
+        if (key.equals(lastKey) && !open.isEmpty() && ++unchangedRuns < REPEAT_EVERY) {
             String count = reviews.count();
             return (count.isEmpty() ? "open work (" + open.lines().count() + " lines)" : count)
-                    + " (unchanged since your last dev_cycle; msc_status lists them)";
+                    + " (unchanged since your last dev_cycle)";
         }
-        lastShown = open;
+        lastKey = key;
         unchangedRuns = 0;
         return open;
     }
