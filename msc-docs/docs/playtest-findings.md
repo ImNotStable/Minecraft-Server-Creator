@@ -13,16 +13,11 @@ install and workspace. `server_command` was called 81 times, mostly to poll game
 
 Triaged against main on 2026-11-29; every other item below is Fixed or Dropped.
 
-- Hollowroot 10 (rest): `goto` keeps walking after a server teleport and reports it as a fall; `tp` is sent as a
-  vanilla command, which Minestom does not have.
-
 - Lanternfall 1: build dry runs miss collateral damage from weathering and smoothing.
 - Lanternfall 2: saved schematic edits can leave the running Minestom map stale.
 - Lanternfall 3: schematic-load guidance leaves a silent Minestom startup stall.
 - Lanternfall 4: the Minestom playtest timeline reports zero server ticks.
 - Lanternfall 6: spatial tools use different arguments for their regions.
-
-Next playtest: Lanternfall (proposal 50).
 
 ## Where the time went
 
@@ -244,16 +239,15 @@ three times, and progress was lost on every reconnect.
 8. **`api_class` misses constants from package-private interfaces.** `Attribute.MAX_HEALTH` lives in the
    package-private `Attributes`, so neither `api_class Attribute` nor `api_class Attributes` shows it. Fixed (c75c07f3, ADR 0065: members of a package-private supertype show on its public subtype; not re-run live).
 9. **`build_batch line ... w=2` is one block wide on a diagonal.** Fixed (f9c87169, #304: the line sweeps a round brush, 2x2x2 at w=2); fills were used instead.
-10. **`player_test` details.** Open, small: `goto` keeps walking after the server teleports the player and reports a
-    server teleport as a fall; `tp` is sent as a vanilla command, which Minestom does not have. Fixed (proposal 43):
+10. **`player_test` details.** Fixed: `goto` stops on teleport (`Script.Goto.endsOnTeleport`, `TestPlayer.position` 'moved by server to', #65/#186); `tp` is supported on Minestom (`msc-agent-minestom` `DevTeleport` registers a dev `/tp`, #212). Fixed (proposal 43):
     `inventory` and `hud` right after a join wait up to 20 ticks for the kit (else `inventory: none sent yet`); death
     and other translations read from the user's own client jar (`MSC_CLIENT_JAR`), else the key and its arguments;
     health reads `not sent yet` before the server sends any, and a negative one is marked as the server's.
 11. **Template still open from Emberwright, confirmed:** `GameConfigTest` fails with "Should have been bound" as soon
     as the kit has a custom item; it had to become an `@EnvTest` with an `Env` parameter. Addressed by guidance: the
     Minestom template's `CLAUDE.md` has a Tests section (plain JUnit for rules, `@EnvTest` for Minestom objects).
-12. **Small.** `server_logs` shows the cloud's `Picked up JAVA_TOOL_OPTIONS` line; `server_setup mode=game` is ignored
-    on Minestom (said clearly); a spider brute with `MeleeAttackGoal` never closed in (Minestom pathing for wide mobs).
+12. **Small.** Fixed: `server_logs` drops `Picked up (JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS)` banners in `LogCondenser.EXPECTED`. `server_setup mode=game` is ignored
+    on Minestom (said clearly). Addressed by guidance: a spider brute with `MeleeAttackGoal` never closed in (Minestom template `CLAUDE.md` documents AI/pathing verification and navigator settings for wide mobs).
 
 Not checked: how it looks in a real client, and multiplayer (beetle waves and the Warden are shared, the other trials
 are per player). graphify and ponytail run only on the owner's PC and were not reachable from this cloud thread.
