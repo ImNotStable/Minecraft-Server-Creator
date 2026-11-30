@@ -59,7 +59,7 @@ class RaiseHintBehaviourTest {
             }, "region", "0,64,0 31,95,31"),
             // One block above the flat ground: 256 rows of 256 height digits.
             new Row("world_heightmap", h -> h.agent.blocks.put(new BlockPos(0, 70, 0), "minecraft:stone"),
-                    "area", "0,0 255,255"),
+                    "region", "0,0 255,255"),
             new Row("texture_view", h -> h.ok("texture", "name", "block/big", "palette", palette(), "rows", bigRows()),
                     "name", "block/big"),
             new Row("api_search", h -> { }, "query", "widget", "limit", 100),
