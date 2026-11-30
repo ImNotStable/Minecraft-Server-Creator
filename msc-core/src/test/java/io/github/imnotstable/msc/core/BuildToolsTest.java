@@ -159,6 +159,33 @@ class BuildToolsTest {
     }
 
     @Test
+    void refusedChanceNamesItsStepsAndSuggestsABlockMixForFill() {
+        assertThat(h.error("build_batch", "steps", """
+                fill 0,64,0 1,64,1 stone
+                fill -13,-61,-13 13,-61,13 cracked_deepslate_tiles replace=deepslate_tiles chance=15
+                """))
+                .startsWith("error: line 2 (")
+                .contains("fill does not take chance= (scatter, decorate, flora and paint take it)")
+                .endsWith("for a share of blocks, give a mix: B like deepslate_tiles:85,cracked_deepslate_tiles:15");
+        assertThat(h.agent.get(0, 64, 0)).isEqualTo("minecraft:air");
+    }
+
+    @Test
+    void refusedChanceOnSetSuggestsAMixWithFill() {
+        assertThat(h.error("build_batch", "steps", "set 0,64,0 stone chance=15"))
+                .contains("set does not take chance= (scatter, decorate, flora and paint take it)")
+                .endsWith("give a mix with fill: B like deepslate_tiles:85,cracked_deepslate_tiles:15");
+    }
+
+    @Test
+    void refusedOptionNamesOtherStepsThatReadIt() {
+        assertThat(h.error("build_batch", "steps", "fill 0,64,0 1,64,1 stone slope=10"))
+                .endsWith("fill does not take slope= (paint and river take it)");
+        assertThat(h.error("build_batch", "steps", "fill 0,64,0 1,64,1 stone chancee=15"))
+                .endsWith("fill does not take chancee=");
+    }
+
+    @Test
     void replaceOnlyTouchesMatchingBlocks() {
         h.ok("build_batch", "steps", "set 0,64,0 glass");
         String out = h.ok("build_batch", "steps", "disc 0,64,0 r=1 sand replace=air");
