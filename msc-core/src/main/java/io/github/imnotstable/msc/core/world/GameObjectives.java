@@ -162,7 +162,9 @@ public final class GameObjectives {
             }
             parse(check, "world");
             if (checks.put(name, check) != null) {
-                throw new IllegalArgumentException("two objectives named " + name);
+                throw new IllegalArgumentException("two objectives named " + name
+                        + ": each line is one objective with one check; give each its own name ("
+                        + name + " title, " + name + " block), and the game is done when both are reached");
             }
         }
         if (checks.isEmpty()) {

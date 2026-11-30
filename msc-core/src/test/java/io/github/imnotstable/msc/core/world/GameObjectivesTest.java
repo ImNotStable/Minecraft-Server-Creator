@@ -162,6 +162,17 @@ class GameObjectivesTest {
                 .hasMessageContaining("spawn: x,y,z [world]");
     }
 
+    @Test
+    void explainsHowToGiveTwoChecksTheirOwnObjectiveNames() {
+        assertThatThrownBy(() -> objectives().declare("""
+                gate open: Ann: seen title "Gate open"
+                gate open: block 0,-58,6 air
+                """)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("two objectives named gate open: each line is one objective with one check; "
+                        + "give each its own name (gate open title, gate open block), "
+                        + "and the game is done when both are reached");
+    }
+
     /** A bot that was shown {@code seen} this run, as "channel text". */
     private record Shown(String player, Set<String> seen) implements GameObjectives.Probe {
         @Override
