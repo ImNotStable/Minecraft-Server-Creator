@@ -50,14 +50,14 @@ class WorldToolsTest {
             r.ok("build_batch", "steps", "fill 0,64,0 3,66,3 oak_planks");
             ToolRegistry.Result result = r.call("world_render", "region", "0,62,0 5,67,5", "view", "top", "size", 128);
             assertThat(result.ok()).isTrue();
-            BufferedImage image = ImageIO.read(new ByteArrayInputStream(result.png()));
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(result.images().getFirst()));
             assertThat(Math.max(image.getWidth(), image.getHeight())).isLessThanOrEqualTo(128);
             assertThat(result.text()).startsWith("Top view").contains("oak_planks").contains("\nsaved: ")
                     .contains("\nMarkers, numbered (green dot = creature): 1 cow at 1.5,64,1.5. Behind blocks (hollow or faded): 1.\n");
             assertThat(r.ok("world_render", "region", "0,62,0 5,67,5", "view", "top", "size", 64, "entities", false))
                     .doesNotContain("Markers");
             Path saved = Path.of(result.text().substring(result.text().indexOf("saved: ") + 7));
-            assertThat(saved).hasBinaryContent(result.png()).startsWith(ws.resolve(".msc/renders"));
+            assertThat(saved).hasBinaryContent(result.images().getFirst()).startsWith(ws.resolve(".msc/renders"));
             assertThat(Files.readString(ws.resolve("calls.jsonl"))).containsPattern("\"tool\":\"world_render\".*\"imageTokens\":\\d+");
         }
         assertThat(h.error("world_render", "region", "0,0,0 1,1,1", "view", "sideways")).startsWith("error: ").doesNotContain("\n");
@@ -80,7 +80,7 @@ class WorldToolsTest {
         ToolRegistry.Result result = h.call("world_render", "region", "0,0,0 129,63,127", "size", 64);
         assertThat(result.ok()).as(result.text()).isTrue();
         assertThat(h.agent.reads).hasSize(2);
-        assertThat(result.png()).isNotEmpty();
+        assertThat(result.images()).hasSize(1);
         assertThat(h.error("world_render", "region", "0,0,0 999,63,999"))
                 .isEqualTo("error: region has 64000000 blocks; world_render takes at most 16000000");
         assertThat(h.agent.reads).hasSize(2);

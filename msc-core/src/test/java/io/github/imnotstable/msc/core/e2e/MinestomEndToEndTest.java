@@ -50,11 +50,11 @@ class MinestomEndToEndTest {
     /**
      * ADR 0152: player_test view on a real Minestom server with a sidebar, a boss bar and a title. Off by default (a
      * live check): {@code ./gradlew :msc-core:e2eTest -Pmsc.e2e.view=true --tests '*MinestomEndToEndTest.view*'}.
-     * The image is copied to build/e2e/view.png.
+     * The first image is copied to build/e2e/view.png.
      */
     @Test
     @EnabledIfSystemProperty(named = "msc.e2e.view", matches = "true")
-    void viewRendersTheScreenWithSidebarAndBossBar(@TempDir Path workspace) throws Exception {
+    void viewRendersTwoSpotsWithSidebarAndBossBar(@TempDir Path workspace) throws Exception {
         drive(workspace, this::view);
     }
 
@@ -137,7 +137,7 @@ class MinestomEndToEndTest {
         ok(core, "world_summary", SHORT, "region", "0,-64,0 20,-50,20");
 
         Result render = ok(core, "world_render", SHORT, "region", "0,-62,0 20,-55,20", "size", 128);
-        assertThat(render.image()).as("world_render returns a PNG").isTrue();
+        assertThat(render.images()).as("world_render returns one PNG").hasSize(1);
 
         // A real client joins, moves and looks around; it stays until leave.
         Result played = ok(core, "player_test", Duration.ofMinutes(2), "actions",
@@ -305,10 +305,13 @@ class MinestomEndToEndTest {
                         // Minecraft Server Creator's agent"""));
         assertThat(ok(core, "dev_cycle", BUILD, "project", "game").text()).contains("server ready");
         Result seen = ok(core, "player_test", Duration.ofMinutes(2), "actions",
-                new String[] {"wait 20", "look 45 15", "view"}, "name", "MscView", "leave", true);
-        assertThat(seen.image()).as("an image").isTrue();
-        assertThat(seen.text()).contains("view: 512x288, sidebar 2 lines, 1 boss bar")
-                .contains("; approximate client screen: blocks as at the end of this call, entities as this client")
+                new String[] {"wait 20", "look 45 15", "view", "forward 12", "view"}, "name", "MscView", "leave", true);
+        assertThat(seen.images()).hasSize(2).doesNotHaveDuplicates().allSatisfy(png -> assertThat(png).isNotEmpty());
+        assertThat(seen.text()).containsSubsequence("view 1 (step 3,", "view 2 (step 5,")
+                .contains("512x288, blocks as at this step; sidebar 2 lines, 1 boss bar")
+                .contains("approximate client screen: entities this client saw at each view step")
+                .contains("forward 12: moved")
+                .doesNotContain("forward 12: moved 0.00 blocks")
                 .contains("\nmarkers: ").contains("zombie").contains("villager \"Shopkeeper\"")
                 .contains("saved: ");
         String saved = seen.text().lines().filter(l -> l.startsWith("saved: ")).findFirst().orElseThrow()

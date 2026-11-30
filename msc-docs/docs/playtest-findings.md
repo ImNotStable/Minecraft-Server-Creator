@@ -20,7 +20,6 @@ Triaged against main on 2026-11-29; every other item below is Fixed or Dropped.
 - Lanternfall 2: saved schematic edits can leave the running Minestom map stale.
 - Lanternfall 3: schematic-load guidance leaves a silent Minestom startup stall.
 - Lanternfall 4: the Minestom playtest timeline reports zero server ticks.
-- Lanternfall 5: a batched playthrough returns only the last view.
 - Lanternfall 6: spatial tools use different arguments for their regions.
 
 Next playtest: Lanternfall (proposal 50).
@@ -310,11 +309,10 @@ then stopped the server and pack host.
 4. **Open. The Minestom playtest timeline always reported zero server ticks.** Every `player_test` result said
    `0 server ticks`, including a 26.8 s route with the title at 21.8 s (line 608). The wall-clock timeline was usable.
    Fix area: report elapsed Minestom ticks from the agent, or show that the counter is unavailable.
-5. **Open. A batched playthrough returns only its last view.** The final run asked for four views and returned
+5. **Fixed. A batched playthrough returned only its last view.** The final run asked for four views and returned
    only the hidden-room image. The playtester made separate spawn and halfway calls (lines 607–608, 613–616).
-   The caption further says blocks are sampled at the end of the call, so an earlier snapshot could not show
-   them as they were at that step. Fix area: make view timing clear in the action help and return per-step images
-   within a bounded limit.
+   Each call now returns up to four images with step captions and blocks sampled at the view step
+   ([ADR 0152](adr/0152-player-test-view.md)).
 6. **Open. World-region argument names vary between tools.** `world_heightmap region=...` was rejected and worked
    on retry with `area=...` (lines 67–71). `world_render`, `world_slice` and `world_summary` use `region`.
    Fix area: accept a consistent argument name or show the distinction in the brief tool descriptions.

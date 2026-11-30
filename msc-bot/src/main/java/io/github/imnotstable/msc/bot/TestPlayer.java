@@ -162,7 +162,6 @@ public final class TestPlayer implements Bot {
     final Physics body = new Physics();
     /** Feet blocks stood in during this run ("world x y z"), capped so a long run cannot fill the heap. */
     private final Set<String> visited = new LinkedHashSet<>();
-    private final List<Screen> views = new ArrayList<>();
     static final int MAX_VISITED = 100_000;
     private WorldView view;
     /** The world the core named in the last call: the server's first, its overworld. */
@@ -328,8 +327,8 @@ public final class TestPlayer implements Bot {
     }
 
     @Override
-    public String run(List<String> lines, String world, java.util.function.Consumer<String> onResult)
-            throws InterruptedException {
+    public <E extends Exception> String run(List<String> lines, String world, StepListener<E> onResult)
+            throws InterruptedException, E {
         List<Script.Step> steps = new ArrayList<>();
         for (String line : lines) {
             steps.add(Script.parse(line));
@@ -340,7 +339,6 @@ public final class TestPlayer implements Bot {
         long startTicks = gameTime;
         synchronized (this) {
             visited.clear();
-            views.clear();
             deathsAt.clear();
         }
         StringBuilder out = new StringBuilder();
@@ -355,9 +353,9 @@ public final class TestPlayer implements Bot {
                 break;
             }
             begin(step);
-            String result = await(step, Script.Step.WAIT);
+            StepResult result = awaitResult(step, Script.Step.WAIT);
             onResult.accept(result);
-            out.append(step.text()).append(": ").append(result).append('\n');
+            out.append(step.text()).append(": ").append(result.text()).append('\n');
             drainEvents(out);
         }
         synchronized (this) {
@@ -514,7 +512,11 @@ public final class TestPlayer implements Bot {
      * tick thread does not keep steering the player after the call has returned.
      */
     String await(Script.Step step, Duration wait) throws InterruptedException {
-        String result = step.await(wait);
+        return awaitResult(step, wait).text();
+    }
+
+    private StepResult awaitResult(Script.Step step, Duration wait) throws InterruptedException {
+        StepResult result = step.await(wait);
         synchronized (this) {
             step.finish(result);
             if (current == step) {
@@ -652,7 +654,7 @@ public final class TestPlayer implements Bot {
                 }
                 Script.Step step = current;
                 if (view == null && step != null && step.endsOnTeleport() && relocate) {
-                    step.finish("stopped: " + RELOCATING);
+                    step.fail("stopped: " + RELOCATING);
                     current = null;
                     step = null;
                 }
@@ -662,7 +664,7 @@ public final class TestPlayer implements Bot {
                         body.tick(new Physics.Input(in.forward(), in.strafe(), in.jump(), in.sprint(), yaw), view);
                     } catch (Exception e) {
                         if (step != null) {
-                            step.finish("stopped: cannot read blocks (" + e.getMessage() + ")");
+                            step.fail("stopped: cannot read blocks (" + e.getMessage() + ")");
                             current = null;
                         }
                         return;
@@ -696,16 +698,11 @@ public final class TestPlayer implements Bot {
         return Set.copyOf(visited);
     }
 
-    @Override
-    public synchronized List<Screen> views() {
-        return List.copyOf(views);
-    }
-
     /** Entities within this many blocks of the eye are in a view, at most {@link #VIEW_ENTITIES} of them. */
     static final double VIEW_REACH = 48;
     static final int VIEW_ENTITIES = 64;
 
-    /** The view action: what is on screen now, kept for the core to render; its summary is the step's result. */
+    /** The view action: what is on screen now, for the core to render. */
     synchronized Screen screen() {
         double eyeY = body.y + 1.62;
         // What this client was sent, so packet-only NPCs and holograms show too; the player itself is left out.
@@ -717,10 +714,8 @@ public final class TestPlayer implements Bot {
                 .map(e -> new Screen.Entity(e.getKey().type(), e.getKey().name(), e.getKey().x(), e.getKey().y(),
                         e.getKey().z()))
                 .toList();
-        Screen shot = hud.screen(view == null ? null : view.world(), body.x, eyeY, body.z, yaw, pitch,
+        return hud.screen(view == null ? null : view.world(), body.x, eyeY, body.z, yaw, pitch,
                 inventory.hotbar(), inventory.held(), near);
-        views.add(shot);
-        return shot;
     }
 
     @Override
@@ -1237,7 +1232,7 @@ public final class TestPlayer implements Bot {
                 double moved = Math.sqrt(Math.pow(nx - body.x, 2) + Math.pow(ny - body.y, 2) + Math.pow(nz - body.z, 2));
                 Script.Step step = current;
                 if (moved > TELEPORT && step != null && step.endsOnTeleport()) {
-                    step.finish(String.format("moved by server to %.2f,%.2f,%.2f (%.1f blocks)", nx, ny, nz, moved));
+                    step.fail(String.format("moved by server to %.2f,%.2f,%.2f (%.1f blocks)", nx, ny, nz, moved));
                     current = null;
                 }
                 teleported = moved > TELEPORT;
@@ -1291,7 +1286,7 @@ public final class TestPlayer implements Bot {
     private Life.Transition on(Life.Input input, String stopped) {
         Life.Transition t = act(life.on(input));
         if (t.has(Life.Action.END_STEP) && stopped != null && current != null) {
-            current.finish(stopped);
+            current.fail(stopped);
             current = null;
         }
         return t;
