@@ -143,16 +143,7 @@ public final class Builder {
 
     /** Why a step placed nothing: its replace= filter, or for steps that read surfaces, what they did not find. */
     private static String reason(Step s) {
-        for (RecordComponent c : s.getClass().getRecordComponents()) {
-            try {
-                if (c.getName().equals("replace") && c.getAccessor().invoke(s) instanceof List<?> l && !l.isEmpty()) {
-                    return "replace= matched no block in its box";
-                }
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException(e);
-            }
-        }
-        return switch (s) {
+        String own = switch (s) {
             case Step.Decorate d when d.on().equals("top") ->
                 "no top surface in its box (on=top needs the air above a block inside the box; raise the box top)";
             case Step.Decorate d -> "no " + d.on() + " surface in its box";
@@ -161,8 +152,19 @@ public final class Builder {
             case Step.Scatter _ -> "no surface in its box to scatter on";
             case Step.Paint _ -> "no exposed face in its box matched";
             case Step.Weather _ -> "no exposed block in its box to age";
-            default -> "nothing in its box changed";
+            default -> null;
         };
+        for (RecordComponent c : s.getClass().getRecordComponents()) {
+            try {
+                if (c.getName().equals("replace") && c.getAccessor().invoke(s) instanceof List<?> l && !l.isEmpty()) {
+                    String replace = "replace= matched no block in its box";
+                    return own == null ? replace : replace + ", or " + own;
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return own == null ? "nothing in its box changed" : own;
     }
 
     private String build(Region bounds, List<Step> steps, boolean physics, String tool) throws InterruptedException {
