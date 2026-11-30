@@ -70,6 +70,49 @@ class StructuresTest {
         assertThat(world.getBlock(17, 51, 1).compare(Block.AIR)).isTrue();
     }
 
+    /** A 40x4x40 build (chunks -1 to 1 in x and z from origin -8) placed on ten fresh generated instances. */
+    @Test
+    void everyBlockIsSetWhenAMultiChunkPlacementCompletes(Env env) throws Exception {
+        int sx = 40;
+        int sy = 4;
+        int sz = 40;
+        byte[] data = new byte[sx * sy * sz];
+        for (int i = 0; i < data.length; i++) {
+            data[i] = (byte) (i % 2);
+        }
+        CompoundBinaryTag palette = CompoundBinaryTag.builder().putInt("minecraft:stone", 0)
+                .putInt("minecraft:dirt", 1).build();
+        CompoundBinaryTag root = CompoundBinaryTag.builder().putInt("Version", 2).putInt("DataVersion", 5023)
+                .putShort("Width", (short) sx).putShort("Height", (short) sy).putShort("Length", (short) sz)
+                .put("Palette", palette).putByteArray("BlockData", data)
+                .put("BlockEntities", ListBinaryTag.from(List.of())).build();
+        Path file = dir.resolve("big.schem");
+        BinaryTagIO.writer().write(root, file, BinaryTagIO.Compression.GZIP);
+        for (int run = 0; run < 10; run++) {
+            Instance world = env.process().instance().createInstanceContainer();
+            world.setGenerator(unit -> unit.modifier().fillHeight(0, 40, Block.GRASS_BLOCK));
+            CompletableFuture<Void> placed = Structures.place(world, file, new Vec(-8, 50, -8));
+            for (int i = 0; i < 500 && !placed.isDone(); i++) {
+                env.tick();
+                Thread.sleep(5);
+            }
+            placed.join();
+            int i = 0;
+            int wrong = 0;
+            for (int y = 0; y < sy; y++) {
+                for (int z = 0; z < sz; z++) {
+                    for (int x = 0; x < sx; x++) {
+                        Block want = data[i++] == 0 ? Block.STONE : Block.DIRT;
+                        if (!world.getBlock(-8 + x, 50 + y, -8 + z).compare(want)) {
+                            wrong++;
+                        }
+                    }
+                }
+            }
+            assertThat(wrong).as("run %d: blocks not set when the future completed", run).isZero();
+        }
+    }
+
     /** Version 3, as WorldEdit writes it: everything under Schematic, blocks under Blocks, entity data under Data. */
     @Test
     void placesVersionThree(Env env) throws Exception {
