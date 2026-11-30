@@ -15,14 +15,18 @@ import io.github.imnotstable.msc.templates.Templates;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.function.BiPredicate;
@@ -511,11 +515,24 @@ final class DevCycle {
         if (since == null || !Files.isDirectory(root)) {
             return List.of();
         }
-        try (var files = Files.walk(root, 8)) {
-            return files.filter(f -> f.getFileName().toString().endsWith(".schem") && Files.isRegularFile(f)
-                            && !skipped(root.relativize(f)) && newer(f, since))
-                    .map(f -> root.relativize(f).toString().replace('\\', '/')).sorted().limit(5).toList();
-        }
+        List<String> found = new ArrayList<>();
+        // An unreadable folder (locked world file, Windows permissions) counts as unchanged, not as a failed dev_cycle.
+        Files.walkFileTree(root, Set.of(), 8, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult visitFile(Path f, BasicFileAttributes attrs) {
+                if (f.getFileName().toString().endsWith(".schem") && attrs.isRegularFile()
+                        && !skipped(root.relativize(f)) && newer(f, since)) {
+                    found.add(root.relativize(f).toString().replace('\', '/'));
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFileFailed(Path f, IOException e) {
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        return found.stream().sorted().limit(5).toList();
     }
 
     private static boolean skipped(Path relative) {
