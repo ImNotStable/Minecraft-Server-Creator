@@ -61,7 +61,9 @@ public final class LogCondenser {
             Pattern.compile("^Assets URL 'quilt\\.zfs://[^']*' uses unexpected schema$"),
             // Waterfall's banner on every start (ADR 0088), and Geyser replacing Velocity's channel initializers.
             Pattern.compile("^Waterfall has reached end of life and is no longer maintained\\..*"),
-            Pattern.compile("^The (server|backend) channel initializer has been replaced by .*"));
+            Pattern.compile("^The (server|backend) channel initializer has been replaced by .*"),
+            // JVM option banner printed on start when environment variables are set in the cloud or container.
+            Pattern.compile("^(NOTE: )?Picked up (JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS):.*"));
     /**
      * Netty probing the macOS and Linux native transports on another OS (NeoForge and Forge log the failed probe
      * with its trace). Matched anywhere in an entry together with {@link #NETTY_UNSUPPORTED}.

@@ -398,6 +398,11 @@ final class ServerRun {
             }
         } else {
             out.append("server not ready after ").append(timeoutSeconds).append("s (still starting)\n");
+            if (server.platform() == Platform.MINESTOM && lines.stream().allMatch(
+                    line -> line.isBlank() || line.startsWith("Picked up JAVA_TOOL_OPTIONS:"))) {
+                out.append("The server's main method may be blocked before server.start. Check for calls waiting "
+                        + "on a server tick, such as joining the future from Structures.place.\n");
+            }
             parts.add(out.toString()).cut(condensed);
             out.setLength(0);
         }
