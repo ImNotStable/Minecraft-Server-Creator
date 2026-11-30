@@ -627,16 +627,12 @@ final class Script {
         /** The planner's notes (a moved target) lead the result. */
         @Override
         void finish(String text) {
-            super.finish(notes.isEmpty() ? text : String.join("
-", notes) + "
-" + text);
+            super.finish(notes.isEmpty() ? text : String.join("\n", notes) + "\n" + text);
         }
 
         @Override
         void fail(String text) {
-            super.fail(notes.isEmpty() ? text : String.join("
-", notes) + "
-" + text);
+            super.fail(notes.isEmpty() ? text : String.join("\n", notes) + "\n" + text);
         }
 
         @Override

@@ -82,8 +82,7 @@ class ScriptStepsTest {
         };
         TestPlayer p = at(new FlatWorld(), moved, 0.5, 1, 0.5);
         assertThat(drive(p, Script.parse("walk 1,5,0"), 100))
-                .startsWith("to 1,5,0: feet at y=1 (nearest standing spot in that column)
-reached in");
+                .startsWith("to 1,5,0: feet at y=1 (nearest standing spot in that column)\nreached in");
     }
 
     @Test
