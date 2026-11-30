@@ -426,6 +426,27 @@ class LifecycleToolsTest {
     }
 
     @Test
+    void devCycleReopensAReachedObjectiveOnlyWhenItDeploysAChangedJar() throws Exception {
+        PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
+        h.ok("dev_cycle", "project", "demo");
+        h.ok("msc_status", "objectives", "spawn greeting: seen title \"Spawn ready\"");
+        assertThat(h.ok("player_test", "actions", "wait 1", "leave", true)).contains("objectives reached: spawn greeting");
+
+        assertThat(h.ok("dev_cycle", "project", "demo")).contains("jar unchanged");
+        assertThat(h.ok("msc_status", "builds", true)).contains("spawn greeting (seen title \"Spawn ready\"): reached")
+                .doesNotContain("before the last code change");
+
+        Files.writeString(project.resolve("broken.flag"), "");
+        assertThat(h.ok("dev_cycle", "project", "demo")).startsWith("BUILD FAILED");
+        assertThat(h.ok("msc_status", "builds", true)).doesNotContain("before the last code change");
+        Files.delete(project.resolve("broken.flag"));
+
+        Files.writeString(project.resolve("version.txt"), "2.0");
+        assertThat(h.ok("dev_cycle", "project", "demo", "playtests", false)).contains("server ready");
+        assertThat(h.ok("msc_status", "builds", true)).contains("reached before the last code change");
+    }
+
+    @Test
     void devCycleBuildsDeploysRestartsAndReportsRuntimeErrors() throws Exception {
         h.ok("server_start", "timeoutSeconds", 30);
         String first = h.ok("dev_cycle", "project", "demo");

@@ -11,6 +11,7 @@ import io.github.imnotstable.msc.core.server.WorkspaceProjects;
 import io.github.imnotstable.msc.core.tool.Args;
 import io.github.imnotstable.msc.core.tool.Budget;
 import io.github.imnotstable.msc.core.tool.ToolException;
+import io.github.imnotstable.msc.core.world.WorldService;
 import io.github.imnotstable.msc.templates.Templates;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -51,9 +52,10 @@ final class DevCycle {
     private final BuildWarmup warmup;
     private final BackgroundWork background;
     private final PlayerTools players;
+    private final WorldService world;
 
     DevCycle(CoreConfig config, ServerManager server, ProjectBuilder builder, ServerRun run, BuildWarmup warmup,
-             BackgroundWork background, PlayerTools players) {
+             BackgroundWork background, PlayerTools players, WorldService world) {
         this.config = config;
         this.server = server;
         this.builder = builder;
@@ -61,6 +63,7 @@ final class DevCycle {
         this.warmup = warmup;
         this.background = background;
         this.players = players;
+        this.world = world;
     }
 
     /** Phase timings, shown on one line at the end so a slow phase is easy to spot. */
@@ -125,6 +128,11 @@ final class DevCycle {
             if (!tests.result().isDone()) {
                 tests.thread().interrupt();
             }
+        }
+        // A code change is a jar this call deployed: an unchanged jar or a failed build changes nothing (ADR 0132).
+        // Before the replay, so what the replay reaches stays reached.
+        if (rest.deployed()) {
+            world.objectives().codeChanged();
         }
         time.add("tests", checked.millis());
         if (!checked.ok()) {

@@ -55,7 +55,7 @@ public final class LifecycleTools {
         ServerConsole console = new ServerConsole(hub, server, marks);
         WorldBackups backups = new WorldBackups(config, hub, server, run, world, java.time.Clock.systemDefaultZone());
         PlayerTools players = new PlayerTools(config, hub, world, backups);
-        DevCycle cycle = new DevCycle(config, server, builder, run, warmup, background, players);
+        DevCycle cycle = new DevCycle(config, server, builder, run, warmup, background, players, world);
         registry.add("project_scaffold",
                 "Create a bare project from a template (Gradle KTS build, dev server task, empty entry point). Target directory must be empty.",
                 Schema.of().req("name", "string", "Project name")
@@ -117,8 +117,6 @@ public final class LifecycleTools {
                         .opt("playtests", "boolean", "Replay saved playtests. Default true")
                         .maxChars(),
                 args -> {
-                    // A code change: objectives reached before it must be reached again (ADR 0132).
-                    world.objectives().codeChanged();
                     // Read the source first: the review is a list, it never fails or blocks the build (ADR 0133).
                     world.sources().scanProject(args.path("project", ".", config.inWorkspace()));
                     return withOpenReviews(cycle.run(args), world);
