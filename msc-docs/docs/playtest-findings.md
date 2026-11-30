@@ -21,8 +21,8 @@ Earlier playtests were triaged against main on 2026-11-30.
   (A5); a foreign process on port 25565 is not named (A6); a `dev_cycle` with an unchanged jar still reopens reached objectives,
   and the static walk check cannot know the plates open the gate (A7); the flat dev world spawns hostile mobs that kill bots (A8).
 - Mossmere (Minestom, 2026-11-30), see its section: `player_test` joins port 25565 only and joined a foreign server without a
-  warning when the project's server ran on 25566 (M1); the held-port advice says `set server-port` on Minestom and differs
-  between `dev_cycle` calls (M2); `bare base` stayed at 76% after the edits the review names (M3); `msc_status` refuses `plan`
+  warning when the project's server ran on 25566 (M1); the held-port advice says `set server-port` on Minestom, and a
+  hand-written `server.properties` pointed the port lookup at the wrong port (M2); `bare base` stayed at 76% after the edits the review names (M3); `msc_status` refuses `plan`
   and `objectives` in one call (M4); `blend` overwrites earlier detail without saying so (M5).
 
 ## Where the time went
@@ -588,11 +588,11 @@ in 10 hits over 9.0 s` (267).
    playthrough, the three views and the objectives (about 4 minutes, the whole point of the task). Fix area: `player_test`
    joins the port the started server actually listens on (the agent link knows it), and refuses or warns when the server it
    reached is not the one `dev_cycle` started.
-2. **M2. The held-port advice is wrong for Minestom and differs between two calls.** `dev_cycle` (38, 62), `server_stop`
-   (48). The first says `stop it yourself or set server-port`, but Minestom has no `server.properties` (the tester wrote one;
-   it was ignored, 59 to 62). The second says `server_stop stops a leftover server`, which `server_stop` had just said it
-   would not (48). The template's main class reads `SERVER_PORT`, which no message names. About 6 minutes and 3 `dev_cycle`
-   calls. Fix area: one fix line per platform; for Minestom, name the `SERVER_PORT` variable or the `server.start(...)` line,
+2. **M2. The held-port advice is wrong for Minestom.** `dev_cycle` (38, 62), `server_stop` (48). On Minestom the PortOwner
+   fix says `set server-port`, which Minestom never reads (`PortOwner.java` has one tail for every platform). `gamePort`
+   also reads `server.properties` on Minestom, so the tester's hand-written file (59) pointed the lookup at 25566, where
+   nothing was held, and the older fallback printed (62). The tester found `SERVER_PORT` in the main class by itself (67).
+   About 6 minutes and 3 `dev_cycle` calls. Fix area: one fix line per platform; for Minestom, name the `SERVER_PORT` variable or the `server.start(...)` line,
    and say that `player_test` must follow (M1).
 3. **M3. `bare base` stuck at 76% after the edit the review names.** `world_summary` (206, 215, 223, 230), `build_batch` (204,
    213, 221, 228). Three rounds, including `trim ... at=base` and `decorate on=ground`, left it at 76% (the line named is the
@@ -630,7 +630,7 @@ in 10 hits over 9.0 s` (267).
 | p112 dry-run notes with step lines | Not triggered: the one dry run (174) had no `decorate`, `outline` or `clump=`; the real run shows the note with its step (181) |
 | p113 `trim at=base` soil note | Not triggered: the box (203) stood on a stone-brick plateau, not a grass hill; no note, as expected |
 | p114 held port | Triggered by a real process, not staged: PID, name and start time named (38, 48); advice wrong for Minestom (M2) |
-| p116 damage fold | Works in part (267): `health 20.0 -> 0.0 in 10 hits over 9.0 s` is one line; `[death] death.attack.mob` shows the raw translation key |
+| p116 damage fold | Works (267): `health 20.0 -> 0.0 in 10 hits over 9.0 s` is one line; the death key has no killer argument on Minestom, so there was nothing to shorten |
 | p118 and A8 | Not triggered (Minestom spawns no mobs of its own; the mobs that killed Ann were Emberfall's) |
 | p120 unnamed `wait` joins no `MscTester` | Not triggered: every line in the script named its bot |
 | A1 `decorate on=edge` refusal | Works now (181): the reason says edge and corner are for rooms |
