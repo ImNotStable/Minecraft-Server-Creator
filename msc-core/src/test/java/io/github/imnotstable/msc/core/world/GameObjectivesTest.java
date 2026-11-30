@@ -207,7 +207,7 @@ class GameObjectivesTest {
     }
 
     @Test
-    void aSeenCheckIsMetByTextShownThisRunAndNeverBefore() {
+    void aSeenCheckReportsAnEarlierReachUntilACodeChange() {
         GameObjectives o = objectives();
         o.declare("win: seen title \"You win\"\nwave: Ann: seen sidebar \"§eWave 3\"");
         Shown ann = new Shown("Ann", Set.of("title §6You win!", "sidebar Wave 3 7"));
@@ -218,8 +218,15 @@ class GameObjectivesTest {
                 objectives not reached: win (the bot was not shown title "You win" this run); wave (Ann did not \
                 play this run)""");
         assertThat(o.record(List.of(bob, ann), Set.of())).isEqualTo("objectives reached: win, wave");
-        assertThat(o.record(List.of(new Shown("Ann", Set.of("title you win"))), Set.of()))
-                .contains("win (the bot was not shown title");
+        assertThat(o.record(List.of(new Shown("Ann", Set.of("title you win"))), Set.of())).isEqualTo("""
+                objectives reached: none
+                objectives already reached since the last code change (not again this run): win, wave""");
+
+        o.codeChanged();
+        assertThat(o.record(List.of(bob), Set.of())).isEqualTo("""
+                objectives reached: none
+                objectives not reached: win (the bot was not shown title "You win" this run); wave (Ann did not \
+                play this run)""");
     }
 
     @Test

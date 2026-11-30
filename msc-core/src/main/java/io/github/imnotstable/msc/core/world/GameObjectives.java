@@ -318,7 +318,7 @@ public final class GameObjectives {
         String spawnWorld = at == null || at.length < 2 ? probe.world() : at[1];
         List<Objective> results = new ArrayList<>();
         List<String> reached = new ArrayList<>();
-        List<String> open = new ArrayList<>();
+        Map<Objective, String> misses = new LinkedHashMap<>();
         List<String> findings = new ArrayList<>();
         for (Objective o : data.objectives()) {
             Check check = parse(o.check(), probe.world());
@@ -360,13 +360,32 @@ public final class GameObjectives {
             if (miss == null) {
                 reached.add(o.name());
             } else {
-                open.add(o.name() + " (" + miss + ")");
+                misses.put(o, miss);
             }
             results.add(new Objective(o.name(), o.check(), miss == null ? today() : null, false, walk));
         }
-        String failed = merge(data.spawn(), results);
+        Data current;
+        String failed;
+        synchronized (this) {
+            current = readQuietly();
+            failed = merge(current, data.spawn(), results);
+        }
+        List<String> alreadyReached = new ArrayList<>();
+        List<String> open = new ArrayList<>();
+        misses.forEach((objective, miss) -> {
+            if (current != null && current.objectives().stream().anyMatch(o -> !o.open()
+                    && o.name().equals(objective.name()) && o.check().equals(objective.check()))) {
+                alreadyReached.add(objective.name());
+            } else {
+                open.add(objective.name() + " (" + miss + ")");
+            }
+        });
         StringBuilder out = new StringBuilder("objectives reached: ")
                 .append(reached.isEmpty() ? "none" : String.join(", ", reached));
+        if (!alreadyReached.isEmpty()) {
+            out.append("\nobjectives already reached since the last code change (not again this run): ")
+                    .append(String.join(", ", alreadyReached));
+        }
         if (!open.isEmpty()) {
             out.append("\nobjectives not reached: ").append(String.join("; ", open));
         }
@@ -384,8 +403,7 @@ public final class GameObjectives {
      * its new state, and after a spawn change meanwhile the walk findings stay as declare left them. Null when written,
      * else why not.
      */
-    private synchronized String merge(String spawn, List<Objective> results) {
-        Data now = readQuietly();
+    private String merge(Data now, String spawn, List<Objective> results) {
         if (now == null) {
             return "the objectives file is gone or cannot be read";
         }
