@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.imnotstable.msc.core.building.BuildScript;
 import io.github.imnotstable.msc.protocol.op.Ops;
 import io.github.imnotstable.msc.protocol.world.BlockPos;
+import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -220,18 +222,18 @@ class BuildToolsTest {
             Map.entry("stand", "stand 0,1,0 %s"),
             Map.entry("biome", "biome 0,0,0 63,31,31 plains %s"),
             Map.entry("light", "light 0,1,0 4,4,4 glowstone %s"),
+            Map.entry("image", "image 0,64,0 file=tmp.png %s"),
             Map.entry("weather", "weather 0,64,0 8,64,8 %s"),
             Map.entry("structure", "structure 0,64,0 %s\nlegend: #=stone\ny=0\n#\nend"),
             Map.entry("copy", "copy 0,64,0 1,64,0 to=5,64,5 %s"));
 
     /** The hint table must not promise an option its step refuses (a wrong hint costs a second refusal). */
     @Test
-    void everyListedStepOptionIsAcceptedByItsStep() {
+    void everyListedStepOptionIsAcceptedByItsStep() throws Exception {
+        BufferedImage img = new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
+        ImageIO.write(img, "png", workspace.resolve("tmp.png").toFile());
         List<String> wrong = new ArrayList<>();
         for (Map.Entry<String, List<String>> e : BuildScript.stepOptions()) {
-            if (e.getKey().equals("image")) {
-                continue; // needs a real PNG in the workspace
-            }
             String template = MINIMAL_STEPS.get(e.getKey());
             assertThat(template).as("minimal step for " + e.getKey()).isNotNull();
             String control = h.call("build_batch", "steps", template.formatted("zzz=1")).text();
