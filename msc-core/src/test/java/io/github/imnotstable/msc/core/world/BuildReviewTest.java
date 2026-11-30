@@ -211,7 +211,7 @@ class BuildReviewTest {
                     boolean hill = x >= 2 && x <= 22 && z >= 2 && z <= 22 && y >= 1 && y <= 3;
                     boolean hut = x >= 5 && x <= 19 && z >= 5 && z <= 19 && y >= 4
                             && (y == 8 || x == 5 || x == 19 || z == 5 || z == 19);
-                    row.append(y == 0 ? 's' : hut ? 'k' : hill ? (y == 1 ? 'd' : 's') : '.');
+                    row.append(y == 0 ? 's' : hut ? 'k' : hill ? (y == 1 ? 'd' : y == 3 ? 'c' : 's') : '.');
                 }
                 text.append(row).append('\n');
             }
@@ -227,6 +227,58 @@ class BuildReviewTest {
             assertThat(Integer.parseInt(box.group(3))).isGreaterThanOrEqualTo(4);
             assertThat(Integer.parseInt(box.group(6))).isLessThanOrEqualTo(20);
         }
+    }
+
+    /** A 25x25 stone-floored box with a house on grass: walls of {@code wall}, a solid roof, a door gap. */
+    private static String houseOnGrass(String wall) {
+        StringBuilder text = new StringBuilder("legend: g=grass_block w=" + wall + "
+");
+        for (int y = 0; y <= 8; y++) {
+            text.append("y=").append(y).append('
+');
+            for (int z = 0; z < 25; z++) {
+                StringBuilder row = new StringBuilder();
+                for (int x = 0; x < 25; x++) {
+                    boolean in = x >= 5 && x <= 19 && z >= 5 && z <= 19 && y >= 1;
+                    boolean shell = in && (y == 8 || x == 5 || x == 19 || z == 5 || z == 19) && !(z == 5 && x == 12 && y <= 2);
+                    row.append(y == 0 ? 'g' : shell ? 'w' : '.');
+                }
+                text.append(row).append('
+');
+            }
+        }
+        return ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0)));
+    }
+
+    @Test
+    void sandstoneTerracottaAndStoneHousesOnGrassAreStillJudged() {
+        assertThat(houseOnGrass("sandstone")).contains("1 type: sandstone 100%");
+        assertThat(houseOnGrass("white_terracotta")).contains("1 type: white_terracotta 100%");
+        assertThat(houseOnGrass("stone")).contains("1 type: stone 100%");
+    }
+
+    @Test
+    void aStoneHutOnAGrassHillIsStillJudged() {
+        // A grass floor, a dirt hill topped with grass, and a stone hut on its top.
+        StringBuilder text = new StringBuilder("legend: g=grass_block d=dirt s=stone
+");
+        for (int y = 0; y <= 8; y++) {
+            text.append("y=").append(y).append('
+');
+            for (int z = 0; z < 25; z++) {
+                StringBuilder row = new StringBuilder();
+                for (int x = 0; x < 25; x++) {
+                    boolean hill = x >= 2 && x <= 22 && z >= 2 && z <= 22 && y >= 1 && y <= 3;
+                    boolean hut = x >= 9 && x <= 15 && z >= 9 && z <= 15 && y >= 4
+                            && (y == 8 || x == 9 || x == 15 || z == 9 || z == 15);
+                    row.append(y == 0 ? 'g' : hut ? 's' : hill ? (y == 3 ? 'g' : 'd') : '.');
+                }
+                text.append(row).append('
+');
+            }
+        }
+        String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0)));
+        assertThat(review).contains("1 type: stone 100%").doesNotContain("dirt");
     }
 
     @Test

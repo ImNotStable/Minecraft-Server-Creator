@@ -825,40 +825,72 @@ public final class BuildReview {
     }
 
     /**
-     * A hill raised on the floor: natural ground (soil, rock, ore) joined to the region's bottom layer through natural
-     * ground is ground too, whatever lies under it, so a stone and dirt hill is not judged as walls. Cobblestone blocks
-     * never spread it (walls and paths are built of them).
+     * A hill raised on the floor: a component of soil and raw stone strictly above the bottom layer, resting on natural
+     * ground there, is land when soil is at least a quarter of its top surface (cells with air above), so a stone and
+     * dirt hill is not judged as walls. Inside it the soil and the stone under soil count as ground; stone with no soil
+     * above it (a hut's walls and roof) stays judged. Never seeded from the floor itself, so a sandstone, terracotta or
+     * plain stone house on grass is still judged.
+     * shortcut: a stone house dug into a soil-topped hill, roof covered by soil, counts as ground; upgrade if a
+     * playtest shows it.
      */
     private static void raisedLand(BlockGrid grid, String[] names, boolean[] out) {
         Region r = grid.region();
-        java.util.ArrayDeque<int[]> todo = new java.util.ArrayDeque<>();
+        int y0 = r.min().y();
         boolean[] seen = new boolean[out.length];
         for (int z = r.min().z(); z <= r.max().z(); z++) {
             for (int x = r.min().x(); x <= r.max().x(); x++) {
-                if (spreads(grid, names, x, r.min().y(), z)) {
-                    seen[r.index(x, r.min().y(), z)] = true;
-                    todo.add(new int[] {x, r.min().y(), z});
+                if (!r.contains(x, y0 + 1, z) || seen[r.index(x, y0 + 1, z)] || !spreads(grid, names, x, y0 + 1, z)
+                        || !spreads(grid, names, x, y0, z)) {
+                    continue;
                 }
-            }
-        }
-        while (!todo.isEmpty()) {
-            int[] p = todo.poll();
-            out[r.index(p[0], p[1], p[2])] = true;
-            for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0, 0, -1}}) {
-                int x = p[0] + d[0];
-                int y = p[1] + d[1];
-                int z = p[2] + d[2];
-                if (r.contains(x, y, z) && !seen[r.index(x, y, z)] && spreads(grid, names, x, y, z)) {
-                    seen[r.index(x, y, z)] = true;
-                    todo.add(new int[] {x, y, z});
+                List<int[]> part = new ArrayList<>();
+                java.util.ArrayDeque<int[]> todo = new java.util.ArrayDeque<>();
+                seen[r.index(x, y0 + 1, z)] = true;
+                todo.add(new int[] {x, y0 + 1, z});
+                while (!todo.isEmpty()) {
+                    int[] p = todo.poll();
+                    part.add(p);
+                    for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0, 0, -1}}) {
+                        int nx = p[0] + d[0];
+                        int ny = p[1] + d[1];
+                        int nz = p[2] + d[2];
+                        if (r.contains(nx, ny, nz) && !seen[r.index(nx, ny, nz)] && spreads(grid, names, nx, ny, nz)) {
+                            seen[r.index(nx, ny, nz)] = true;
+                            todo.add(new int[] {nx, ny, nz});
+                        }
+                    }
+                }
+                int top = 0;
+                int soilTop = 0;
+                for (int[] p : part) {
+                    if (!r.contains(p[0], p[1] + 1, p[2]) || name(grid, names, p[0], p[1] + 1, p[2]) == null) {
+                        top++;
+                        soilTop += LandReview.isNaturalSoil(name(grid, names, p[0], p[1], p[2])) ? 1 : 0;
+                    }
+                }
+                if (soilTop * 4 < top) {
+                    continue;
+                }
+                java.util.Set<Long> soilColumn = new java.util.HashSet<>();
+                part.sort((m, n) -> n[1] - m[1]); // top down, so soil is met before the stone under it
+                for (int[] p : part) {
+                    long col = (long) p[0] * 1_000_003L + p[2];
+                    if (LandReview.isNaturalSoil(name(grid, names, p[0], p[1], p[2]))) {
+                        soilColumn.add(col);
+                    }
+                    out[r.index(p[0], p[1], p[2])] |= soilColumn.contains(col);
                 }
             }
         }
     }
 
+    /** Soil and raw stone (not the cobblestone, sandstone, terracotta or brick walls are built of), and ore. */
+    private static final java.util.Set<String> RAW_STONE =
+            java.util.Set.of("stone", "andesite", "diorite", "granite", "tuff", "deepslate");
+
     private static boolean spreads(BlockGrid grid, String[] names, int x, int y, int z) {
         String n = name(grid, names, x, y, z);
-        return n != null && !n.contains("cobblestone") && LandReview.isNaturalGround(n);
+        return n != null && (LandReview.isNaturalSoil(n) || RAW_STONE.contains(n) || n.endsWith("_ore"));
     }
 
     /** Columns in a region above which a review also judges each building on its own (a town, not a house). */
