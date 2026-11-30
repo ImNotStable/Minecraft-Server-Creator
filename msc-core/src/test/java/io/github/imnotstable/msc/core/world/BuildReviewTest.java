@@ -203,14 +203,14 @@ class BuildReviewTest {
     void aStoneAndDirtHillWithAHutOnTopJudgesOnlyTheHut() {
         // A stone floor, a dirt-and-stone hill (stone over dirt) on the middle, and a stone_bricks hut on its top.
         StringBuilder text = new StringBuilder("legend: s=stone d=dirt k=stone_bricks\n");
-        for (int y = 0; y <= 7; y++) {
+        for (int y = 0; y <= 8; y++) {
             text.append("y=").append(y).append('\n');
-            for (int z = 0; z < 21; z++) {
+            for (int z = 0; z < 25; z++) {
                 StringBuilder row = new StringBuilder();
-                for (int x = 0; x < 21; x++) {
-                    boolean hill = x >= 2 && x <= 18 && z >= 2 && z <= 18 && y >= 1 && y <= 3;
-                    boolean hut = x >= 8 && x <= 12 && z >= 8 && z <= 12 && y >= 4
-                            && (y == 7 || x == 8 || x == 12 || z == 8 || z == 12);
+                for (int x = 0; x < 25; x++) {
+                    boolean hill = x >= 2 && x <= 22 && z >= 2 && z <= 22 && y >= 1 && y <= 3;
+                    boolean hut = x >= 5 && x <= 19 && z >= 5 && z <= 19 && y >= 4
+                            && (y == 8 || x == 5 || x == 19 || z == 5 || z == 19);
                     row.append(y == 0 ? 's' : hut ? 'k' : hill ? (y == 1 ? 'd' : 's') : '.');
                 }
                 text.append(row).append('\n');
@@ -218,14 +218,14 @@ class BuildReviewTest {
         }
         String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0)));
         assertThat(review).contains("1 type: stone_bricks 100%").doesNotContain("stone ").doesNotContain("dirt");
-        // No trim example box reaches the slopes: it stays within the hut's columns 8..12.
+        // No trim example box reaches the slopes: it stays within the hut's columns 5..19.
         java.util.regex.Matcher box = java.util.regex.Pattern.compile("trim (-?\\d+),(-?\\d+),(-?\\d+) (-?\\d+),(-?\\d+),(-?\\d+)")
                 .matcher(review);
         while (box.find()) {
-            assertThat(Integer.parseInt(box.group(1))).isGreaterThanOrEqualTo(7);
-            assertThat(Integer.parseInt(box.group(4))).isLessThanOrEqualTo(13);
-            assertThat(Integer.parseInt(box.group(3))).isGreaterThanOrEqualTo(7);
-            assertThat(Integer.parseInt(box.group(6))).isLessThanOrEqualTo(13);
+            assertThat(Integer.parseInt(box.group(1))).isGreaterThanOrEqualTo(4);
+            assertThat(Integer.parseInt(box.group(4))).isLessThanOrEqualTo(20);
+            assertThat(Integer.parseInt(box.group(3))).isGreaterThanOrEqualTo(4);
+            assertThat(Integer.parseInt(box.group(6))).isLessThanOrEqualTo(20);
         }
     }
 
