@@ -13,6 +13,7 @@ import io.github.imnotstable.msc.core.tool.Schema;
 import io.github.imnotstable.msc.core.tool.Tool;
 import io.github.imnotstable.msc.core.tools.PlayerTools;
 import io.github.imnotstable.msc.core.tools.PlayerToolsAccess;
+import io.github.imnotstable.msc.protocol.message.RawJson;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
@@ -46,8 +47,8 @@ class WorkspaceOwnershipTest {
     @TempDir
     Path workspace;
     private CoreHarness h;
-    /** The agent address of the bench a failed switch opened and had to close again. */
-    private volatile String halfOpen;
+    /** The agent hub of the bench a failed switch opened and had to close again. */
+    private volatile AgentHub halfOpen;
 
     private static List<String> java(Class<?> main, String... jvmArgs) {
         List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString()));
@@ -76,7 +77,7 @@ class WorkspaceOwnershipTest {
     private void failedSwitch() {
         h.core.openCheck((config, hub) -> {
             if (config.workspace().endsWith("other")) {
-                halfOpen = hub.address();
+                halfOpen = hub;
                 throw new IOException("refused by the test");
             }
         });
@@ -113,18 +114,16 @@ class WorkspaceOwnershipTest {
     }
 
     /**
-     * True when an agent can connect at {@code address} with this session's token and stays connected. A handshake,
-     * not a bare connect, since a freed port may already belong to another process on this machine; and staying,
-     * since CoreServer may still finish a handshake that raced its close, which the hub then drops.
+     * True when this hub accepts the probe agent. A reopened hub can reuse the same address and token, so check
+     * which hub registered the new session. A response (even unknown_op) arrives after that registration.
      */
-    private boolean agentCanConnect(String address) {
+    private boolean agentCanConnect(AgentHub hub) {
         try {
-            var connection = h.agent.connect(address, h.core.hub().token()).connection();
-            try {
-                Thread.sleep(300);
-                return connection.isOpen();
-            } finally {
-                connection.close();
+            var probe = h.agent.connect(hub.address(), hub.token());
+            try (var connection = probe.connection()) {
+                connection.request("ownership_probe", (RawJson) null, Duration.ofSeconds(5)).get();
+                var accepted = hub.current();
+                return accepted != null && accepted.sessionId().equals(probe.sessionId());
             }
         } catch (Exception e) {
             return false;
@@ -340,7 +339,7 @@ class WorkspaceOwnershipTest {
             AgentHub hub = h.core.hub();
             h.close();
             assertThat(hub.current()).isNull();
-            assertThat(agentCanConnect(hub.address())).isFalse();
+            assertThat(agentCanConnect(hub)).isFalse();
         }
 
         @Test
@@ -349,8 +348,8 @@ class WorkspaceOwnershipTest {
             AgentHub hub = h.core.hub();
             switchAway();
             assertThat(hub.current()).isNull();
-            assertThat(agentCanConnect(hub.address())).isFalse();
-            assertThat(agentCanConnect(h.core.hub().address())).isTrue();
+            assertThat(agentCanConnect(hub)).isFalse();
+            assertThat(agentCanConnect(h.core.hub())).isTrue();
         }
 
         @Test
@@ -358,8 +357,8 @@ class WorkspaceOwnershipTest {
             h.withAgent();
             AgentHub hub = h.core.hub();
             failedSwitch();
-            assertThat(agentCanConnect(hub.address())).isFalse();
-            assertThat(agentCanConnect(h.core.hub().address())).isTrue();
+            assertThat(agentCanConnect(hub)).isFalse();
+            assertThat(agentCanConnect(h.core.hub())).isTrue();
         }
 
         @Test
@@ -589,7 +588,7 @@ class WorkspaceOwnershipTest {
 
         private void agentConnects() {
             assertThat(h.core.hub().address()).endsWith(":" + port);
-            assertThat(agentCanConnect(h.core.hub().address())).isTrue();
+            assertThat(agentCanConnect(h.core.hub())).isTrue();
         }
 
         @Test
@@ -689,12 +688,15 @@ class WorkspaceOwnershipTest {
             PlayerToolsAccess.adopt(h.core.players(), new FakeBot());
             h.core.openCheck((config, hub) -> {
                 if (config.workspace().endsWith("other")) {
+                    halfOpen = hub;
                     throw new IOException("refused by the test");
                 }
             });
             assertThat(h.error("msc_workspace", "path", "other", "create", true)).isEqualTo("error: could not open "
                     + workspace.resolve("other") + " (refused by the test); still in " + workspace
                     + "\nstopped the dev server of " + workspace + "; the test player left");
+            assertThat(halfOpen.address()).isEqualTo(h.core.hub().address());
+            assertThat(agentCanConnect(halfOpen)).as("the half-opened agent socket was closed").isFalse();
             agentConnects();
             assertThat(h.ok("server_start", "timeoutSeconds", 30)).startsWith("server ready");
         }
