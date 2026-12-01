@@ -17,6 +17,8 @@ import io.github.imnotstable.msc.bench.run.ResultsFile;
 import io.github.imnotstable.msc.bench.run.RunRecord;
 import io.github.imnotstable.msc.bench.run.ServerManager;
 import io.github.imnotstable.msc.bench.run.StepFailed;
+import io.github.imnotstable.msc.bench.run.ToolLogReader;
+import io.github.imnotstable.msc.bench.run.ToolStats;
 import io.github.imnotstable.msc.bench.task.TaskDef;
 import io.github.imnotstable.msc.bench.task.TaskLoader;
 import io.github.imnotstable.msc.bench.village.GameBenchmark;
@@ -35,6 +37,7 @@ import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +56,7 @@ import java.util.Objects;
  *                                        prints after Report: names its run folder too
  * diff &lt;beforeRunDir&gt; &lt;afterRunDir&gt;      compare two runs' results.jsonl (ADR 0143); exits {@link #FAILED} on a
  *                                        regression
+ * stats &lt;tool-calls.jsonl&gt;             a tool log's calls per tool, tool time, largest results and errors
  * village|game &lt;review|pairs|score&gt; &lt;field.json&gt;
  *                                        offline field steps: villages (ADR 0134), game-brief code and looks (ADR 0149)
  * --tasks-dir defaults to tasks, --config to bench.json, --out to ~/.msc/bench-runs (or &lt;temp&gt;/msc-bench-runs
@@ -232,13 +236,19 @@ public final class Main {
                 yield diff(runFolder(expandHome(rest.getFirst(), home)), runFolder(expandHome(rest.getLast(), home)),
                         out);
             }
+            case "stats" -> {
+                if (rest.size() != 1) {
+                    throw new IllegalArgumentException("usage: stats <tool-calls.jsonl>");
+                }
+                yield stats(expandHome(rest.getFirst(), home), out);
+            }
             default -> throw new IllegalStateException("no case for command " + line.command());
         };
     }
 
     static String usage() {
         return "usage: msc-bench list " + CommandLine.options("list") + " | run " + CommandLine.options("run")
-                + " | check <task> <workspace> " + CommandLine.options("check") + " | report <runDir> | diff <beforeRunDir> <afterRunDir> | village <review|pairs|score> <field.json> | game <review|pairs|score> <field.json>; --out DIR, default "
+                + " | check <task> <workspace> " + CommandLine.options("check") + " | report <runDir> | diff <beforeRunDir> <afterRunDir> | stats <tool-calls.jsonl> | village <review|pairs|score> <field.json> | game <review|pairs|score> <field.json>; --out DIR, default "
                 + RunIsolation.DEFAULT_RUNS_SHOWN + "; a flag is given at most once";
     }
 
@@ -540,6 +550,33 @@ public final class Main {
         RunDiff diff = RunDiff.compare(results(before, out), results(after, out));
         out.print(diff.markdown());
         return diff.regressions() == 0 ? OK : FAILED;
+    }
+
+    /** Prints a tool log's measure table: calls, top six tools, tool time, result chars, 4 largest results, errors. */
+    static int stats(Path log, PrintStream out) throws IOException {
+        if (!Files.isRegularFile(log)) {
+            throw new IOException("tool log " + log.toAbsolutePath() + " does not exist or is not a file");
+        }
+        ToolStats stats = ToolLogReader.read(log, out::println);
+        List<ToolLogReader.Call> calls = ToolLogReader.calls(log);
+        out.println("Calls: " + stats.calls() + ", tool time " + stats.durationMs() + " ms, result chars "
+                + stats.resultChars() + ", errors " + stats.errors());
+        out.println("Top tools (calls, tool ms, errors):");
+        stats.perTool().entrySet().stream()
+                .sorted(Map.Entry.<String, ToolStats.PerTool>comparingByValue(
+                        Comparator.comparingInt(ToolStats.PerTool::calls).reversed()).thenComparing(Map.Entry.comparingByKey()))
+                .limit(6).forEach(e -> out.println("- " + e.getKey() + ": " + e.getValue().calls() + " calls, "
+                        + e.getValue().durationMs() + " ms, " + e.getValue().errors() + " errors"));
+        out.println("Largest results (chars):");
+        calls.stream().sorted(Comparator.comparingLong(ToolLogReader.Call::resultChars).reversed()).limit(4)
+                .forEach(c -> out.println("- line " + c.line() + " " + c.tool() + ": " + c.resultChars()));
+        out.println("Errors:");
+        List<ToolLogReader.Call> failed = calls.stream().filter(c -> !c.ok()).toList();
+        failed.forEach(c -> out.println("- line " + c.line() + " " + c.tool() + (c.error().isEmpty() ? "" : ": " + oneLine(c.error()))));
+        if (failed.isEmpty()) {
+            out.println("- none");
+        }
+        return OK;
     }
 
     /** The attempts in {@code runDir}'s {@code results.jsonl}, refused when there is no such folder or file. */

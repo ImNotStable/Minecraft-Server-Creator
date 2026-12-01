@@ -81,6 +81,7 @@ Each command takes only its own flags, and each flag at most once (#609):
 | `check <task> <workspace>` | `--tasks-dir DIR`, `--config FILE` |
 | `report <runDir>` | none |
 | `diff <beforeRunDir> <afterRunDir>` | none |
+| `stats <tool-calls.jsonl>` | none |
 
 A flag the command does not take (`list --repeat 3`, `report <runDir> --modes m`), a flag given twice (`run --tasks a --tasks b`: list both in one `--tasks a,b`), an unknown flag and a flag without its value are refused with exit code 2 and one line naming the flag (`msc-bench: --tasks is given twice; list the tasks in one --tasks a,b`), before anything is read or created.
 

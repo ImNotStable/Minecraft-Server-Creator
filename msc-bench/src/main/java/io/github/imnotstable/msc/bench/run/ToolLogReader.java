@@ -59,6 +59,31 @@ public final class ToolLogReader {
         return sum.stats();
     }
 
+    /** One call of the log with its 1-based line number; what {@code stats} lists by line. */
+    public record Call(int line, String tool, boolean ok, long resultChars, long durationMs, String error) {
+    }
+
+    /** The readable calls of {@code log} in file order; a line {@link #read} would leave out is left out here too. */
+    public static java.util.List<Call> calls(Path log) throws IOException {
+        java.util.List<Call> out = new java.util.ArrayList<>();
+        int n = 0;
+        for (String text : Text.read(log).lines().toList()) {
+            n++;
+            try {
+                JsonObject o = JsonParser.parseString(text).getAsJsonObject();
+                if (o.has("v") && o.get("v").getAsInt() != FORMAT_VERSION) {
+                    continue;
+                }
+                out.add(new Call(n, o.has("tool") ? Sum.string(o.get("tool")) : "?",
+                        !o.has("ok") || o.get("ok").getAsBoolean(), Sum.amount(o, "resultChars", 0),
+                        Sum.amount(o, "durationMs", 0), o.has("error") ? o.get("error").getAsString() : ""));
+            } catch (RuntimeException e) {
+                // unreadable line: skipped, as read() does
+            }
+        }
+        return out;
+    }
+
     /**
      * The running totals; {@link #add} reads every field and works out every new total before it counts any, so a bad
      * line counts nothing. A field or a total outside the range {@code results.jsonl} keeps it in ({@link ToolStats}'s
@@ -106,7 +131,7 @@ public final class ToolLogReader {
         }
 
         /** The amount {@code key} holds, {@code absent} when the line has none; refused outside the kept range. */
-        private static long amount(JsonObject o, String key, long absent) {
+        static long amount(JsonObject o, String key, long absent) {
             if (!o.has(key)) {
                 return absent;
             }
@@ -139,7 +164,7 @@ public final class ToolLogReader {
         }
 
         /** A JSON string's value; anything else (null, a number) is no tool name and throws. */
-        private static String string(JsonElement e) {
+        static String string(JsonElement e) {
             if (!e.isJsonPrimitive() || !e.getAsJsonPrimitive().isString()) {
                 throw new IllegalArgumentException("tool is not a string: " + e);
             }
