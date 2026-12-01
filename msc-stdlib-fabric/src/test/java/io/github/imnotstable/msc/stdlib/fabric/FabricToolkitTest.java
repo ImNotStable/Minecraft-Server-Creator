@@ -10,6 +10,7 @@ import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -49,5 +50,19 @@ class FabricToolkitTest {
         assertThat(Regions.denied(Level.NETHER, new Vec3(5, 5, 5), a -> true)).isFalse();
         Lang lang = Lang.of(Messages.of("en", Map.of("hi", "Hi <name>")));
         assertThat(lang.get("de_de", "hi", "name", "Alex")).isEqualTo("Hi Alex");
+    }
+
+    @Test
+    void snapshotItemsAreCopiesAndRestoreRefillsEverySlot() {
+        SimpleContainer inv = new SimpleContainer(5);
+        inv.setItem(1, new ItemStack(Items.STONE, 5));
+        inv.setItem(4, new ItemStack(Items.SHIELD));
+        var saved = Players.copyItems(inv);
+        inv.getItem(1).setCount(1);
+        inv.setItem(0, new ItemStack(Items.DIRT));
+        Players.putItems(inv, saved);
+        assertThat(inv.getItem(0).isEmpty()).isTrue();
+        assertThat(inv.getItem(1).getCount()).isEqualTo(5);
+        assertThat(inv.getItem(4).is(Items.SHIELD)).isTrue();
     }
 }
