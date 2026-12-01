@@ -69,6 +69,16 @@
       "commitMessagePrefix": "ci:"
     },
     {
+      "description": "Pin the Renovate container in renovate.yml to a digest and keep the digest current (ADR 0160).",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "pinDigests": true
+    },
+    {
       "description": "v4+ refuses non-github.com servers, so Gitea stays on v3 (ci.yml).",
       "matchManagers": [
         "github-actions"

@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: ghcr.io/renovatebot/renovate:45
+      image: ghcr.io/renovatebot/renovate:45@sha256:552077ba188ea9baaf4dd6f962cb04cd334f12e55dad653369f402a400040985  # 45
       options: --user root  # act mounts its workspace as root
     steps:
       - name: Run Renovate
