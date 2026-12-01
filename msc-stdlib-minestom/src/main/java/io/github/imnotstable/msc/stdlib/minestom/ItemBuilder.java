@@ -55,7 +55,7 @@ public final class ItemBuilder {
 
     /** {@code material} with no name and no tooltip, for menu borders and backgrounds you choose. */
     public static ItemStack pane(Material material) {
-        return ItemStack.builder(material).customName(Component.empty()).hideExtraTooltip().build();
+        return of(material).name(Component.empty()).hideTooltip().build();
     }
 
     public ItemBuilder amount(int amount) {
@@ -78,13 +78,25 @@ public final class ItemBuilder {
         return this;
     }
 
+    /** Replaces the lore (what {@link #lore(String, Object...)} added before is dropped), one MiniMessage line each. */
+    public ItemBuilder lore(List<String> lines) {
+        lore.clear();
+        lines.forEach(l -> lore.add(Text.item(l)));
+        if (lines.isEmpty()) {
+            builder.lore(List.of());
+        }
+        return this;
+    }
+
     public ItemBuilder glow() {
         builder.glowing();
         return this;
     }
 
+    /** No tooltip at all (name and lore too); {@link #flags} keeps its hidden set. */
     public ItemBuilder hideTooltip() {
-        builder.hideExtraTooltip();
+        edits.add(i -> i.with(DataComponents.TOOLTIP_DISPLAY,
+                new TooltipDisplay(true, i.get(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.EMPTY).hiddenComponents())));
         return this;
     }
 

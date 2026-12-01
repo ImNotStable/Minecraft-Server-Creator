@@ -1,10 +1,10 @@
 
 ## Corpus Check
-- 79 files · ~37,908 words
+- 79 files · ~37,938 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1425 nodes · 3191 edges · 77 communities (21 shown, 56 thin omitted)
+- 1425 nodes · 3192 edges · 77 communities (21 shown, 56 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 205 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 

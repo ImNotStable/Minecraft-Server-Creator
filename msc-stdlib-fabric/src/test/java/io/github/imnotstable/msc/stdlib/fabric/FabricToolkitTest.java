@@ -195,6 +195,16 @@ class FabricToolkitTest {
     }
 
     @Test
+    void itemBuilderLoreListReplaces() {
+        var lore = net.minecraft.core.component.DataComponents.LORE;
+        ItemStack lored = ItemBuilder.of(Items.STONE).lore(net.minecraft.network.chat.Component.literal("a"),
+                net.minecraft.network.chat.Component.literal("b")).build();
+        ItemStack again = ItemBuilder.from(lored).lore(java.util.List.of(net.minecraft.network.chat.Component.literal("c"))).build();
+        assertThat(again.get(lore).lines()).hasSize(1);
+        assertThat(ItemBuilder.from(lored).lore(java.util.List.of()).build().get(lore).lines()).isEmpty();
+    }
+
+    @Test
     void itemBuilderEnchantFlagsHeadHideTooltip() {
         var sharp = VanillaRegistries.createWorldLookup().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
                 .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS);

@@ -238,6 +238,24 @@ class MinestomToolkitTest {
     }
 
     @Test
+    void itemBuilderHideTooltipIsFullAndLoreListReplaces() {
+        var td = net.minestom.server.component.DataComponents.TOOLTIP_DISPLAY;
+        var ench = net.minestom.server.component.DataComponents.ENCHANTMENTS;
+        ItemStack before = ItemBuilder.of(Material.STONE).flags(ench).hideTooltip().build();
+        ItemStack after = ItemBuilder.of(Material.STONE).hideTooltip().flags(ench).build();
+        for (ItemStack s : new ItemStack[] {before, after}) {
+            assertThat(s.get(td).hideTooltip()).isTrue();
+            assertThat(s.get(td).hiddenComponents()).contains(ench);
+        }
+        assertThat(ItemBuilder.pane(Material.GLASS_PANE).get(td).hideTooltip()).isTrue();
+        ItemStack lored = ItemBuilder.of(Material.STONE).lore("<gray>a").lore("<gray>b").build();
+        ItemStack again = ItemBuilder.from(lored).lore(java.util.List.of("<gray>c")).build();
+        assertThat(again.get(net.minestom.server.component.DataComponents.LORE)).hasSize(1);
+        assertThat(ItemBuilder.from(lored).lore(java.util.List.of()).build()
+                .get(net.minestom.server.component.DataComponents.LORE)).isNullOrEmpty();
+    }
+
+    @Test
     void itemBuilderEnchantFlagsHeadUnbreakableDataFrom() {
         var tag = net.minestom.server.tag.Tag.String("kit");
         ItemStack sword = ItemBuilder.of(Material.DIAMOND_SWORD)

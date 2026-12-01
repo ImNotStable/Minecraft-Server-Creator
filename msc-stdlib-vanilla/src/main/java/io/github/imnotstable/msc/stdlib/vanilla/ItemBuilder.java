@@ -72,6 +72,16 @@ public final class ItemBuilder {
         return this;
     }
 
+    /** Replaces the lore (what {@link #lore(Component...)} added before is dropped). */
+    public ItemBuilder lore(List<Component> lines) {
+        lore.clear();
+        lines.forEach(l -> lore.add(plain(l)));
+        if (lines.isEmpty()) {
+            item.set(DataComponents.LORE, ItemLore.EMPTY);
+        }
+        return this;
+    }
+
     public ItemBuilder glow() {
         item.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         return this;
