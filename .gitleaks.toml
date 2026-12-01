@@ -1,0 +1,9 @@
+# Secret scan config (ADR on supply-chain checks in CI). Extends gitleaks' default rules.
+# Allowlist only proven false positives, each with a reason.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "SECRET in ProxyForwardingTest is a made-up forwarding secret used as a test fixture (found in a full-history scan: commits b65eb34b, f63755e8)."
+targetRules = ["generic-api-key"]
+paths = ['''msc-core/src/test/java/io/github/imnotstable/msc/core/server/ProxyForwardingTest\.java''']
