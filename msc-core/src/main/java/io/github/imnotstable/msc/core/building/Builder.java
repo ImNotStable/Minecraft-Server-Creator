@@ -81,7 +81,7 @@ public final class Builder {
             List<String> commands = canvas.commands();
             String stepNotes = stepNoteLines(canvas);
             if (used == null) {
-                return (commands.isEmpty() ? NOTHING : "dry run, nothing run: no blocks, " + commands.size()
+                return (commands.isEmpty() ? nothing(stepNotes) : "dry run, nothing run: no blocks, " + commands.size()
                         + " command" + (commands.size() == 1 ? "" : "s") + ", first: " + commands.getFirst())
                         + stepNotes;
             }
@@ -102,6 +102,11 @@ public final class Builder {
 
     private static final String NOTHING = "nothing to place: every step was empty or masked out by replace= (light "
             + "finds no spot darker than level=; decorate, scatter and flora no open spot)";
+
+    /** The generic clause names filters this batch may not use; a step note already says why, so it replaces it. */
+    private static String nothing(String stepNotes) {
+        return stepNotes.isEmpty() ? NOTHING : "nothing to place:";
+    }
 
     /** Draw the steps, reading the world where a step needs it. */
     private Canvas draw(Region bounds, List<Step> steps, String tool) throws InterruptedException {
@@ -127,7 +132,8 @@ public final class Builder {
             s.draw(canvas);
             if (canvas.writes() == before && drawsBlocks(s)) {
                 canvas.noteStep(s.getClass().getSimpleName().toLowerCase(Locale.ROOT)
-                        + " placed nothing: " + reason(s));
+                        + " placed nothing: " + reason(s)
+                        + (s instanceof Step.Trim t ? otherEdges(bounds, steps.subList(0, number - 1), t, reader) : ""));
             }
             String line = hits == null ? null : hits.report(canvas);
             if (line != null) {
@@ -137,6 +143,31 @@ public final class Builder {
         Joins.apply(canvas);
         BlockRules.requireWater(canvas);
         return canvas;
+    }
+
+    /** What a trim that placed nothing would place with each other at= (band at the box's top y), counted on a fresh canvas. */
+    private static String otherEdges(Region bounds, List<Step> before, Step.Trim t, Canvas.WorldReader reader)
+            throws InterruptedException {
+        List<String> found = new ArrayList<>();
+        for (String at : List.of("top", "base", "band")) {
+            int level = t.box().max().y();
+            if (at.equals(t.at()) && (!at.equals("band") || level == t.level())) {
+                continue;
+            }
+            Region grown = Region.of(bounds.world(), bounds.min().x() - 1, bounds.min().y(), bounds.min().z() - 1,
+                    bounds.max().x() + 1, bounds.max().y() + 1, bounds.max().z() + 1);
+            Canvas probe = new Canvas(grown, reader);
+            for (Step s : before) {
+                s.draw(probe);
+            }
+            long start = probe.writes();
+            new Step.Trim(t.box(), t.block(), at, level, t.out(), t.replace()).draw(probe);
+            if (probe.writes() > start) {
+                found.add("at=" + at + (at.equals("band") ? " level=" + level : "") + " would place "
+                        + (probe.writes() - start));
+            }
+        }
+        return found.isEmpty() ? "" : "; " + String.join(", ", found);
     }
 
     /** Fill shapes that are the whole box, and a clump= that has nothing to arrange. */
@@ -172,7 +203,8 @@ public final class Builder {
                 "no indoor floor beside a wall in its box (edge and corner are for rooms; a roof rim is a fill walls or set)";
             case Step.Decorate d -> "no " + d.on() + " surface in its box";
             case Step.Light l -> "no " + l.on() + " surface in its box";
-            case Step.Trim _ -> "no block in its box to trim";
+            case Step.Trim t -> "no " + t.at() + " edge in its box" + (t.at().equals("top")
+                    ? " (a block with open air above, not under a roof)" : "");
             case Step.Scatter _ -> "no surface in its box to scatter on";
             case Step.Paint _ -> "no exposed face in its box matched";
             case Step.Weather _ -> "no exposed block in its box to age";
@@ -197,7 +229,7 @@ public final class Builder {
         Region used = canvas.used();
         List<String> commands = canvas.commands();
         if (used == null && commands.isEmpty()) {
-            return NOTHING + stepNotes;
+            return nothing(stepNotes) + stepNotes;
         }
         WorldService.Run run = world.run();
         if (used != null) {

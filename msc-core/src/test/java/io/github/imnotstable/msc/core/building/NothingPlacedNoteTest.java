@@ -117,4 +117,16 @@ class NothingPlacedNoteTest {
         assertThat(canvas.notes()).isEmpty();
         assertThat(canvas.stepNotes()).hasSize(1);
     }
+
+    @Test
+    void topTrimUnderARoofNamesTheAtThatWouldPlace() throws Exception {
+        assertThat(notes("""
+                fill -1,-1,-1 4,-1,4 grass_block
+                fill 0,0,0 3,1,3 stone_bricks
+                fill 0,2,0 3,2,3 stone_bricks
+                trim 0,0,0 3,1,3 stone_brick_slab at=top
+                """)).singleElement().asString()
+                .startsWith("step 4 trim placed nothing: no top edge in its box (a block with open air above, "
+                        + "not under a roof); at=base would place ");
+    }
 }
