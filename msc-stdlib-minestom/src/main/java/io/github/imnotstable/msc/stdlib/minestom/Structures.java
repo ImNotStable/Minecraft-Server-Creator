@@ -40,7 +40,9 @@ public final class Structures {
     }
 
     /**
-     * Sets the schematic in {@code file} at its lowest corner {@code origin} once all covered chunks load.
+     * Sets the schematic in {@code file} at its lowest corner {@code origin} once all covered chunks load. The whole batch is
+     * placed at once and the future cannot fail after the {@link IOException} check; Paper and vanilla place 8192 blocks per tick and
+     * their future can finish later and fail on a block entity.
      * After the blocks are set, an instance tick completes the future. Waiting for it before {@code server.start}
      * or on the tick thread can prevent that tick. The future completes after every covered chunk holds its blocks.
      * Placing does not keep the chunks loaded: tick code that reaches one nobody holds throws

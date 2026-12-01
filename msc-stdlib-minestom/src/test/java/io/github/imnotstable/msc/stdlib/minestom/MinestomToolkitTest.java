@@ -251,6 +251,7 @@ class MinestomToolkitTest {
         ItemStack lored = ItemBuilder.of(Material.STONE).lore("<gray>a").lore("<gray>b").build();
         ItemStack again = ItemBuilder.from(lored).lore(java.util.List.of("<gray>c")).build();
         assertThat(again.get(net.minestom.server.component.DataComponents.LORE)).hasSize(1);
+        assertThat(ItemBuilder.from(lored).lore("<gray>c").build().get(net.minestom.server.component.DataComponents.LORE)).hasSize(3);
         assertThat(ItemBuilder.from(lored).lore(java.util.List.of()).build()
                 .get(net.minestom.server.component.DataComponents.LORE)).isNullOrEmpty();
     }

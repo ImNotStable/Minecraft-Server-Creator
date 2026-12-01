@@ -71,7 +71,11 @@ public final class Players {
     public record Snapshot(ItemStack[] items, int level, float exp, float health, int food, float saturation,
                            List<Potion> effects, GameMode mode, Instance instance, Pos position) {}
 
-    /** Copies the player's state: {@code Snapshot s = snapshot(p)} on join, {@link #reset} and play, then {@link #restore}. */
+    /**
+     * Copies the player's state: {@code Snapshot s = snapshot(p)} on join, {@link #reset} and play, then {@link #restore}.
+     * The location is the one at {@code snapshot} time; {@code restore} sets slot by slot without clearing the inventory first
+     * (call {@link #reset} or clear it yourself if the player may hold extra items) and can move the player to another instance.
+     */
     public static Snapshot snapshot(Player player) {
         return new Snapshot(player.getInventory().getItemStacks(), player.getLevel(), player.getExp(),
                 player.getHealth(), player.getFood(), player.getFoodSaturation(),

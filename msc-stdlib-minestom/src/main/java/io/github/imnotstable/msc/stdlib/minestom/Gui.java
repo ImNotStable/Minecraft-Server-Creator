@@ -47,7 +47,11 @@ public final class Gui {
     private GuiLayout layout;
     private final Refreshers refreshers = new Refreshers();
 
-    /** A click in the menu: who, which slot, which click (left, right, shift...), and the event. */
+    /**
+     * A click in the menu: who, which slot, which click (left, right, shift...), and the event. A handler can cancel with
+     * {@code event().setCancelled(true)}; vanilla's click has no event and decides before the handler, so code meant for both
+     * should not depend on cancelling.
+     */
     public record GuiClick(Player player, int slot, Click click, InventoryPreClickEvent event) {
         public void close() {
             Stdlib.scheduler().sync().execute(player::closeInventory);

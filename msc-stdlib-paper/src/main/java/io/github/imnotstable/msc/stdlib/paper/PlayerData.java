@@ -43,6 +43,7 @@ public final class PlayerData<T> {
         return data;
     }
 
+    /** The player's data; loaded at pre-login, so it is a cache hit on the main thread (vanilla loads at join and an early call can wait on disk). */
     public T get(Player player) {
         return get(player.getUniqueId());
     }

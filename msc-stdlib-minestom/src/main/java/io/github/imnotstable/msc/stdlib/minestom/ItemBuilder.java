@@ -43,9 +43,11 @@ public final class ItemBuilder {
         return new ItemBuilder(ItemStack.builder(material));
     }
 
-    /** A copy of {@code item} to change. */
+    /** A copy of {@code item} to change; its lore is kept, so {@code lore("x")} appends to it. */
     public static ItemBuilder from(ItemStack item) {
-        return new ItemBuilder(item.builder());
+        ItemBuilder b = new ItemBuilder(item.builder());
+        b.lore.addAll(item.get(DataComponents.LORE, List.of()));
+        return b;
     }
 
     /** A player head with {@code skin}. */

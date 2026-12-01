@@ -56,6 +56,10 @@ public interface Scheduler {
     interface Task {
         void cancel();
 
+        /**
+         * Whether the task was cancelled. After a one-shot task ran, Minestom reports {@code true} (the task is no longer alive)
+         * while Paper and vanilla report {@code false} until {@link #cancel} is called: do not use it to tell "finished" from "pending".
+         */
         boolean cancelled();
     }
 }

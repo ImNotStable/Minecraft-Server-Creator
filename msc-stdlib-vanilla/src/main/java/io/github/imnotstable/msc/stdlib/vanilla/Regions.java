@@ -85,11 +85,16 @@ public final class Regions {
             return this;
         }
 
+        /**
+         * Runs when the player enters; leaving is {@link #onLeave}. Both come from a poll every 5 ticks: up to 250 ms late, and a fast
+         * crossing can be missed, so do not use them for exact timing. Cancelled moves still count.
+         */
         public Area onEnter(Consumer<ServerPlayer> action) {
             enter.add(action);
             return this;
         }
 
+        /** Runs when the player leaves; see {@link #onEnter} for when it fires on this platform. */
         public Area onLeave(Consumer<ServerPlayer> action) {
             leave.add(action);
             return this;

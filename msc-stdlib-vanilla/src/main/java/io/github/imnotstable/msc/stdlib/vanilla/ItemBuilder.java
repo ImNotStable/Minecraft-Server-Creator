@@ -41,8 +41,11 @@ public final class ItemBuilder {
         return new ItemBuilder(new ItemStack(item));
     }
 
+    /** A copy of {@code stack} to change; its lore is kept, so {@code lore(line)} appends to it. */
     public static ItemBuilder from(ItemStack stack) {
-        return new ItemBuilder(stack.copy());
+        ItemBuilder b = new ItemBuilder(stack.copy());
+        b.lore.addAll(stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines());
+        return b;
     }
 
     /** A player head with {@code profile}'s skin. */

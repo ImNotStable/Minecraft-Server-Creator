@@ -217,6 +217,7 @@ class FabricToolkitTest {
                 net.minecraft.network.chat.Component.literal("b")).build();
         ItemStack again = ItemBuilder.from(lored).lore(java.util.List.of(net.minecraft.network.chat.Component.literal("c"))).build();
         assertThat(again.get(lore).lines()).hasSize(1);
+        assertThat(ItemBuilder.from(lored).lore(net.minecraft.network.chat.Component.literal("c")).build().get(lore).lines()).hasSize(3);
         assertThat(ItemBuilder.from(lored).lore(java.util.List.of()).build().get(lore).lines()).isEmpty();
     }
 

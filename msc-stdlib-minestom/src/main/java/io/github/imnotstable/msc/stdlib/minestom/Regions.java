@@ -78,11 +78,16 @@ public final class Regions {
             return this;
         }
 
+        /**
+         * Runs when the player enters; leaving is {@link #onLeave}. Both fire when the player's block changes, not on a teleport (Minestom
+         * has no teleport event: the next move notices), and cancelled moves still count.
+         */
         public Area onEnter(Consumer<Player> action) {
             enter.add(action);
             return this;
         }
 
+        /** Runs when the player leaves; see {@link #onEnter} for when it fires on this platform. */
         public Area onLeave(Consumer<Player> action) {
             leave.add(action);
             return this;

@@ -72,7 +72,8 @@ public final class Players {
 
     /**
      * Copies the player's state. A game hands a player back as they came: {@code Snapshot s = snapshot(p)} on join,
-     * {@link #reset} and play, then {@link #restore} on leave and on quit.
+     * {@link #reset} and play, then {@link #restore} on leave and on quit. The location is the one at {@code snapshot} time;
+     * {@code restore} clears the container first, then puts the items back.
      */
     public static Snapshot snapshot(ServerPlayer player) {
         return new Snapshot(List.copyOf(copyItems(player.getInventory())), player.experienceLevel, player.experienceProgress, player.getHealth(),

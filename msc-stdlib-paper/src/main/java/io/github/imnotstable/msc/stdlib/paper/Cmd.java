@@ -158,6 +158,11 @@ public final class Cmd {
         return this;
     }
 
+    /**
+     * Only players may run this command. The parent's flag is checked before a subcommand runs, so it covers every sub (the
+     * shared {@code CommandTree} on Minestom and vanilla checks each sub's own flag). The tab list shows every sub, including
+     * ones the sender lacks permission for ({@code CommandTree} hides them).
+     */
     public Cmd playerOnly() {
         this.playerOnly = true;
         return this;
