@@ -8,7 +8,10 @@ import io.github.imnotstable.msc.stdlib.text.Messages;
 import io.github.imnotstable.msc.stdlib.text.Text;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -204,5 +207,38 @@ class PaperToolkitTest {
         Lang lang = Lang.of(Messages.of("en", Map.of("hi", "<green>Hi <name>")));
         lang.send(p, "hi", "name", "Alex");
         assertThat(next(p)).isEqualTo("Hi Alex");
+    }
+
+    @Test
+    void snapshotRestoreRoundTrip() {
+        PlayerMock p = server.addPlayer();
+        p.getInventory().setItem(3, ItemStack.of(Material.STONE, 5));
+        p.getInventory().setHelmet(ItemStack.of(Material.IRON_HELMET));
+        p.getInventory().setItemInOffHand(ItemStack.of(Material.SHIELD));
+        p.setLevel(7);
+        p.setExp(0.5f);
+        p.setHealth(9);
+        p.setFoodLevel(11);
+        p.setSaturation(2f);
+        p.setGameMode(GameMode.ADVENTURE);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 600, 1));
+        Location home = p.getLocation().clone();
+        Players.Snapshot snap = Players.snapshot(p);
+        Players.reset(p, GameMode.SURVIVAL);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 600, 0));
+        p.teleport(home.clone().add(40, 0, 40));
+        Players.restore(p, snap);
+        assertThat(p.getInventory().getItem(3)).isEqualTo(ItemStack.of(Material.STONE, 5));
+        assertThat(p.getInventory().getHelmet()).isEqualTo(ItemStack.of(Material.IRON_HELMET));
+        assertThat(p.getInventory().getItemInOffHand()).isEqualTo(ItemStack.of(Material.SHIELD));
+        assertThat(p.getLevel()).isEqualTo(7);
+        assertThat(p.getExp()).isEqualTo(0.5f);
+        assertThat(p.getHealth()).isEqualTo(9);
+        assertThat(p.getFoodLevel()).isEqualTo(11);
+        assertThat(p.getSaturation()).isEqualTo(2f);
+        assertThat(p.getGameMode()).isEqualTo(GameMode.ADVENTURE);
+        assertThat(p.hasPotionEffect(PotionEffectType.SPEED)).isTrue();
+        assertThat(p.hasPotionEffect(PotionEffectType.BLINDNESS)).isFalse();
+        assertThat(p.getLocation().distance(home)).isZero();
     }
 }
