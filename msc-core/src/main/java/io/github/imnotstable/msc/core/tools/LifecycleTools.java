@@ -72,7 +72,7 @@ public final class LifecycleTools {
                         .opt("proxy", "string", "velocity or bungeecord: backend behind that proxy; none: off")
                         .opt("servers", "strings", "Proxy: Paper backends it starts, such as lobby, game")
                         .opt("mode", "string", "build (creative, peaceful) or game (survival, normal)")
-                        .range("port", 1, 65535 - ServerSetup.RCON_OFFSET, "Game port; RCON: first free from port+10")
+                        .range("port", 1, 65535 - ServerSetup.RCON_OFFSET, "Game port; moves RCON to first free from port+10")
                         .opt("bedrock", "boolean", "Geyser+Floodgate for Bedrock players; false removes")
                         .opt("acceptEula", "boolean", EulaPrompts.EULA_ARG),
                 setup::run);

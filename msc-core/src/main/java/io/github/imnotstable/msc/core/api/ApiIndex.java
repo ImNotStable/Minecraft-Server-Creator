@@ -333,7 +333,14 @@ public final class ApiIndex {
             up.stream().flatMap(parent -> parent.members().stream().filter(x -> x.name().equalsIgnoreCase(want))
                     .map(x -> c.simpleName() + " inherits " + x.name() + " from " + parent.simpleName() + ": "
                             + parent.simpleName() + "#" + x.text())).findFirst().ifPresent(inherited::add);
-            complete &= Stream.concat(Stream.of(c), up.stream()).allMatch(k -> k.supertypes().stream().allMatch(classes::containsKey));
+            if (inherited.stream().noneMatch(i -> i.startsWith(c.simpleName() + " inherits"))) {
+                up.stream().flatMap(parent -> parent.constants().stream().filter(want::equalsIgnoreCase)
+                        .map(k -> c.simpleName() + " inherits " + k + " from " + parent.simpleName() + ": " + parent.simpleName() + "." + k))
+                        .findFirst().ifPresent(inherited::add);
+            }
+            // java.lang.Object is never indexed and never declares what an API caller looks for: not a reason to hedge.
+            complete &= Stream.concat(Stream.of(c), up.stream()).allMatch(k -> k.supertypes().stream()
+                    .allMatch(t -> classes.containsKey(t) || t.equals("java.lang.Object")));
         }
         if (!inherited.isEmpty()) {
             return String.join("; ", inherited);

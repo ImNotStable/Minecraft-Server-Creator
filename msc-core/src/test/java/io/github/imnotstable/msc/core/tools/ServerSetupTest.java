@@ -59,6 +59,15 @@ class ServerSetupTest {
         assertThat(free).isGreaterThanOrEqualTo(30000);
     }
 
+    /** MSC-221: on Flux a loopback-only listener must not look free (a wildcard bind can succeed beside it). */
+    @Test
+    void freePortSkipsALoopbackOnlyListener() throws Exception {
+        try (java.net.ServerSocket held = new java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress())) {
+            int p = held.getLocalPort();
+            assertThat(ServerSetup.freePort(p)).isGreaterThan(p);
+        }
+    }
+
     @Test
     void portIsRefusedForAProxyAndMinestom() {
         var args = new io.github.imnotstable.msc.core.tool.Args(

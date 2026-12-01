@@ -243,6 +243,27 @@ class ApiIndexTest {
                 .contains("api_class name=a.ServerPlayer or b.ServerPlayer");
     }
 
+    /** MSC-221: an ancestor's constant is inherited too; a class whose only parent is Object gets the short "has no". */
+    @Test
+    void anInheritedConstantIsNotAbsentAndObjectDoesNotHedge(@TempDir Path tmp) throws Exception {
+        Path j = tmp.resolve("const.jar");
+        try (OutputStream out = Files.newOutputStream(j); JarOutputStream zip = new JarOutputStream(out)) {
+            byte[] entity = ClassFile.of().build(ClassDesc.of("a.Entity"), cb -> cb
+                    .withFlags(ClassFile.ACC_PUBLIC).withSuperclass(ClassDesc.of("java.lang.Object"))
+                    .withField("SOME_FIELD", ClassDesc.of("a.Entity"), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC
+                            | ClassFile.ACC_FINAL | ClassFile.ACC_ENUM));
+            zip.putNextEntry(new JarEntry("a/Entity.class"));
+            zip.write(entity);
+            zip.closeEntry();
+            klass(zip, "a.ServerPlayer", "a.Entity", false);
+        }
+        ApiIndex idx = ApiIndex.load(List.of(j));
+        assertThat(idx.search("ServerPlayer.SOME_FIELD", null, 5, 100))
+                .isEqualTo("ServerPlayer inherits SOME_FIELD from Entity: Entity.SOME_FIELD");
+        assertThat(idx.search("ServerPlayer.NOPE", null, 5, 100)).startsWith("ServerPlayer has no NOPE")
+                .doesNotContain("indexed supertypes");
+    }
+
     private static void klass(JarOutputStream zip, String name, String superclass, boolean getX) throws Exception {
         byte[] bytes = ClassFile.of().build(ClassDesc.of(name), cb -> {
             cb.withFlags(ClassFile.ACC_PUBLIC).withSuperclass(ClassDesc.of(superclass));

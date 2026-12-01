@@ -374,6 +374,8 @@ final class ServerSetup {
         for (int p = from; p <= 65535; p++) {
             try {
                 new java.net.ServerSocket(p).close();
+                // a loopback-only listener can sit beside a wildcard bind (Windows), so probe loopback too
+                new java.net.ServerSocket(p, 50, java.net.InetAddress.getLoopbackAddress()).close();
                 return p;
             } catch (IOException held) {
                 // taken: try the next one
