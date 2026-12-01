@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 
 /**
  * Folia's global region thread, which has no chunks: server-wide work (info, console commands, packs) runs here, as Folia
- * runs console commands. {@link #run} refuses; {@link RegionThreads} runs world jobs on the region that owns their
+ * runs console commands. {@link #run} is an internal error; {@link RegionThreads} runs world jobs on the region that owns their
  * chunks and sends the rest here (ADR 0045, 0100).
  */
 final class GlobalRegionMainThread implements MainThread {
@@ -52,6 +52,6 @@ final class GlobalRegionMainThread implements MainThread {
 
     @Override
     public <T> T run(SlicedJob<T> job) {
-        throw new OpException(ErrorCodes.UNKNOWN_OP, "world operations are not supported on Folia");
+        throw new IllegalStateException("a world job reached the global region thread; RegionThreads should have taken it");
     }
 }

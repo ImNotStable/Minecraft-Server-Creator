@@ -57,7 +57,7 @@ class GlobalRegionMainThreadTest {
     }
 
     @Test
-    void worldJobsAreRefused() {
+    void aWorldJobReachingTheGlobalThreadIsAnInternalError() {
         SlicedJob<Integer> job = new SlicedJob<>() {
             @Override
             public boolean step(long deadlineNanos) {
@@ -69,8 +69,8 @@ class GlobalRegionMainThreadTest {
                 return 1;
             }
         };
-        assertThatThrownBy(() -> main().run(job)).isInstanceOf(OpException.class)
-                .hasMessageContaining("not supported on Folia");
+        assertThatThrownBy(() -> main().run(job)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("RegionThreads should have taken it");
     }
 
     @Test
