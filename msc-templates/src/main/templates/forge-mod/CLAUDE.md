@@ -19,7 +19,7 @@ Minecraft Forge server mod for Minecraft {{mcVersion}}, Java {{javaVersion}}, Gr
 
 - `run/eula.txt` must say `eula=true` before the server starts. Accepting the Minecraft EULA (https://aka.ms/MinecraftEULA) is the owner's decision: if it says `false`, ask them, never change it yourself.
 - Offline mode, bound to {{serverIp}}:{{serverPort}}; RCON on port {{rconPort}}, password `rcon.password` in `run/server.properties`.
-- Entities your code spawns (an NPC, armor stand, display, arena mob) need a loaded chunk, and this version has no spawn chunks: spawning at server start into an unloaded chunk does nothing and logs nothing. Spawn only in a chunk you keep loaded (`forceload add x z`, or a forced chunk from the loader's API) and spawn again on every start.
+- Entities your code spawns (an NPC, armor stand, display, arena mob) need a loaded chunk, and this version has no spawn chunks: spawning at server start into an unloaded chunk does nothing and logs nothing. Spawn only in a chunk you keep loaded (`forceload add x z`, or a forced chunk from the loader's API) and spawn again on every start (the stdlib `Hologram` keeps its own chunk loaded until `remove()`).
 
 ## From scratch
 
