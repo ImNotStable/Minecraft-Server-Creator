@@ -1,10 +1,10 @@
 
 ## Corpus Check
-- 74 files · ~35,395 words
+- 74 files · ~35,439 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1317 nodes · 2912 edges · 59 communities (25 shown, 34 thin omitted)
+- 1317 nodes · 2915 edges · 59 communities (25 shown, 34 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 188 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
@@ -12,7 +12,7 @@
 - Permissions
 - CommandTree
 - MongoRepository
-- net.kyori.adventure.audience.Audience
+- .mm
 - MinestomScheduler
 - Datapack
 - Cache
@@ -101,7 +101,7 @@ Nodes (7): CommandTree, Ctx, Fail, Source, Cooldowns, Cmd, CommandTree.Source
 Cohesion: 0.06
 Nodes (6): Messenger, Messenger, Subscription, Mongo, Store<>, MongoRepository
 
-### Community 3 - "net.kyori.adventure.audience.Audience"
+### Community 3 - ".mm"
 Cohesion: 0.07
 Nodes (5): Messages, Bar, Feedback, Sounds, Lang
 
@@ -208,6 +208,6 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `CommandTree` be split into smaller, more focused modules?**
   _Cohesion score 0.05902980713033314 - nodes in this community are weakly interconnected._
 - **Why does `Store` connect `Permissions` to `MongoRepository`, `MongoRepository.java`, `MinestomScheduler`, `map`, `Redis`, `ColumnType`, `Codec`, `Override`?**
-  _High betweenness centrality (0.094) - this node is a cross-community bridge._
+  _High betweenness centrality (0.093) - this node is a cross-community bridge._
 - **Should `MongoRepository` be split into smaller, more focused modules?**
   _Cohesion score 0.06429070580013976 - nodes in this community are weakly interconnected._

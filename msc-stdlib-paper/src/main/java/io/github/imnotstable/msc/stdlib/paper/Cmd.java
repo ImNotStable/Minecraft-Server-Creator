@@ -240,10 +240,13 @@ public final class Cmd {
                         .stream().distinct().map(s -> s.name + (s.usage.isEmpty() ? "" : " " + s.usage)).toList())));
                 return;
             }
-            if (cooldown != null && sender instanceof Player p && !cooldowns.tryUse(p.getUniqueId(), cooldown)) {
+            if (cooldown != null && sender instanceof Player p && !cooldowns.ready(p.getUniqueId())) {
                 throw new Fail("Wait " + Format.duration(cooldowns.remaining(p.getUniqueId())) + ".");
             }
             executor.accept(new Ctx(sender, args, label + (usage.isEmpty() ? "" : " " + usage)));
+            if (cooldown != null && sender instanceof Player p) {
+                cooldowns.set(p.getUniqueId(), cooldown); // only a run that did not Fail costs the wait
+            }
         } catch (Fail f) {
             sender.sendMessage(Text.mm(f.getMessage()));
         }

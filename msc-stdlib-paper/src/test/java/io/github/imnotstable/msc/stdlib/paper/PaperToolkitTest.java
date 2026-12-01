@@ -193,6 +193,23 @@ class PaperToolkitTest {
     }
 
     @Test
+    void aFailedRunDoesNotSpendTheCooldown() {
+        PlayerMock p = server.addPlayer();
+        int[] runs = {0};
+        Cmd cmd = Cmd.create("pay").cooldown(Duration.ofMinutes(1)).executes(c -> {
+            if (runs[0]++ == 0) {
+                throw new Cmd.Fail("bad amount");
+            }
+        });
+        cmd.run(p, new String[0], "/pay");
+        cmd.run(p, new String[0], "/pay"); // runs again, the first one failed
+        cmd.run(p, new String[0], "/pay"); // now inside the wait
+        assertThat(runs[0]).isEqualTo(2);
+        assertThat(next(p)).isEqualTo("bad amount");
+        assertThat(next(p)).startsWith("Wait ");
+    }
+
+    @Test
     void playersAndLanguages() {
         PlayerMock p = server.addPlayer();
         ItemStack stack = ItemStack.of(Material.STONE, 64);

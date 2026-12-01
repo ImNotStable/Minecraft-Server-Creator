@@ -2,7 +2,7 @@ package io.github.imnotstable.msc.stdlib.minestom;
 
 import io.github.imnotstable.msc.stdlib.cmd.CommandTree;
 import io.github.imnotstable.msc.stdlib.perm.Permissions;
-import net.kyori.adventure.text.Component;
+import io.github.imnotstable.msc.stdlib.text.Text;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.command.CommandSender;
 import net.minestom.server.command.builder.Command;
@@ -15,8 +15,10 @@ import java.util.UUID;
 
 /**
  * Server commands from a {@link CommandTree}: subcommands, permissions, player-only checks, cooldowns, usage and tab
- * completion. Minestom has no permission system: nodes go through {@link #permissions(Permissions)}; without it, a
- * command with a permission is console-only.
+ * completion. Minestom has no permission system: nodes go through {@link #permissions(Permissions)}; without it, players
+ * with permission level 2 or more ({@code Player.setPermissionLevel}, the vanilla operator rule) pass every node and
+ * everyone else passes none. Replies and {@code Fail} messages are MiniMessage, as on Paper: write a literal
+ * {@code <} as {@code \<} (or run text through {@code Text.escape}).
  *
  * <pre>{@code
  * Cmd.register(CommandTree.create("spawn").playerOnly().executes(c -> Cmd.player(c).teleport(spawn)));
@@ -62,7 +64,7 @@ public final class Cmd {
         if (!(sender instanceof Player p)) {
             return true;
         }
-        return permissions != null && permissions.has(p.getUuid(), node);
+        return permissions != null ? permissions.has(p.getUuid(), node) : p.getPermissionLevel() >= 2;
     }
 
     private static CommandTree.Source source(CommandSender sender) {
@@ -84,12 +86,12 @@ public final class Cmd {
 
             @Override
             public void reply(String text) {
-                sender.sendMessage(Component.text(text));
+                sender.sendMessage(Text.mm(text));
             }
 
             @Override
             public void fail(String text) {
-                sender.sendMessage(Component.text(text));
+                sender.sendMessage(Text.mm(text));
             }
         };
     }

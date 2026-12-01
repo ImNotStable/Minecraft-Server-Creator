@@ -1,5 +1,6 @@
 package io.github.imnotstable.msc.stdlib.minestom;
 
+import io.github.imnotstable.msc.stdlib.cmd.CommandTree;
 import io.github.imnotstable.msc.stdlib.geom.Cuboid;
 import io.github.imnotstable.msc.stdlib.geom.Vec3;
 import io.github.imnotstable.msc.stdlib.text.Messages;
@@ -22,6 +23,7 @@ import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 import net.minestom.server.potion.Potion;
 import net.minestom.server.potion.PotionEffect;
+import net.minestom.server.network.packet.server.play.SystemChatPacket;
 import net.minestom.testing.Env;
 import net.minestom.testing.EnvTest;
 import org.junit.jupiter.api.Test;
@@ -90,6 +92,22 @@ class MinestomToolkitTest {
         } finally {
             Cmd.permissions(null);
         }
+    }
+
+    @Test
+    void withoutPermissionsOperatorsPassAndFailMessagesAreMiniMessage(Env env) {
+        Stdlib.init(env.process());
+        var connection = env.createConnection();
+        var chat = connection.trackIncoming(SystemChatPacket.class);
+        Player p = connection.connect(env.createFlatInstance(), new Pos(0, 42, 0));
+        assertThat(Cmd.permitted(p, "any.node")).isFalse();
+        p.setPermissionLevel(2);
+        assertThat(Cmd.permitted(p, "any.node")).isTrue();
+        Cmd.register(CommandTree.create("oops").executes(c -> {
+            throw new CommandTree.Fail("<red>bad");
+        }));
+        env.process().command().execute(p, "oops");
+        chat.assertSingle(m -> assertThat(Text.plain(m.message())).isEqualTo("bad"));
     }
 
     @Test
