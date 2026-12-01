@@ -304,6 +304,11 @@ public final class Gui {
         }
     }
 
+    /** The menu a player sees, for tests that click it without a server. */
+    ChestMenu menu(Inventory inventory) {
+        return new Menu(0, inventory);
+    }
+
     private final class Menu extends ChestMenu {
         Menu(int id, Inventory inventory) {
             super(TYPES.get(rows - 1), id, inventory, container, rows);
@@ -311,19 +316,22 @@ public final class Gui {
 
         @Override
         public void clicked(int slot, int button, ContainerInput input, Player player) {
+            // the handler first, as on Paper and Minestom: it sees the stacks as the player clicked them
+            if (slot >= 0 && slot < container.getContainerSize()) {
+                dispatch(player instanceof ServerPlayer sp ? sp : null, slot, button, input);
+            }
             if (allows(slot, input)) {
                 super.clicked(slot, button, input, player);
             } else {
                 sendAllDataToRemote(); // undo what the client already showed
             }
-            if (player instanceof ServerPlayer sp && slot >= 0 && slot < container.getContainerSize()) {
-                dispatch(sp, slot, button, input);
-            }
         }
 
         @Override
         public ItemStack quickMoveStack(Player player, int slot) {
-            return ItemStack.EMPTY;
+            // shift-click on an editable menu slot moves the item to the player's inventory; fixed slots stay put
+            return slot >= 0 && slot < container.getContainerSize() && editable.contains(slot)
+                    ? super.quickMoveStack(player, slot) : ItemStack.EMPTY;
         }
 
         @Override

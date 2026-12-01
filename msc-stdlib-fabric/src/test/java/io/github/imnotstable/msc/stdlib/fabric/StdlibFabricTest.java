@@ -8,6 +8,9 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.entity.EntityEquipment;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -19,6 +22,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class StdlibFabricTest {
     private static boolean bound;
@@ -63,6 +67,32 @@ class StdlibFabricTest {
         assertThat(gui.allows(40, ContainerInput.PICKUP)).isTrue();      // the player's own inventory
         assertThat(gui.allows(40, ContainerInput.QUICK_MOVE)).isFalse(); // shift-click into the menu
         assertThat(gui.item(5).is(Items.STAINED_GLASS_PANE.gray())).isTrue();
+    }
+
+    @Test
+    void aClickHandlerSeesTheStackBeforeTheClickMovesIt() {
+        List<ItemStack> seen = new ArrayList<>();
+        Gui[] holder = new Gui[1];
+        Gui gui = holder[0] = Gui.chest(3, Component.literal("Shop"))
+                .set(0, new ItemStack(Items.DIAMOND, 3), c -> seen.add(holder[0].item(0).copy())).editable(0);
+        ChestMenu menu = gui.menu(new Inventory(null, new EntityEquipment()));
+        // vanilla's click needs a real player and throws without one; the handler has run by then, before the move
+        assertThatThrownBy(() -> menu.clicked(0, 0, ContainerInput.PICKUP, null)).isInstanceOf(RuntimeException.class);
+        assertThat(seen).hasSize(1);
+        assertThat(seen.getFirst().getCount()).isEqualTo(3);
+        assertThat(gui.item(0).getCount()).isEqualTo(3);
+    }
+
+    @Test
+    void shiftClickMovesAnEditableSlotButNotAFixedOne() {
+        Gui gui = Gui.chest(3, Component.literal("Shop")).set(0, new ItemStack(Items.DIAMOND, 3))
+                .set(1, new ItemStack(Items.GOLD_INGOT, 2)).editable(0);
+        ChestMenu menu = gui.menu(new Inventory(null, new EntityEquipment()));
+        menu.quickMoveStack(null, 0);
+        menu.quickMoveStack(null, 1);
+        assertThat(gui.item(0).isEmpty()).isTrue();
+        assertThat(menu.slots.stream().skip(27).anyMatch(s -> s.getItem().is(Items.DIAMOND))).isTrue();
+        assertThat(gui.item(1).getCount()).isEqualTo(2);
     }
 
     @Test
