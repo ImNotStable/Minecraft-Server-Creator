@@ -80,6 +80,19 @@ class StdlibFabricTest {
     }
 
     @Test
+    void aThrowingTaskDoesNotStallTheTick() {
+        TickScheduler s = new TickScheduler();
+        int[] count = {0};
+        s.later(0, () -> {
+            throw new IllegalStateException("boom");
+        });
+        s.repeat(0, 1, () -> count[0]++);
+        s.tick();
+        s.tick();
+        assertThat(count[0]).isEqualTo(2);
+    }
+
+    @Test
     void theSchedulerRunsOnTicks() {
         TickScheduler s = new TickScheduler();
         List<String> ran = new ArrayList<>();

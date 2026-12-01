@@ -35,7 +35,7 @@ public final class MinestomScheduler implements Scheduler {
     @Override
     public Task repeat(long delayTicks, long periodTicks, Runnable task) {
         return wrap(scheduler.buildTask(task).delay(delay(delayTicks))
-                .repeat(TaskSchedule.tick((int) periodTicks)).schedule());
+                .repeat(TaskSchedule.tick((int) Math.max(1, periodTicks))).schedule());
     }
 
     /** Minestom refuses a 0-tick schedule; 0 means now. */

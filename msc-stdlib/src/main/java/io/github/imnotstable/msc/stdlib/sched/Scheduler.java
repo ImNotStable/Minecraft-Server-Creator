@@ -10,7 +10,10 @@ import java.util.function.Supplier;
  * (20 a second); {@link #ticks} converts.
  */
 public interface Scheduler {
-    /** Runs on the main (game) thread. */
+    /**
+     * Runs on the main (game) thread. Called from the main thread it may run inline (Paper) or next tick (Minestom,
+     * the mod loaders); do not rely on either.
+     */
     Executor sync();
 
     /** Runs off the main thread; never touch the world from there. */

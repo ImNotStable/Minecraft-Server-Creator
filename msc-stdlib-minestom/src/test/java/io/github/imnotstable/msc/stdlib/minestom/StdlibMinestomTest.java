@@ -93,6 +93,17 @@ class StdlibMinestomTest {
     }
 
     @Test
+    void periodZeroRunsOncePerTick(Env env) {
+        Stdlib.init(env.process());
+        int[] runs = {0};
+        var task = Stdlib.scheduler().repeat(0, 0, () -> runs[0]++);
+        env.tick();
+        env.tick();
+        task.cancel();
+        assertThat(runs[0]).isEqualTo(2);
+    }
+
+    @Test
     void schedulerCountsDown(Env env) {
         Stdlib.init(env.process());
         List<Integer> ticks = new ArrayList<>();
