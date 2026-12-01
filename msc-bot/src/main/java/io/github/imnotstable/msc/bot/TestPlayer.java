@@ -233,6 +233,8 @@ public final class TestPlayer implements Bot {
     private volatile long worldAge = -1;
     /** When the player first came into the world; the first call after it reports what showed how soon. */
     private Long joinedAt;
+    /** The bot joined in an earlier player_test call, so a menu its join opened is gone. */
+    private boolean joinedEarlier;
     /** The tick of the first login, -1 before it: inventory and hud wait up to {@link #KIT_TICKS} after it. */
     private long joinTick = -1;
     private boolean joinReported;
@@ -350,6 +352,7 @@ public final class TestPlayer implements Bot {
     public <E extends Exception> String run(List<String> lines, String world, StepListener<E> onResult,
                                             LongSupplier serverAge) throws InterruptedException, E {
         startScript(new AtomicInteger(), false);
+        joinedEarlier = false; // run() is a bot's own session, not a later player_test call
         try {
             TurnReport report = runTurn(lines, world, onResult, serverAge, 1);
             String time = report.timing().line("", !lines.isEmpty());
@@ -529,6 +532,7 @@ public final class TestPlayer implements Bot {
     @Override
     public synchronized void startScript(AtomicInteger stepNumber, boolean joinedThisCall) {
         scriptActive = true;
+        joinedEarlier = !joinedThisCall;
         scriptStep = stepNumber;
         heardAtStep = heardAtPreviousStep = heardCount;
         heardAtUntilEnd = joinedThisCall ? 0 : heardCount;
@@ -1036,6 +1040,12 @@ public final class TestPlayer implements Bot {
                 org.geysermc.mcprotocollib.protocol.data.game.inventory.ContainerActionType.CLICK_ITEM,
                 org.geysermc.mcprotocollib.protocol.data.game.inventory.ClickItemAction.LEFT_CLICK, null, Map.of()));
         return true;
+    }
+
+    /** Why a click found no menu; after an earlier join it says how to get the join menu back. */
+    String noMenu() {
+        return joinedEarlier ? "no menu open; the bot joined before this run, fresh=true rejoins it, so your join handler runs again"
+                : "no menu open";
     }
 
     /** Close the menu a server opened, like pressing Escape; false when none is open. */

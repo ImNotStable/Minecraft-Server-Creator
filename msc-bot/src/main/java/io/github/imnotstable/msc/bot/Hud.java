@@ -490,7 +490,10 @@ final class Hud {
     }
 
     private String line(String owner, Score score) {
-        return LEGACY_CODES.matcher(lineText(owner, score, true)).replaceAll("").strip() + " " + score.value();
+        String text = LEGACY_CODES.matcher(lineText(owner, score, true)).replaceAll("").strip();
+        String format = score.format() != null ? score.format() : formats.get(sidebar);
+        // A blank number format (26.x sidebars) draws no number; a fixed one draws its text instead.
+        return format == null ? text + " " + score.value() : format.isEmpty() ? text : text + " " + format;
     }
 
     /** The line's words; a colour-code owner is how sidebar plugins name a line, so findings leave it out. */
@@ -503,7 +506,9 @@ final class Hud {
         } else {
             Team team = teams.get(teamOf.get(owner));
             String name = withOwner || team == null ? owner : "";
-            text = team == null ? name : (team.prefix() + name + team.suffix()).strip();
+            // An empty display with no team is a blank line (vanilla Sidebar's spacer), not an unnamed one.
+            text = team != null ? (team.prefix() + name + team.suffix()).strip()
+                    : score.display() != null ? "" : name;
         }
         return text;
     }

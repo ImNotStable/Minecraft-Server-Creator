@@ -114,6 +114,20 @@ class HudTest {
     }
 
     @Test
+    void sidebarWithBlankNumbersShowsOnlyTheLineText() {
+        // As the stdlib Sidebar sends it: blank number format, the words in each line's display, msc_line_N owners.
+        hud.accept(new ClientboundSetObjectivePacket("side", ObjectiveAction.ADD, Component.text("Arena"),
+                ScoreType.INTEGER, BlankFormat.INSTANCE));
+        hud.accept(new ClientboundSetDisplayObjectivePacket(ScoreboardPosition.SIDEBAR, "side"));
+        hud.accept(new ClientboundSetScorePacket("msc_line_0", "side", 2).withDisplay(Component.text("Kills: 3")));
+        // The spacer is a present but empty display with no team: a blank line, not its owner name.
+        hud.accept(new ClientboundSetScorePacket("msc_line_1", "side", 1).withDisplay(Component.empty()));
+        hud.accept(new ClientboundSetScorePacket("msc_line_2", "side", 0).withDisplay(Component.text("Gold: 120")));
+        assertThat(hud.report()).startsWith("sidebar \"Arena\": Kills: 3 |  | Gold: 120\n").doesNotContain("msc_line");
+        assertThat(hud.sidebar()).containsExactly("Arena", "Kills: 3", "", "Gold: 120");
+    }
+
+    @Test
     void keepsASubtitleSentBeforeItsTitleUntilTheTitlesAreCleared() {
         // Adventure's showTitle and vanilla /title send the subtitle first.
         hud.accept(new ClientboundSetSubtitleTextPacket(Component.text("Hold the gate")));

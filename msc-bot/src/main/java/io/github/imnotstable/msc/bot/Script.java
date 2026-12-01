@@ -220,7 +220,7 @@ final class Script {
                 if (what.matches("\\d+")) {
                     int slot = Integer.parseInt(what);
                     yield onceResult(line, p -> p.clickSlot(slot) ? success("clicked menu slot " + slot)
-                            : failure("no menu open"), 5);
+                            : failure(p.noMenu()), 5);
                 }
                 yield onceResult(line, p -> {
                     String ran = p.clickChat(what);

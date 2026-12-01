@@ -41,6 +41,8 @@ class ScriptStepsTest {
         TestPlayer p = at(new FlatWorld(), null, 0.5, 1, 0.5);
         Script.Step failed = Script.parse("click 1");
         assertThat(drive(p, failed, 20)).isEqualTo("no menu open");
+        p.startScript(new java.util.concurrent.atomic.AtomicInteger(), false); // a later player_test call
+        assertThat(drive(p, Script.parse("click 1"), 20)).contains("fresh=true rejoins it");
         assertThat(failed.await(java.time.Duration.ZERO).ok()).isFalse();
         Script.Step success = Script.parse("look 0 0");
         assertThat(drive(p, success, 20)).isEqualTo("ok");
