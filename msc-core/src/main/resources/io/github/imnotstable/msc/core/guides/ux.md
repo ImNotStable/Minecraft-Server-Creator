@@ -3,6 +3,7 @@ UX GUIDE: how a server feels polished. The standard library the template ships (
 EVERY ACTION GETS FEEDBACK
 - Sound + text + (often) particles. Choose one sound per meaning for this server (click, success, failure, reward) and keep to it; a failure says why and what to do.
 - Pick the right channel: chat for things to keep, action bar for live values (mana, cooldowns, combo), title/subtitle for big moments (region entered, boss down, level up), boss bar for progress over time (event timer, objective, boss health), sidebar for the few numbers a player checks often.
+- Tab list header and footer (`Feedback.tabList`) for who and where (server, mode, players online), updated on change.
 - Never spam: one message per action, cooldowns on repeated warnings.
 
 TEXT

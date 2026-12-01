@@ -11,6 +11,10 @@ import io.github.imnotstable.msc.stdlib.sched.Scheduler;
 import io.github.imnotstable.msc.stdlib.sched.Sequence;
 import io.github.imnotstable.msc.stdlib.text.Messages;
 import io.github.imnotstable.msc.stdlib.time.RateLimiter;
+import io.github.imnotstable.msc.stdlib.ui.Feedback;
+import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import io.github.imnotstable.msc.stdlib.util.Format;
 import io.github.imnotstable.msc.stdlib.util.Leaderboard;
 import io.github.imnotstable.msc.stdlib.util.Randoms;
@@ -233,5 +237,20 @@ class CoreUtilitiesTest {
             m.publish("chat", new Chat("lobby", "gone"));
             assertThat(got).containsExactly(new Chat("lobby", "hi"));
         }
+    }
+
+    @Test
+    void tabListSendsParsedHeaderAndFooterAndClears() {
+        List<String> got = new ArrayList<>();
+        var plain = PlainTextComponentSerializer.plainText();
+        Audience to = new Audience() {
+            @Override
+            public void sendPlayerListHeaderAndFooter(Component header, Component footer) {
+                got.add(plain.serialize(header) + "|" + plain.serialize(footer));
+            }
+        };
+        Feedback.tabList(to, "<gold>Lobby <n>", "<gray>Online: <n>", "n", "3");
+        Feedback.clearTabList(to);
+        assertThat(got).containsExactly("Lobby 3|Online: 3", "|");
     }
 }

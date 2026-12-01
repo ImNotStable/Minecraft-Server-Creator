@@ -8,7 +8,7 @@ import net.kyori.adventure.title.Title;
 import java.time.Duration;
 
 /**
- * Telling players what happened, in one call each: chat, action bar, title. Text is MiniMessage with placeholders as
+ * Telling players what happened, in one call each: chat, action bar, title, tab list. Text is MiniMessage with placeholders as
  * in {@link Text#mm}, styled by you: there is no stock success or fail look (ADR 0106). Works for anything that is an Adventure {@code Audience}: a player, a world or instance, the server.
  *
  * <pre>{@code
@@ -51,5 +51,14 @@ public final class Feedback {
 
     public static void clearTitle(Audience to) {
         to.clearTitle();
+    }
+
+    /** The tab list header and footer: who and where (server, mode, players online). Send again when it changes. */
+    public static void tabList(Audience to, String header, String footer, Object... placeholders) {
+        to.sendPlayerListHeaderAndFooter(Text.mm(header, placeholders), Text.mm(footer, placeholders));
+    }
+
+    public static void clearTabList(Audience to) {
+        to.sendPlayerListHeaderAndFooter(Component.empty(), Component.empty());
     }
 }
