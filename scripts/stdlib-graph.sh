@@ -2,12 +2,15 @@
 # Rebuilds the graphify graphs of msc-stdlib that the templates ship in libs/stdlib/graphify-out/ (ADR 0066).
 # Run after changing msc-stdlib or an adapter; msc-templates' StdlibGraphTest fails until you do.
 # Needs graphify on PATH (local AST extraction, no API key).
+# `scripts/stdlib-graph.sh --check` needs only python3: it names each platform whose graph is stale against the sources in
+# this checkout (exit 1 if any), with no Gradle. To test a branch against main: merge, then run it on the merge.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
+platforms="paper minestom fabric velocity bungeecord neoforge forge"
+if [ "${1:-}" = "--check" ]; then exec python3 "$root/scripts/stdlib-hash.py" check "$root" $platforms; fi
 out="$root/msc-templates/src/main/stdlib-graphs"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-platforms="paper minestom fabric velocity bungeecord neoforge forge"
 # The sources jars are what the templates ship (the mod loaders' include the shared msc-stdlib-vanilla code).
 tasks=":msc-stdlib:stdlibRepo"
 for platform in $platforms; do tasks="$tasks :msc-stdlib-$platform:stdlibRepo"; done
@@ -29,16 +32,6 @@ for platform in $platforms; do
   # Graphify heading "God Nodes" is renamed in our copies (ADR 0158); this step keeps the rename on every regeneration.
   grep -v '^# Graph Report' "$dir/graphify-out/GRAPH_REPORT.md" | sed 's/^## God Nodes (/## Hub nodes (/' > "$out/$platform/GRAPH_REPORT.md"
   # What StdlibGraphTest compares with the sources a template ships, to catch a stale graph.
-  python3 - "$dir/src" > "$out/$platform/sources.sha256" <<'PY'
-import hashlib, os, sys
-root = sys.argv[1]
-h = hashlib.sha256()
-paths = sorted(os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/")
-               for d, _, fs in os.walk(root) for f in fs if f.endswith(".java"))
-for p in paths:
-    h.update((p + "\n").encode())
-    h.update(open(os.path.join(root, p), "rb").read())
-print(h.hexdigest())
-PY
+  python3 "$root/scripts/stdlib-hash.py" tree "$dir/src" > "$out/$platform/sources.sha256"
   echo "$platform: $(python3 -c "import json,sys; g=json.load(open('$out/$platform/graph.json')); print(len(g['nodes']), 'nodes')")"
 done
