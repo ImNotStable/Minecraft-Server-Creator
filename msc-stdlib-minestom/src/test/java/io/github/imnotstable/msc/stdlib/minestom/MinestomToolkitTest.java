@@ -162,6 +162,21 @@ class MinestomToolkitTest {
     }
 
     @Test
+    void giveDropsWhatDoesNotFit(Env env) {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        Player p = env.createPlayer(world, new Pos(0, 42, 0));
+        for (int i = 0; i < 36; i++) {
+            p.getInventory().setItemStack(i, ItemStack.of(Material.STONE, 64));
+        }
+        ItemStack extra = ItemStack.of(Material.DIAMOND, 3);
+        assertThat(Players.give(p, extra)).isFalse();
+        assertThat(world.getEntities()).anySatisfy(e ->
+                assertThat(e).isInstanceOfSatisfying(net.minestom.server.entity.ItemEntity.class,
+                        d -> assertThat(d.getItemStack()).isEqualTo(extra)));
+    }
+
+    @Test
     void snapshotRestoreRoundTrip(Env env) {
         Stdlib.init(env.process());
         Instance world = env.createFlatInstance();

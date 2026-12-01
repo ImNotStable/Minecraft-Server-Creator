@@ -2,23 +2,34 @@ package io.github.imnotstable.msc.stdlib.minestom;
 
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.GameMode;
+import net.minestom.server.entity.ItemEntity;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.attribute.Attribute;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.potion.Potion;
 
+import java.time.Duration;
 import java.util.List;
 
 /** Everyday player chores in one call. */
 public final class Players {
     private Players() {}
 
-    /** Gives items; true when all fit (Minestom has no item drops of its own, so the rest is not given). */
+    /**
+     * Gives items; a stack that does not fit drops at the player's feet. True when everything fit. Unlike Paper,
+     * Minestom does not pick items up by itself: players collect the drop only once the game handles pickup
+     * ({@code setCanPickupItem(true)} plus a {@code PickupItemEvent} listener that adds the item).
+     */
     public static boolean give(Player player, ItemStack... items) {
         boolean all = true;
         for (ItemStack i : items) {
-            all &= player.getInventory().addItemStack(i);
+            if (!player.getInventory().addItemStack(i)) {
+                all = false;
+                ItemEntity drop = new ItemEntity(i);
+                drop.setPickupDelay(Duration.ofMillis(500));
+                drop.setInstance(player.getInstance(), player.getPosition());
+            }
         }
         return all;
     }
