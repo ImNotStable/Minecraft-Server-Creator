@@ -50,6 +50,12 @@ public final class BuildReview {
     static final int MIN_BUILT = 400;
     static final int MAX_PLAIN_TOPS = 60;
     static final int MAX_BARE_BASE = 50;
+    // A measure over fewer samples than its gate is not judged (no fix, no failure), and the summary says so.
+    static final int MIN_FLAT_FACES = 20;
+    static final int MIN_SPECKLED_FACES = 50;
+    static final int MIN_ROOF_BLOCKS = 50;
+    static final int MIN_TOPS = 20;
+    static final int MIN_BASE = 20;
     /** One furnishing per this many floor blocks under a roof. */
     static final int FLOOR_PER_PROP = 16;
 
@@ -239,29 +245,31 @@ public final class BuildReview {
         for (int i = 0; i < Math.min(4, top.size()); i++) {
             out.append(i == 0 ? "" : ", ").append(top.get(i).getKey()).append(' ').append(pct(top.get(i).getValue(), total)).append('%');
         }
-        out.append(String.format(Locale.ROOT, "\ndetail blocks %d%% (aim %d%%+), flat wall faces %d%% (aim under %d%%), "
-                + "speckled faces %d%% (aim under %d%%), shaped roof %d%%, speckled roof %d%% (aim under %d%%), "
-                + "lights %d\n", detailPct, MIN_DETAIL, flatPct, MAX_FLAT, speckledPct, MAX_SPECKLED, roofPct,
-                speckledRoofPct, MAX_SPECKLED_ROOF, lights));
-        out.append(String.format(Locale.ROOT, "plain wall tops %d%% (aim under %d%%), bare base %d%% (aim under %d%%), "
-                + "floor under a roof %d with %d furnishings, plants %d\n", plainTopPct, MAX_PLAIN_TOPS, bareBasePct,
-                MAX_BARE_BASE, floor, props, plants));
+        out.append(String.format(Locale.ROOT, "\ndetail blocks %d%% (aim %d%%+), flat wall faces %s, speckled faces %s, "
+                + "shaped roof %d%%, speckled roof %s, lights %d\n", detailPct, MIN_DETAIL,
+                measure(flatPct, faces, MIN_FLAT_FACES, "faces", MAX_FLAT),
+                measure(speckledPct, faces, MIN_SPECKLED_FACES, "faces", MAX_SPECKLED), roofPct,
+                measure(speckledRoofPct, roof[1], MIN_ROOF_BLOCKS, "roof blocks", MAX_SPECKLED_ROOF), lights));
+        out.append(String.format(Locale.ROOT, "plain wall tops %s, bare base %s, "
+                + "floor under a roof %d with %d furnishings, plants %d\n",
+                measure(plainTopPct, tops, MIN_TOPS, "tops", MAX_PLAIN_TOPS),
+                measure(bareBasePct, base, MIN_BASE, "base faces", MAX_BARE_BASE), floor, props, plants));
         AtmosphereReview.Result atmosphere = AtmosphereReview.review(grid, counts, b -> matches(b, LIGHTS));
         out.append(atmosphere.line()).append('\n');
         List<String> fixes = new ArrayList<>(doors(grid, names));
         fixes.addAll(masses(grid, names, isGround));
         fixes.addAll(WaterReview.fixes(grid, names, fluid, isGround));
-        if (flatPct > MAX_FLAT && faces >= 20) {
+        if (flatPct > MAX_FLAT && faces >= MIN_FLAT_FACES) {
             fixes.add("flat walls: give each wall depth (pillars or a frame 1 out, windows 1 in), a base and a trim "
                     + "line of stairs or slabs (trim at=base, band, top; sills, shutters, frames), and mix in variants "
                     + "of the main block (weather, a gradient a>b>c)");
         }
-        if (speckledPct > MAX_SPECKLED && faces >= 50) {
+        if (speckledPct > MAX_SPECKLED && faces >= MIN_SPECKLED_FACES) {
             fixes.add("speckled walls: a random mix of clashing colours reads as noise; mix only near tones "
                     + "(a block with its own cracked, mossy or polished variants) and put contrast in lines: "
                     + "trims, bands, frames, an accent at the focal point");
         }
-        if (speckledRoofPct > MAX_SPECKLED_ROOF && roof[1] >= 50) {
+        if (speckledRoofPct > MAX_SPECKLED_ROOF && roof[1] >= MIN_ROOF_BLOCKS) {
             fixes.add("speckled roof: seen from above, " + speckledRoofPct + "% of the roof is a lone block among "
                     + "clashing ones; keep a roof to one material and its near tones, weather it in streaks from the "
                     + "ridge and eaves (weather), and put contrast in lines: ridge, eaves, dormers");
@@ -284,11 +292,11 @@ public final class BuildReview {
         if (roofPct < MIN_ROOF && height >= 6 && !pier) {
             fixes.add("flat roofs: pitch them with stairs, overhang 1, and break long ridges with dormers or a tower");
         }
-        if (plainTopPct > MAX_PLAIN_TOPS && tops >= 20) {
+        if (plainTopPct > MAX_PLAIN_TOPS && tops >= MIN_TOPS) {
             fixes.add("plain wall tops: finish rooflines and wall tops with stairs, slabs, walls or fences (a cornice: "
                     + "trim at=top, a parapet, a roof with overhang)");
         }
-        if (bareBasePct > MAX_BARE_BASE && base >= 20) {
+        if (bareBasePct > MAX_BARE_BASE && base >= MIN_BASE) {
             // Sonnet 5.5 laid a plinth of full stone and planted flowers a block away, and still failed (ADR 0109).
             fixes.add("bare base: " + bareBasePct + "% of the faces where the build meets the ground are full blocks "
                     + "open to the air, a clean line; a plinth of full blocks is still that line: step it out with "
@@ -307,7 +315,7 @@ public final class BuildReview {
         }
         if (floor >= 24 && dark * 100 > floor * MAX_DARK) {
             fixes.add("dark rooms: " + pct(dark, floor) + "% of the floor inside has no light within " + LIGHT_REACH
-                    + " blocks (aim under " + MAX_DARK + "%), so it is dark and mobs spawn there; hang lanterns "
+                    + " blocks (aim at most " + MAX_DARK + "%), so it is dark and mobs spawn there; hang lanterns "
                     + "(decorate on=ceiling tip=lantern spacing=6) or set lights in walls and floors");
         }
         if (ladders > 0) {
@@ -341,7 +349,7 @@ public final class BuildReview {
             if (streets[1] >= STREET_CELLS && streets[0] * 100 > streets[1] * MAX_DARK_STREETS) {
                 // Run 11's Havenfall: skeletons and a spider in the streets at night, 22 mob drops (ADR 0098).
                 fixes.add("dark streets: " + pct(streets[0], streets[1]) + "% of the open ground within " + STREET_REACH
-                        + " blocks of the buildings has no light within " + LIGHT_REACH + " (aim under " + MAX_DARK_STREETS
+                        + " blocks of the buildings has no light within " + LIGHT_REACH + " (aim at most " + MAX_DARK_STREETS
                         + "%), so mobs spawn in town at night; lamp posts along paths and lanterns at doors "
                         + "(decorate on=ground with a fence and tip=lantern, spacing=8)");
             }
@@ -1108,6 +1116,12 @@ public final class BuildReview {
             }
         }
         return false;
+    }
+
+    /** "N% (aim at most M%)", or "not judged" when the build has fewer than {@code gate} samples. */
+    private static String measure(int pct, int count, int gate, String unit, int max) {
+        return count >= gate ? pct + "% (aim at most " + max + "%)"
+                : "not judged (" + count + " " + unit + ", needs " + gate + ")";
     }
 
     private static int pct(long part, long whole) {

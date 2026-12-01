@@ -95,7 +95,7 @@ public final class LandReview {
         if (judged) {
             int[] level = flatLevel(topY, top);
             int flatPct = pct(level[1], groundColumns);
-            parts.add(String.format(Locale.ROOT, "ground at one level %d%% (y %d, aim under %d%%)", flatPct, level[0],
+            parts.add(String.format(Locale.ROOT, "ground at one level %d%% (y %d, aim at most %d%%)", flatPct, level[0],
                     MAX_FLAT));
             if (flatPct > MAX_FLAT) {
                 fixes.add("flat land: " + flatPct + "% of the ground is at y " + level[0] + "; shape it with "
@@ -111,7 +111,7 @@ public final class LandReview {
             java.util.Map<String, int[]> pairs = new java.util.TreeMap<>();
             int speckledPct = pct(speckled(rgb, sx, sz, (i, nb) -> pairs.computeIfAbsent(top[i] + " in " + top[nb],
                     k -> new int[] {0, r.min().x() + i % sx, topY[i], r.min().z() + i / sx})[0]++), groundColumns);
-            parts.add(String.format(Locale.ROOT, "speckled ground %d%% (aim under %d%%)", speckledPct,
+            parts.add(String.format(Locale.ROOT, "speckled ground %d%% (aim at most %d%%)", speckledPct,
                     BuildReview.MAX_SPECKLED_ROOF));
             if (speckledPct > BuildReview.MAX_SPECKLED_ROOF) {
                 fixes.add("speckled ground: " + speckledPct + "% of the ground is a single block among clashing "

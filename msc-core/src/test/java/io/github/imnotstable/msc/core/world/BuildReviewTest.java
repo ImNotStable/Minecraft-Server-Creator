@@ -80,8 +80,19 @@ class BuildReviewTest {
             text.append(".......\n");
         }
         String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 0, 0)));
-        assertThat(review).contains("8 types", "flat wall faces 0%", "shaped roof 100%", "2 light kinds")
+        assertThat(review).contains("8 types", "flat wall faces 0% (aim at most 45%)", "shaped roof 100%", "2 light kinds")
                 .endsWith("no number below the bar; now judge the render: silhouette, story, scale");
+    }
+
+    @Test
+    void aMeasureBelowItsGateIsNotJudgedAndSaysSo() {
+        // A 1x1 column has 12 wall faces and no wall tops: under every gate, so no percentage is shown for them.
+        String review = ReviewFixtures.review(TextGrid.parse(
+                "legend: a=stone_bricks\ny=0\n...\n.a.\n...\ny=1\n...\n.a.\n...\ny=2\n...\n.a.\n...\n",
+                "world", new BlockPos(0, 0, 0)));
+        assertThat(review).contains("flat wall faces not judged (12 faces, needs 20)",
+                "speckled faces not judged (12 faces, needs 50)", "plain wall tops not judged (0 tops, needs 20)")
+                .doesNotContain("aim under");
     }
 
     private static BlockGrid dock(char fill) {
