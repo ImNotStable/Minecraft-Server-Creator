@@ -148,6 +148,7 @@ Results:
 - `server_wait until="Wave 3"` waits for a log or chat line instead of polling `server_command`. Log what the game does (stage changes, wins, losses) so it can be waited for.
 - `server_command "tick sprint 600"` runs 600 ticks (30 game seconds) as fast as the server can, so timers and waves come sooner. `tick rate 40` doubles the speed; `tick rate 20` restores it.
 - Chunks with no player nearby are not loaded, so nothing in them moves: mobs spawned there freeze and redstone stops. Keep game areas loaded with a plugin chunk ticket (Paper: `world.addPluginChunkTicket(chunkX, chunkZ, plugin)`) or `forceload add x1 z1 x2 z2`. Vanilla spawner blocks and natural spawning also need a player close by, so spawn waves from the plugin.
+- Code-spawned entities (NPC, armor stand, display, arena mob) need a loaded chunk too: spawn only in a chunk you keep loaded, and spawn again on every start. Fabric, NeoForge and Forge 26.x have no spawn chunks, so spawning at `SERVER_STARTED` into an unloaded chunk does nothing and says nothing.
 
 
 ## Text structure format
