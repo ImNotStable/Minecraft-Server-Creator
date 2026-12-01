@@ -59,7 +59,7 @@ LAND FIRST
   roof) may break the surface. Waterlogged=true for stairs, slabs, fences, lanterns and chains in the water; a dry
   room inside is a sealed hull filled with air in a later step. A build resting on the water surface is a floating
   barge, not a sunken one.
-- Review land as well as builds: world_summary review=true on a land region reports ground at one level, speckled ground (a random mix of clashing blocks) and floating blocks, and it fails land reviewed on the flat dev world: give a map its own world_create worlds. Review the whole map once too, not only each plot.
+- Review land as well as builds: world_summary review=true on a land region reports ground at one level, speckled ground (a random mix of clashing blocks) and floating blocks, and it fails land reviewed on the flat dev world: give a map its own world_create worlds. Review the whole map once too, not only each plot. A measure the build is too small for prints `not judged (N unit, needs G)`: that is not a failure.
 
 THE LOOP (every build)
 1. Plan in 3 lines (its line in the site plan, PLAN FIRST): purpose and story (who lived here, what happened),

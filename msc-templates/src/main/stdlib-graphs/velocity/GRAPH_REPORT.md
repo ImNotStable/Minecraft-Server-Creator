@@ -1,10 +1,10 @@
 
 ## Corpus Check
-- 58 files · ~27,471 words
+- 59 files · ~28,833 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1047 nodes · 2233 edges · 47 communities (21 shown, 26 thin omitted)
+- 1062 nodes · 2266 edges · 49 communities (21 shown, 28 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 164 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
@@ -15,36 +15,39 @@
 - MongoRepository
 - DatabaseType
 - Datapack
-- Format
 - Cache
 - VelocityScheduler
 - Vec3
 - Redis
 - Scheduler
 - Database
+- Format
 - Query
-- list
 - Codec
-- LootTable
 - Override
-- Game
-- Team
+- LootTable
+- list
 - Json.java
-- Repository
 - Dialogue
+- Repository
 - Row
-- java.sql.Connection
-- Region
-- Arena
-- Cuboid
-- .update
-- EventBus
-- .end
-- Leaderboard
-- DatabaseConfig
 - Listener
+- Game
+- Cuboid
+- Region
+- DatabaseConfig
+- java.sql.Connection
+- .update
+- Arena
+- .end
+- Team
+- EventBus
+- Leaderboard
+- Schem
+- Id.java
 - Builder
 - Randoms
+- .apply
 - Phase
 - RateLimiter
 
@@ -75,7 +78,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (47 total, 26 thin omitted)
+## Communities (49 total, 28 thin omitted)
 
 ### Community 0 - "Bar"
 Cohesion: 0.05
@@ -94,26 +97,22 @@ Cohesion: 0.06
 Nodes (6): Messenger, Messenger, Subscription, Mongo, Store<>, MongoRepository
 
 ### Community 4 - "DatabaseType"
-Cohesion: 0.07
-Nodes (20): ColumnType, BOOLEAN, BYTES, DOUBLE, INSTANT, INT, LONG, STRING (+12 more)
+Cohesion: 0.08
+Nodes (18): ColumnType, BOOLEAN, BYTES, DOUBLE, INSTANT, INT, LONG, STRING (+10 more)
 
 ### Community 5 - "Datapack"
 Cohesion: 0.10
 Nodes (3): Config, Validated, Datapack
 
-### Community 6 - "Format"
-Cohesion: 0.08
-Nodes (5): Id, Indexed, Length, Durations, Format
-
-### Community 7 - "Cache"
+### Community 6 - "Cache"
 Cohesion: 0.10
 Nodes (10): Builder, Cache, Cause, EXPIRED, INVALIDATED, REPLACED, SIZE, Entry (+2 more)
 
-### Community 8 - "VelocityScheduler"
+### Community 7 - "VelocityScheduler"
 Cohesion: 0.11
 Nodes (4): Servers, Stdlib, VelocityScheduler, Task
 
-### Community 10 - "Redis"
+### Community 9 - "Redis"
 Cohesion: 0.12
 Nodes (5): Lock, Redis, JedisPubSub, Messenger, Store<>
 
@@ -122,64 +121,68 @@ Cohesion: 0.12
 Nodes (5): Scheduler, Task, Sequence, Scheduler.Task, Step
 
 ### Community 12 - "Database"
-Cohesion: 0.12
+Cohesion: 0.13
 Nodes (3): Database, PoolStats, RowMapper
 
-### Community 16 - "Codec"
+### Community 18 - "Codec"
 Cohesion: 0.17
 Nodes (3): Codec, Codec<>, FileStore
 
-### Community 17 - "LootTable"
+### Community 19 - "Override"
+Cohesion: 0.15
+Nodes (3): Store<>, Store<>, Store<>
+
+### Community 20 - "LootTable"
 Cohesion: 0.19
 Nodes (7): Builder, Context, Drop, Entry, LootTable, Pool, PoolBuilder
 
-### Community 18 - "Override"
-Cohesion: 0.16
-Nodes (3): Store<>, Store<>, Store<>
-
-### Community 24 - "Dialogue"
+### Community 23 - "Dialogue"
 Cohesion: 0.22
 Nodes (4): Builder, Choice, Dialogue, Page
 
-### Community 27 - "java.sql.Connection"
-Cohesion: 0.21
-Nodes (3): DatabaseException, SqlFunction, Schema
-
-### Community 28 - "Region"
+### Community 29 - "Region"
 Cohesion: 0.17
 Nodes (3): Region, Region, Region
 
-### Community 33 - "EventBus"
+### Community 31 - "java.sql.Connection"
+Cohesion: 0.23
+Nodes (3): DatabaseException, SqlFunction, Schema
+
+### Community 35 - ".end"
+Cohesion: 0.20
+Nodes (7): Reason, LAST_STANDING, SCORE, STOPPED, TIME, Result, Winner
+
+### Community 37 - "EventBus"
 Cohesion: 0.21
 Nodes (5): Cancellable, CancellableEvent, EventBus, Handler, Subscription
 
-### Community 34 - ".end"
-Cohesion: 0.21
-Nodes (7): Reason, LAST_STANDING, SCORE, STOPPED, TIME, Result, Winner
+### Community 40 - "Id.java"
+Cohesion: 0.47
+Nodes (3): Id, Indexed, Length
 
-### Community 45 - "Phase"
+### Community 46 - "Phase"
 Cohesion: 0.33
 Nodes (5): Phase, ENDING, RUNNING, STARTING, WAITING
 
 ## Knowledge Gaps
 - **26 isolated node(s):** `EXPIRED`, `SIZE`, `REPLACED`, `INVALIDATED`, `STRING` (+21 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 219 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **26 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 222 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **28 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Game` connect `Game` to `.end`, `Listener`, `.join`, `Builder`, `Scheduler`, `Phase`, `Team`, `Repository.java`, `Arena`?**
+- **Why does `Game` connect `Game` to `Arena`, `.addScore`, `.end`, `Team`, `Builder`, `Scheduler`, `Phase`, `CommandTree.java`, `Listener`?**
   _High betweenness centrality (0.132) - this node is a cross-community bridge._
 - **What connects `EXPIRED`, `SIZE`, `REPLACED` to the rest of the system?**
   _26 weakly-connected nodes found - possible missing edges._
 - **Should `Bar` be split into smaller, more focused modules?**
-  _Cohesion score 0.051577152600170505 - nodes in this community are weakly interconnected._
-- **Why does `Vec3` connect `Vec3` to `.join`, `.lerp`, `.orient`, `Team`, `Repository.java`, `Region`, `map`, `Arena`, `Cuboid`?**
+  _Cohesion score 0.05217391304347826 - nodes in this community are weakly interconnected._
+- **Why does `Vec3` connect `Vec3` to `Arena`, `.addScore`, `.orient`, `map`, `CommandTree.java`, `.lerp`, `Listener`, `Cuboid`, `Region`?**
   _High betweenness centrality (0.129) - this node is a cross-community bridge._
 - **Should `Permissions` be split into smaller, more focused modules?**
   _Cohesion score 0.06746031746031746 - nodes in this community are weakly interconnected._
-- **Why does `Scheduler` connect `Scheduler` to `Bar`, `VelocityScheduler`, `Builder`, `Permissions.java`, `Game`, `Repository.java`, `Arena`?**
-  _High betweenness centrality (0.123) - this node is a cross-community bridge._
+- **Why does `Scheduler` connect `Scheduler` to `Bar`, `Arena`, `VelocityScheduler`, `Builder`, `CommandTree.java`, `MongoRepository.java`, `Game`?**
+  _High betweenness centrality (0.129) - this node is a cross-community bridge._
 - **Should `CommandTree` be split into smaller, more focused modules?**
   _Cohesion score 0.06233766233766234 - nodes in this community are weakly interconnected._

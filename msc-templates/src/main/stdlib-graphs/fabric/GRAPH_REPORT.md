@@ -1,67 +1,69 @@
 
 ## Corpus Check
-- 75 files · ~33,835 words
+- 76 files · ~35,197 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1327 nodes · 2959 edges · 59 communities (21 shown, 38 thin omitted)
+- 1342 nodes · 2992 edges · 63 communities (23 shown, 40 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 192 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
-- Scheduler
 - Permissions
 - CommandTree
-- MongoRepository.java
+- MongoRepository
 - Bar
-- Redis
-- Database
-- Cache
-- DatabaseType
-- net.minecraft.world.item.ItemStack
-- Vec3
+- Scheduler
 - Datapack
-- Gui
-- Datapack.java
-- Area
-- Gui.java
-- Hooks
+- Cache
+- Vec3
+- Database
+- Hologram
+- Redis
+- MongoRepository.java
+- ColumnType
+- map
+- Task
 - Query
 - Team
-- list
-- Repository
+- java.util.random.RandomGenerator
+- Format
+- DatabaseType
+- net.minecraft.world.item.ItemStack
 - Dialogue
 - Codec
 - Override
 - LootTable
-- net.minecraft.network.chat.Component
-- Game
-- Json.java
-- Hologram
-- java.sql.Connection
-- Row
-- Listener
-- CommandTree.java
-- .update
-- Format
-- Cuboid
-- net.minecraft.server.level.ServerLevel
+- Regions.java
 - net.minecraft.server.level.ServerPlayer
-- .end
-- Messages
-- EventBus
-- Arena
-- Leaderboard
+- Repository
+- Game
+- .update
 - Npcs.java
-- Override
+- Row
+- Hooks
+- Listener
+- Gui
+- Cuboid
+- Gui.java
+- Arena
+- .end
+- Players
+- Sidebar
+- EventBus
+- Leaderboard
+- Bar
+- net.minecraft.network.chat.Component
+- Schem
+- Menu
+- Id.java
 - Nametags.java
 - Builder
 - Randoms
-- Config
-- .apply
+- Schema
+- Migration
 - Phase
 - RateLimiter
-- Locations.java
 
 ## Hub nodes (most connected - your core abstractions)
 1. `Vec3` - 96 edges
@@ -76,6 +78,8 @@
 10. `CommandTree` - 26 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `Bar` --references--> `Task`  [EXTRACTED]
+  src/msc-stdlib-fabric/io/github/imnotstable/msc/stdlib/fabric/Bar.java → src/msc-stdlib/io/github/imnotstable/msc/stdlib/sched/Scheduler.java
 - `Cmd` --references--> `Permissions`  [EXTRACTED]
   src/msc-stdlib-fabric/io/github/imnotstable/msc/stdlib/fabric/Cmd.java → src/msc-stdlib/io/github/imnotstable/msc/stdlib/perm/Permissions.java
 - `Definition` --references--> `Cooldowns`  [EXTRACTED]
@@ -84,117 +88,123 @@
   src/msc-stdlib-fabric/io/github/imnotstable/msc/stdlib/fabric/Hooks.java → src/msc-stdlib-fabric/io/github/imnotstable/msc/stdlib/fabric/TickScheduler.java
 - `Npcs` --references--> `Dialogue`  [EXTRACTED]
   src/msc-stdlib-fabric/io/github/imnotstable/msc/stdlib/fabric/Npcs.java → src/msc-stdlib/io/github/imnotstable/msc/stdlib/npc/Dialogue.java
-- `ParticleEffect` --references--> `Vec3`  [EXTRACTED]
-  src/msc-stdlib-fabric/io/github/imnotstable/msc/stdlib/fabric/ParticleEffect.java → src/msc-stdlib/io/github/imnotstable/msc/stdlib/geom/Vec3.java
 
 ## Import Cycles
 - None detected.
 
-## Communities (59 total, 38 thin omitted)
+## Communities (63 total, 40 thin omitted)
 
-### Community 0 - "Scheduler"
-Cohesion: 0.05
-Nodes (11): Bar, Pending, Prompt, Teleports, Entry, TickScheduler, Scheduler, Task (+3 more)
-
-### Community 1 - "Permissions"
+### Community 0 - "Permissions"
 Cohesion: 0.06
-Nodes (7): PlayerData, Store, WriteBehind, Group, GroupEdit, Permissions, User
+Nodes (6): PlayerData, WriteBehind, Group, GroupEdit, Permissions, User
 
-### Community 2 - "CommandTree"
+### Community 1 - "CommandTree"
 Cohesion: 0.06
 Nodes (7): Cmd, CommandTree.Source, CommandTree, Ctx, Fail, Source, Cooldowns
 
-### Community 3 - "MongoRepository.java"
+### Community 2 - "MongoRepository"
 Cohesion: 0.06
-Nodes (6): Id, Indexed, Length, Mongo, Store<>, MongoRepository
+Nodes (6): Messenger, Messenger, Subscription, Mongo, Store<>, MongoRepository
 
-### Community 4 - "Bar"
+### Community 3 - "Bar"
 Cohesion: 0.06
 Nodes (4): Text, Bar, Feedback, Sounds
 
-### Community 5 - "Redis"
-Cohesion: 0.08
-Nodes (8): Messenger, Messenger, Subscription, Lock, Redis, JedisPubSub, Messenger, Store<>
+### Community 4 - "Scheduler"
+Cohesion: 0.07
+Nodes (6): ParticleEffect, Teleports, Scheduler, Sequence, Scheduler.Task, Step
 
-### Community 6 - "Database"
+### Community 5 - "Datapack"
 Cohesion: 0.09
-Nodes (4): Database, PoolStats, RowMapper, DatabaseConfig
+Nodes (4): Recipes, Config, Validated, Datapack
 
-### Community 7 - "Cache"
+### Community 6 - "Cache"
 Cohesion: 0.10
 Nodes (10): Builder, Cache, Cause, EXPIRED, INVALIDATED, REPLACED, SIZE, Entry (+2 more)
 
-### Community 8 - "DatabaseType"
-Cohesion: 0.08
-Nodes (18): ColumnType, BOOLEAN, BYTES, DOUBLE, INSTANT, INT, LONG, STRING (+10 more)
-
-### Community 9 - "net.minecraft.world.item.ItemStack"
+### Community 8 - "Database"
 Cohesion: 0.12
-Nodes (3): CustomItems, Definition, ItemBuilder
+Nodes (5): Database, DatabaseException, PoolStats, RowMapper, SqlFunction
 
-### Community 12 - "Gui"
+### Community 9 - "Hologram"
+Cohesion: 0.11
+Nodes (3): Hologram, Lang, Messages
+
+### Community 12 - "Redis"
+Cohesion: 0.12
+Nodes (5): Lock, Redis, JedisPubSub, Messenger, Store<>
+
+### Community 14 - "ColumnType"
+Cohesion: 0.14
+Nodes (12): ColumnType, BOOLEAN, BYTES, DOUBLE, INSTANT, INT, LONG, STRING (+4 more)
+
+### Community 16 - "Task"
+Cohesion: 0.17
+Nodes (5): Pending, Prompt, Entry, TickScheduler, Task
+
+### Community 19 - "java.util.random.RandomGenerator"
 Cohesion: 0.13
-Nodes (5): Gui, GuiClick, Menu, Nav, Theme
+Nodes (4): Region, Region, Region, WeightedRandom
 
-### Community 15 - "Area"
-Cohesion: 0.15
-Nodes (3): Area, Regions, Region
+### Community 21 - "DatabaseType"
+Cohesion: 0.10
+Nodes (7): DatabaseConfig, DatabaseType, H2, MARIADB, MYSQL, POSTGRESQL, SQLITE
 
-### Community 22 - "Dialogue"
+### Community 23 - "Dialogue"
 Cohesion: 0.20
 Nodes (4): Builder, Choice, Dialogue, Page
 
-### Community 23 - "Codec"
+### Community 24 - "Codec"
 Cohesion: 0.17
 Nodes (3): Codec, Codec<>, FileStore
 
-### Community 24 - "Override"
+### Community 25 - "Override"
 Cohesion: 0.15
 Nodes (3): Store<>, Store<>, Store<>
 
-### Community 25 - "LootTable"
+### Community 26 - "LootTable"
 Cohesion: 0.19
 Nodes (7): Builder, Context, Drop, Entry, LootTable, Pool, PoolBuilder
 
-### Community 26 - "net.minecraft.network.chat.Component"
-Cohesion: 0.16
-Nodes (3): Feedback, Sidebar, State
+### Community 37 - "Gui"
+Cohesion: 0.23
+Nodes (4): Gui, GuiClick, Nav, Theme
 
-### Community 31 - "java.sql.Connection"
-Cohesion: 0.20
-Nodes (3): DatabaseException, SqlFunction, Schema
-
-### Community 41 - ".end"
+### Community 44 - ".end"
 Cohesion: 0.20
 Nodes (7): Reason, LAST_STANDING, SCORE, STOPPED, TIME, Result, Winner
 
-### Community 44 - "EventBus"
+### Community 47 - "EventBus"
 Cohesion: 0.21
 Nodes (5): Cancellable, CancellableEvent, EventBus, Handler, Subscription
 
-### Community 56 - "Phase"
+### Community 54 - "Id.java"
+Cohesion: 0.47
+Nodes (3): Id, Indexed, Length
+
+### Community 61 - "Phase"
 Cohesion: 0.33
 Nodes (5): Phase, ENDING, RUNNING, STARTING, WAITING
 
 ## Knowledge Gaps
 - **26 isolated node(s):** `EXPIRED`, `SIZE`, `REPLACED`, `INVALIDATED`, `STRING` (+21 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 286 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **38 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 289 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **40 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Vec3` connect `Vec3` to `Scheduler`, `Listener`, `Cuboid`, `net.minecraft.server.level.ServerLevel`, `.orient`, `map`, `Arena`, `Npcs.java`, `Area`, `Override`, `Team`, `list`, `Locations.java`, `Hologram`?**
-  _High betweenness centrality (0.141) - this node is a cross-community bridge._
+- **Why does `Vec3` connect `Vec3` to `Npcs.java`, `Listener`, `Scheduler`, `Cuboid`, `Hologram`, `Repository.java`, `Datapack.java`, `Arena`, `.orient`, `Team`, `java.util.random.RandomGenerator`, `Regions.java`?**
+  _High betweenness centrality (0.145) - this node is a cross-community bridge._
 - **What connects `EXPIRED`, `SIZE`, `REPLACED` to the rest of the system?**
   _26 weakly-connected nodes found - possible missing edges._
-- **Should `Scheduler` be split into smaller, more focused modules?**
-  _Cohesion score 0.05093167701863354 - nodes in this community are weakly interconnected._
-- **Why does `Store` connect `Permissions` to `MongoRepository.java`, `Redis`, `DatabaseType`, `map`, `Codec`, `Override`, `Repository.java`?**
-  _High betweenness centrality (0.107) - this node is a cross-community bridge._
 - **Should `Permissions` be split into smaller, more focused modules?**
-  _Cohesion score 0.059676044330775786 - nodes in this community are weakly interconnected._
-- **Why does `Game` connect `Game` to `Scheduler`, `Listener`, `.end`, `Arena`, `map`, `Team`, `Builder`, `Phase`?**
-  _High betweenness centrality (0.083) - this node is a cross-community bridge._
+  _Cohesion score 0.0553116769095698 - nodes in this community are weakly interconnected._
+- **Why does `Store` connect `map` to `Permissions`, `MongoRepository`, `optional`, `Redis`, `ColumnType`, `Codec`, `Override`?**
+  _High betweenness centrality (0.103) - this node is a cross-community bridge._
 - **Should `CommandTree` be split into smaller, more focused modules?**
   _Cohesion score 0.05920745920745921 - nodes in this community are weakly interconnected._
+- **Why does `Game` connect `Game` to `Listener`, `Scheduler`, `Repository.java`, `Arena`, `.end`, `Task`, `Team`, `Builder`, `Phase`?**
+  _High betweenness centrality (0.083) - this node is a cross-community bridge._
+- **Should `MongoRepository` be split into smaller, more focused modules?**
+  _Cohesion score 0.06429070580013976 - nodes in this community are weakly interconnected._
