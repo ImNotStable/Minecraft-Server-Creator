@@ -33,8 +33,8 @@ PLAN FIRST (strongly suggested: the builds of a planned site read as one place m
 - The ledger is the world's memory across sessions: world_summary on any region lists the builds there (id, name,
   review status, why), and msc_status builds=true lists them all with the planned ones not yet built. Read it before
   building in a world you did not build this session.
-- Protecting builds from players is the server's job: on Paper with WorldGuard installed, set up its regions yourself
-  from the ledger's boxes; MSC does not depend on it.
+- Protect the ledger's boxes with stdlib `Regions.define(...).noBuild()` on every platform, and give the builders a
+  `bypass(permission)`. Use WorldGuard only if the server already runs it; MSC does not depend on it.
 
 WHERE TO BUILD
 - Build in the world with build_batch (one building per call), not with plugin code that places blocks: code builds are never seen, reviewed or undone. Plugin code only swaps prepared states at runtime (save each state with structure_save, paste it from code or with build_batch structure file=).
