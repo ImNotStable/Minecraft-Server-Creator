@@ -2,6 +2,7 @@ package io.github.imnotstable.msc.stdlib.vanilla;
 
 import com.mojang.math.Transformation;
 import io.github.imnotstable.msc.stdlib.geom.Vec3;
+import io.github.imnotstable.msc.stdlib.util.ChunkHolds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
@@ -17,7 +18,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Floating text (a text display entity): lobby leaderboards, labels. Lines join with newlines.
+ * Floating text (a text display entity): lobby leaderboards, labels. Lines join with newlines. A hologram keeps its
+ * chunk loaded until {@code remove()} (a forced chunk, shared by the holograms in one chunk, left forced if the game
+ * forced it first), so a leaderboard keeps updating with no player near. The forced chunks are un-forced when the server
+ * stops; after a crash, run {@code forceload remove} on the hologram chunks once.
  * Known limit: displays saved by a build before the tag (#318) carry no tag and are never swept; clear them once with
  * {@code kill @e[type=text_display]}, run once before the game spawns its holograms (for example right after the first
  * start on the new build): it also kills live displays and leaves their handles invalid.
@@ -42,7 +46,12 @@ public final class Hologram {
     // run did not spawn is a leftover from the last run, and Hooks.tick discards it.
     private static final Set<UUID> LIVE = ConcurrentHashMap.newKeySet();
 
+    private record Chunk(ServerLevel level, int x, int z) {}
+
+    private static final ChunkHolds<Chunk> HOLDS = new ChunkHolds<>();
+
     private final Display.TextDisplay display;
+    private Chunk chunk; // null until spawn forces a chunk, and again once removed
 
     private Hologram(Display.TextDisplay display) {
         this.display = display;
@@ -77,6 +86,9 @@ public final class Hologram {
         h.call(SET_BILLBOARD, Display.BillboardConstraints.CENTER);
         h.lines(lines);
         h.track();
+        // addFreshEntity into an unloaded chunk spawns nothing: force the chunk first. setChunkForced is true only when it changed the flag.
+        h.chunk = new Chunk(level, ((int) Math.floor(at.x())) >> 4, ((int) Math.floor(at.z())) >> 4);
+        HOLDS.acquire(h.chunk, () -> level.setChunkForced(h.chunk.x(), h.chunk.z(), true));
         level.addFreshEntity(d);
         return h;
     }
@@ -138,6 +150,11 @@ public final class Hologram {
         LIVE.add(display.getUUID());
     }
 
+    /** Un-forces every chunk this run forced: Minecraft saves forced chunks, so they would stay held after a restart. */
+    static void releaseChunks() {
+        HOLDS.drainTaken(c -> c.level().setChunkForced(c.x(), c.z(), false));
+    }
+
     /** True for a hologram display left in a chunk by an earlier run. */
     static boolean stale(net.minecraft.world.entity.Entity e) {
         return e instanceof Display.TextDisplay && e.entityTags().contains(TAG) && !LIVE.contains(e.getUUID());
@@ -160,6 +177,11 @@ public final class Hologram {
     public void remove() {
         LIVE.remove(display.getUUID());
         display.discard();
+        Chunk c = chunk;
+        chunk = null;
+        if (c != null) {
+            HOLDS.release(c, () -> c.level().setChunkForced(c.x(), c.z(), false));
+        }
     }
 
     /** False once removed. */

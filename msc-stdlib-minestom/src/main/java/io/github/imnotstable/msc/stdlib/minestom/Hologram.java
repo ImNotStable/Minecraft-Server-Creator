@@ -14,7 +14,8 @@ import net.minestom.server.instance.Instance;
 import java.util.List;
 
 /**
- * Floating text (a text display entity): lobby leaderboards, NPC names, arena labels. Lines are MiniMessage.
+ * Floating text (a text display entity): lobby leaderboards, NPC names, arena labels. Lines are MiniMessage. A hologram
+ * keeps its chunk loaded until {@code remove()}: Minestom keeps chunks loaded unless you unload them.
  *
  * <pre>{@code
  * Hologram top = Hologram.spawn(instance, new Pos(0, 65, 0), "<gold><bold>Top killers", "<gray>1. Alex - 52");

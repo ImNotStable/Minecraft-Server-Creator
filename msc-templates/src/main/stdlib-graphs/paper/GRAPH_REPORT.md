@@ -1,68 +1,82 @@
 
 ## Corpus Check
-- 79 files · ~38,753 words
+- 80 files · ~39,188 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1428 nodes · 3194 edges · 64 communities (23 shown, 41 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 183 edges (avg confidence: 0.85)
+- 1434 nodes · 3215 edges · 73 communities (25 shown, 48 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 185 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
-- MongoRepository.java
-- Dialogue
-- Cmd
-- CommandTree
-- Scheduler
-- Codec
-- Datapack
-- Area
-- Cache
-- Text.java
 - Vec3
-- Gui
-- CustomItems.java
-- Economy
-- DatabaseType
-- ColumnType
-- Redis.java
+- org.bukkit.event.EventHandler
+- MongoRepository
 - Database
-- ItemBuilder
-- org.bukkit.entity.Player
+- Json.java
+- Datapack
 - Hologram
-- Sidebar
-- org.bukkit.Location
+- Cache
+- DatabaseType
+- Economy
+- Redis
+- ItemBuilder
+- Format
+- net.kyori.adventure.text.Component
+- Gui
 - Query
-- java.util.random.RandomGenerator
-- Store
-- Permissions
 - list
+- .plugin
+- Store
+- Repository
+- Definition
+- CommandTree
+- Codec
 - Override
 - LootTable
-- .update
-- Repository
-- Row
-- Cuboid
-- Arena
+- Dialogue
+- Structures.java
 - Game
-- Schem
-- GroupEdit
+- Permissions
+- Messages
+- Listener
+- Text.java
+- Row
+- Prompt
+- Bar
+- org.bukkit.entity.Player
+- java.sql.Connection
+- .update
+- Arena
 - Team
+- Ctx
+- PaperPermissions
+- GroupEdit
+- Scheduler
+- Cmd
 - PlayerData
 - EventBus
-- .end
 - Leaderboard
-- PaperPermissions
+- .mm
+- Npcs
+- Click
+- CustomItems
 - Builder
-- Listener
+- .dispatch
+- Sequence
+- Durations
+- Nametags.java
+- Cooldowns
 - Randoms
 - Matchmaker
+- BasicCommand
 - Sounds.java
-- Migration
-- Phase
+- Reason
+- Refreshers
+- GuiLayout.java
 - RateLimiter
-- Listener
-- .warmup
+- Scheduler.Task
+- Teleports.java
 
 ## Hub nodes (most connected - your core abstractions)
 1. `Vec3` - 85 edges
@@ -79,131 +93,139 @@
 ## Surprising Connections (you probably didn't know these)
 - `Shown` --references--> `Task`  [EXTRACTED]
   src/msc-stdlib-paper/io/github/imnotstable/msc/stdlib/paper/Boards.java → src/msc-stdlib-paper/io/github/imnotstable/msc/stdlib/paper/PaperScheduler.java
-- `Shown` --references--> `Sidebar`  [EXTRACTED]
-  src/msc-stdlib-paper/io/github/imnotstable/msc/stdlib/paper/Boards.java → src/msc-stdlib-paper/io/github/imnotstable/msc/stdlib/paper/Sidebar.java
+- `Cmd` --references--> `Cooldowns`  [EXTRACTED]
+  src/msc-stdlib-paper/io/github/imnotstable/msc/stdlib/paper/Cmd.java → src/msc-stdlib/io/github/imnotstable/msc/stdlib/time/Cooldowns.java
 - `Definition` --references--> `Cooldowns`  [EXTRACTED]
   src/msc-stdlib-paper/io/github/imnotstable/msc/stdlib/paper/CustomItems.java → src/msc-stdlib/io/github/imnotstable/msc/stdlib/time/Cooldowns.java
 - `Gui` --references--> `Task`  [EXTRACTED]
   src/msc-stdlib-paper/io/github/imnotstable/msc/stdlib/paper/Gui.java → src/msc-stdlib-paper/io/github/imnotstable/msc/stdlib/paper/PaperScheduler.java
-- `PaperPermissions` --references--> `Permissions`  [EXTRACTED]
-  src/msc-stdlib-paper/io/github/imnotstable/msc/stdlib/paper/PaperPermissions.java → src/msc-stdlib/io/github/imnotstable/msc/stdlib/perm/Permissions.java
+- `Npcs` --references--> `Dialogue`  [EXTRACTED]
+  src/msc-stdlib-paper/io/github/imnotstable/msc/stdlib/paper/Npcs.java → src/msc-stdlib/io/github/imnotstable/msc/stdlib/npc/Dialogue.java
 
 ## Import Cycles
 - None detected.
 
-## Communities (64 total, 41 thin omitted)
+## Communities (73 total, 48 thin omitted)
 
-### Community 0 - "MongoRepository.java"
+### Community 0 - "Vec3"
+Cohesion: 0.06
+Nodes (6): Cuboid, Region, Region, Region, Shapes, Vec3
+
+### Community 1 - "org.bukkit.event.EventHandler"
 Cohesion: 0.05
-Nodes (9): Id, Indexed, Length, Messenger, Messenger, Subscription, Mongo, Store<> (+1 more)
+Nodes (5): Locations, ParticleEffect, Area, Regions, Listener
 
-### Community 1 - "Dialogue"
+### Community 2 - "MongoRepository"
 Cohesion: 0.06
-Nodes (12): Builder, Choice, Dialogue, Page, Clicks, Npcs, PaperScheduler, Task (+4 more)
+Nodes (6): Messenger, Messenger, Subscription, Mongo, Store<>, MongoRepository
 
-### Community 2 - "Cmd"
-Cohesion: 0.06
-Nodes (7): Messages, Cooldowns, Cmd, BasicCommand, Ctx, Fail, Lang
-
-### Community 3 - "CommandTree"
-Cohesion: 0.05
-Nodes (6): CommandTree, Ctx, Fail, Source, Durations, Format
-
-### Community 4 - "Scheduler"
-Cohesion: 0.06
-Nodes (8): Scheduler, Task, Sequence, Scheduler.Task, Step, Bar, Job, Refreshers
-
-### Community 5 - "Codec"
+### Community 3 - "Database"
 Cohesion: 0.07
-Nodes (8): Codec, Codec<>, FileStore, Lock, Redis, JedisPubSub, Messenger, Store<>
+Nodes (5): Database, PoolStats, RowMapper, DatabaseConfig, PaperDatabase
 
-### Community 6 - "Datapack"
-Cohesion: 0.09
-Nodes (4): Config, Validated, Datapack, Recipes
-
-### Community 7 - "Area"
+### Community 5 - "Datapack"
 Cohesion: 0.10
-Nodes (3): Area, Regions, Listener
+Nodes (3): Config, Validated, Datapack
 
-### Community 8 - "Cache"
+### Community 6 - "Hologram"
+Cohesion: 0.08
+Nodes (4): ChunkHolds, Chunk, Hologram, Recipes
+
+### Community 7 - "Cache"
 Cohesion: 0.10
 Nodes (10): Builder, Cache, Cause, EXPIRED, INVALIDATED, REPLACED, SIZE, Entry (+2 more)
 
-### Community 12 - "Gui"
-Cohesion: 0.11
-Nodes (4): Click, Gui, Nav, Theme
+### Community 8 - "DatabaseType"
+Cohesion: 0.08
+Nodes (18): ColumnType, BOOLEAN, BYTES, DOUBLE, INSTANT, INT, LONG, STRING (+10 more)
 
-### Community 13 - "CustomItems.java"
-Cohesion: 0.12
-Nodes (3): CustomItems, Listener, Definition
-
-### Community 15 - "Economy"
+### Community 10 - "Economy"
 Cohesion: 0.13
 Nodes (4): Account, Economy, Handler, VaultBridge
 
-### Community 16 - "DatabaseType"
-Cohesion: 0.08
-Nodes (8): DatabaseConfig, DatabaseType, H2, MARIADB, MYSQL, POSTGRESQL, SQLITE, PaperDatabase
+### Community 11 - "Redis"
+Cohesion: 0.12
+Nodes (5): Lock, Redis, JedisPubSub, Messenger, Store<>
 
-### Community 17 - "ColumnType"
+### Community 14 - "Format"
+Cohesion: 0.12
+Nodes (4): Id, Indexed, Length, Format
+
+### Community 15 - "net.kyori.adventure.text.Component"
+Cohesion: 0.13
+Nodes (3): Boards, Shown, Sidebar
+
+### Community 16 - "Gui"
 Cohesion: 0.14
-Nodes (12): ColumnType, BOOLEAN, BYTES, DOUBLE, INSTANT, INT, LONG, STRING (+4 more)
+Nodes (3): Gui, Nav, Theme
 
-### Community 19 - "Database"
-Cohesion: 0.12
-Nodes (4): Database, DatabaseException, PoolStats, RowMapper
+### Community 19 - ".plugin"
+Cohesion: 0.17
+Nodes (3): PaperScheduler, Task, Stdlib
 
-### Community 22 - "org.bukkit.entity.Player"
-Cohesion: 0.15
-Nodes (4): Boards, Shown, Players, Snapshot
+### Community 24 - "CommandTree"
+Cohesion: 0.14
+Nodes (3): CommandTree, Ctx, Fail
 
-### Community 27 - "java.util.random.RandomGenerator"
-Cohesion: 0.12
-Nodes (4): Region, Region, Region, WeightedRandom
+### Community 25 - "Codec"
+Cohesion: 0.17
+Nodes (3): Codec, Codec<>, FileStore
 
-### Community 31 - "Override"
+### Community 26 - "Override"
 Cohesion: 0.15
 Nodes (3): Store<>, Store<>, Store<>
 
-### Community 32 - "LootTable"
+### Community 27 - "LootTable"
 Cohesion: 0.19
 Nodes (7): Builder, Context, Drop, Entry, LootTable, Pool, PoolBuilder
 
-### Community 41 - "Schem"
-Cohesion: 0.25
+### Community 28 - "Dialogue"
+Cohesion: 0.20
+Nodes (4): Builder, Choice, Dialogue, Page
+
+### Community 29 - "Structures.java"
+Cohesion: 0.17
 Nodes (3): BlockEntity, Schem, Structures
 
-### Community 46 - "EventBus"
+### Community 33 - "Listener"
+Cohesion: 0.11
+Nodes (6): Listener, Phase, ENDING, RUNNING, STARTING, WAITING
+
+### Community 36 - "Prompt"
+Cohesion: 0.15
+Nodes (3): Pending, Prompt, Listener
+
+### Community 40 - "java.sql.Connection"
+Cohesion: 0.23
+Nodes (3): DatabaseException, SqlFunction, Schema
+
+### Community 50 - "EventBus"
 Cohesion: 0.21
 Nodes (5): Cancellable, CancellableEvent, EventBus, Handler, Subscription
 
-### Community 47 - ".end"
-Cohesion: 0.21
-Nodes (7): Reason, LAST_STANDING, SCORE, STOPPED, TIME, Result, Winner
-
-### Community 58 - "Phase"
-Cohesion: 0.33
-Nodes (5): Phase, ENDING, RUNNING, STARTING, WAITING
+### Community 67 - "Reason"
+Cohesion: 0.29
+Nodes (6): Reason, LAST_STANDING, SCORE, STOPPED, TIME, Result
 
 ## Knowledge Gaps
 - **26 isolated node(s):** `EXPIRED`, `SIZE`, `REPLACED`, `INVALIDATED`, `STRING` (+21 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 306 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **41 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 305 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **48 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Repository` connect `Repository` to `MongoRepository.java`, `.update`, `Row`, `Repository.java`, `Economy`, `ColumnType`, `Redis.java`, `Database`, `Query`?**
-  _High betweenness centrality (0.095) - this node is a cross-community bridge._
+- **Why does `Repository` connect `Repository` to `Database`, `Json.java`, `Row`, `.update`, `Economy`, `MongoRepository.java`, `Format`, `Query`?**
+  _High betweenness centrality (0.088) - this node is a cross-community bridge._
 - **What connects `EXPIRED`, `SIZE`, `REPLACED` to the rest of the system?**
   _26 weakly-connected nodes found - possible missing edges._
-- **Should `MongoRepository.java` be split into smaller, more focused modules?**
-  _Cohesion score 0.05046948356807512 - nodes in this community are weakly interconnected._
-- **Why does `Vec3` connect `Vec3` to `Cuboid`, `Arena`, `.orient`, `org.bukkit.event.EventHandler`, `Listener`, `.addScore`, `org.bukkit.Location`, `java.util.random.RandomGenerator`, `list`?**
-  _High betweenness centrality (0.095) - this node is a cross-community bridge._
-- **Should `Dialogue` be split into smaller, more focused modules?**
-  _Cohesion score 0.06299603174603174 - nodes in this community are weakly interconnected._
-- **Why does `Game` connect `Game` to `Scheduler`, `Arena`, `Team`, `org.bukkit.event.EventHandler`, `.end`, `Builder`, `Listener`, `.addScore`, `Matchmaker`, `Phase`?**
-  _High betweenness centrality (0.084) - this node is a cross-community bridge._
-- **Should `Cmd` be split into smaller, more focused modules?**
-  _Cohesion score 0.05593220338983051 - nodes in this community are weakly interconnected._
+- **Should `Vec3` be split into smaller, more focused modules?**
+  _Cohesion score 0.0560126582278481 - nodes in this community are weakly interconnected._
+- **Why does `Vec3` connect `Vec3` to `Listener`, `org.bukkit.event.EventHandler`, `Json.java`, `Gui.java`, `Arena`, `Game`?**
+  _High betweenness centrality (0.086) - this node is a cross-community bridge._
+- **Should `org.bukkit.event.EventHandler` be split into smaller, more focused modules?**
+  _Cohesion score 0.05336951605608322 - nodes in this community are weakly interconnected._
+- **Why does `Game` connect `Game` to `Matchmaker`, `Listener`, `Reason`, `Gui.java`, `Arena`, `Team`, `Scheduler`, `Builder`, `.join`?**
+  _High betweenness centrality (0.080) - this node is a cross-community bridge._
+- **Should `MongoRepository` be split into smaller, more focused modules?**
+  _Cohesion score 0.06429070580013976 - nodes in this community are weakly interconnected._

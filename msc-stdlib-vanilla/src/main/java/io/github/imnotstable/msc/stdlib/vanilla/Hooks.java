@@ -47,6 +47,7 @@ final class Hooks {
 
     static void stopping() {
         PlayerData.stopping();
+        Hologram.releaseChunks();
     }
 
     static void stopped() {

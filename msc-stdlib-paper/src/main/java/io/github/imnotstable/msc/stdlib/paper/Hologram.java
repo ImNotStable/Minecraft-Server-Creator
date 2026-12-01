@@ -1,9 +1,12 @@
 package io.github.imnotstable.msc.stdlib.paper;
 
 import io.github.imnotstable.msc.stdlib.text.Text;
+import io.github.imnotstable.msc.stdlib.util.ChunkHolds;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.util.Transformation;
@@ -11,10 +14,14 @@ import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Floating text (a text display entity): leaderboards in the lobby, NPC names, shop signs, arena labels. Not saved with
- * the world: recreate holograms in {@code onEnable}. Lines are MiniMessage.
+ * the world: recreate holograms in {@code onEnable}. A hologram keeps its chunk loaded until {@code remove()} (a plugin
+ * chunk ticket, shared by the holograms in one chunk), so a leaderboard keeps updating with no player near. A ticket the
+ * game adds after a hologram holds the chunk is dropped with {@code remove()}: ticket the chunk yourself before
+ * spawning if it must stay loaded after. Lines are MiniMessage.
  *
  * <pre>{@code
  * Hologram top = Hologram.spawn(loc, "<gold><bold>Top killers", "<gray>1. Alex - 52");
@@ -24,20 +31,31 @@ import java.util.List;
  * }</pre>
  */
 public final class Hologram {
-    private final TextDisplay display;
+    private record Chunk(UUID world, int x, int z) {}
 
-    private Hologram(TextDisplay display) {
+    private static final ChunkHolds<Chunk> HOLDS = new ChunkHolds<>();
+
+    private final TextDisplay display;
+    private final Chunk chunk;
+    private boolean released;
+
+    private Hologram(TextDisplay display, Chunk chunk) {
         this.display = display;
+        this.chunk = chunk;
     }
 
     /** Spawns facing every viewer (billboard center), with the default dark background. */
     public static Hologram spawn(Location at, String... lines) {
-        TextDisplay d = at.getWorld().spawn(at, TextDisplay.class, e -> {
+        World world = at.getWorld();
+        Chunk chunk = new Chunk(world.getUID(), at.getBlockX() >> 4, at.getBlockZ() >> 4);
+        // Only a ticket we add is ours to drop: one the game holds on this chunk stays.
+        HOLDS.acquire(chunk, () -> world.addPluginChunkTicket(chunk.x(), chunk.z(), Stdlib.plugin()));
+        TextDisplay d = world.spawn(at, TextDisplay.class, e -> {
             e.setPersistent(false);
             e.setBillboard(Display.Billboard.CENTER);
             e.text(join(List.of(lines)));
         });
-        return new Hologram(d);
+        return new Hologram(d, chunk);
     }
 
     public Hologram lines(List<String> lines) {
@@ -86,8 +104,18 @@ public final class Hologram {
         return this;
     }
 
+    /** Removes the display and lets its chunk unload once no other hologram holds it. */
     public void remove() {
         display.remove();
+        if (!released) {
+            released = true;
+            HOLDS.release(chunk, () -> {
+                World world = Bukkit.getWorld(chunk.world());
+                if (world != null) {
+                    world.removePluginChunkTicket(chunk.x(), chunk.z(), Stdlib.plugin());
+                }
+            });
+        }
     }
 
     public boolean valid() {
