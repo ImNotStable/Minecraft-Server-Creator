@@ -27,7 +27,8 @@ def java_files(base, prefix, rename=None):
     for d, _, fs in os.walk(base):
         for f in fs:
             if f.endswith(".java"):
-                data = open(os.path.join(d, f), "rb").read()
+                # A CRLF working copy (Windows editor) must hash like the LF blob git commits (eol=lf)
+                data = open(os.path.join(d, f), "rb").read().replace(b"\r\n", b"\n")
                 p = prefix + os.path.relpath(os.path.join(d, f), base).replace(os.sep, "/")
                 if rename:  # the msc.stdlib-vanilla build plugin renames the package (path and text) per loader
                     p = p.replace("/stdlib/vanilla/", "/stdlib/" + rename + "/")

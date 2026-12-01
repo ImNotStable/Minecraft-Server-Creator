@@ -72,7 +72,9 @@ class StdlibShippedTest {
         List<String> rel = files.stream().map(p -> root.relativize(p).toString().replace('\\', '/')).sorted().toList();
         for (String r : rel) {
             sha.update((r + "\n").getBytes(StandardCharsets.UTF_8));
-            sha.update(Files.readAllBytes(root.resolve(r)));
+            // CRLF hashes as LF, the same rule as scripts/stdlib-hash.py
+            String text = new String(Files.readAllBytes(root.resolve(r)), StandardCharsets.ISO_8859_1);
+            sha.update(text.replace("\r\n", "\n").getBytes(StandardCharsets.ISO_8859_1));
         }
         return HexFormat.of().formatHex(sha.digest());
     }

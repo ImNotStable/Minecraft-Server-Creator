@@ -21,4 +21,9 @@ done
 f2="$(cd "$d/paper" && find . -name '*.java' -print -quit)"; echo "// jar" >> "$d/paper/$f2"
 out="$("$py" "$root/scripts/stdlib-hash.py" diff "$root" paper "$d/paper")" && { echo "FAIL: diff missed a change"; exit 1; }
 [ "$out" = "${f2#./}" ] || { echo "FAIL: diff named '$out'"; exit 1; }
+# A CRLF working copy hashes like the LF file git commits.
+rm -rf "$d/paper"; "$py" "$root/scripts/stdlib-hash.py" write "$root" paper "$d/paper"
+f3="$d/paper/$(cd "$d/paper" && find . -name '*.java' -print -quit)"
+"$py" -c 'import sys; p = sys.argv[1]; d = open(p, "rb").read(); open(p, "wb").write(d.replace(b"\n", b"\r\n"))' "$f3"
+[ "$("$py" "$root/scripts/stdlib-hash.py" sum "$root" paper)" = "$("$py" "$root/scripts/stdlib-hash.py" tree "$d/paper")" ] || { echo "FAIL: CRLF changed the hash"; exit 1; }
 echo "ok sum"
