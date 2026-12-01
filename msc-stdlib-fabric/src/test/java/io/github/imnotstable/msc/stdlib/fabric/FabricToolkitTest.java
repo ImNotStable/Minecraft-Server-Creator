@@ -83,6 +83,22 @@ class FabricToolkitTest {
     }
 
     @Test
+    void bucketNeedsBothTheClickedBlockAndItsNeighbourBuildable() {
+        Regions.define("bucketspawn", Level.OVERWORLD, Cuboid.of(new Vec3(2000, 0, 2000), new Vec3(2010, 100, 2010))).noBuild();
+        java.util.function.Predicate<net.minecraft.core.BlockPos> rule = pos -> Regions.canBuild(Level.OVERWORLD, pos);
+        var in = new net.minecraft.core.BlockPos(2005, 5, 2005);
+        assertThat(Regions.bucketAllowed(in, net.minecraft.core.Direction.UP, rule)).isFalse();
+        // clicked block outside, its neighbour inside the area
+        var edge = new net.minecraft.core.BlockPos(1999, 5, 2005);
+        assertThat(Regions.bucketAllowed(edge, net.minecraft.core.Direction.EAST, rule)).isFalse();
+        assertThat(Regions.bucketAllowed(new net.minecraft.core.BlockPos(2050, 5, 2050), net.minecraft.core.Direction.UP, rule)).isTrue();
+        // a bypass holder passes every position
+        assertThat(Regions.bucketAllowed(in, net.minecraft.core.Direction.UP, pos -> true)).isTrue();
+        assertThat(Regions.canUseBucket(null, new ItemStack(Items.STONE))).isTrue();
+        Regions.remove("bucketspawn");
+    }
+
+    @Test
     void freeSlotsCountsStorageOnly() {
         SimpleContainer inv = new SimpleContainer(41);
         assertThat(Players.freeSlots(inv)).isEqualTo(36);

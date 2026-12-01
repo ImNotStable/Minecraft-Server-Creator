@@ -3,13 +3,18 @@ package io.github.imnotstable.msc.stdlib.vanilla;
 import io.github.imnotstable.msc.stdlib.geom.Region;
 import io.github.imnotstable.msc.stdlib.geom.Vec3;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 import java.util.HashSet;
 import java.util.List;
@@ -24,7 +29,8 @@ import java.util.function.Predicate;
 /**
  * Named areas of a dimension with rules and enter/leave actions: spawn protection, arenas, safe zones. Positions are
  * checked every 5 ticks; {@code Stdlib.init()} routes block breaks, placements and attacks and damage here. Players with the
- * {@link Area#bypass} permission ignore the build rule. {@code noPvp} also stops a
+ * {@link Area#bypass} permission ignore the build rule. {@code noBuild} stops break, place and buckets; fire spread,
+ * pistons, explosions and dispensers are not stopped: turn them off with game rules or your own listener. {@code noPvp} also stops a
  * player's projectiles, through the damage hooks ({@link #canBeDamaged}).
  *
  * <pre>{@code
@@ -141,6 +147,24 @@ public final class Regions {
     public static boolean canBuild(Player player, BlockPos pos) {
         return !denied(player.level().dimension(), Locations.vec(pos),
                 a -> a.noBuild && !(player instanceof ServerPlayer sp && !a.bypass.isEmpty() && Cmd.permitted(sp, a.bypass)));
+    }
+
+    /**
+     * False when {@code stack} is a bucket and the block {@code player} aims at (fluids included) or the one next to
+     * it on the aimed face is in a {@link Area#noBuild} area the player may not bypass. Hooks cancel the use on it.
+     */
+    public static boolean canUseBucket(Player player, ItemStack stack) {
+        if (!(stack.getItem() instanceof BucketItem)) {
+            return true;
+        }
+        HitResult hit = player.pick(player.blockInteractionRange(), 1.0f, true);
+        return !(hit instanceof BlockHitResult b) || b.getType() == HitResult.Type.MISS
+                || bucketAllowed(b.getBlockPos(), b.getDirection(), pos -> canBuild(player, pos));
+    }
+
+    /** A bucket empties into the clicked block's neighbour and fills from the clicked block: both must be buildable. */
+    static boolean bucketAllowed(BlockPos clicked, Direction face, Predicate<BlockPos> canBuild) {
+        return canBuild.test(clicked) && canBuild.test(clicked.relative(face));
     }
 
     /** False where a {@link Area#noPvp} area covers {@code victim}. */

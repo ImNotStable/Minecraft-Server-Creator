@@ -53,6 +53,12 @@ public final class Stdlib {
                 e.setCancellationResult(InteractionResult.FAIL);
             }
         });
+        bus.addListener(PlayerInteractEvent.RightClickItem.class, e -> {
+            if (!Regions.canUseBucket(e.getEntity(), e.getItemStack())) {
+                e.setCanceled(true);
+                e.setCancellationResult(InteractionResult.FAIL);
+            }
+        });
         bus.addListener(net.neoforged.neoforge.event.RegisterCommandsEvent.class, e -> Hooks.commands(e.getDispatcher()));
         bus.addListener(PlayerInteractEvent.EntityInteract.class, e -> {
             if (e.getHand() == InteractionHand.MAIN_HAND && e.getEntity() instanceof ServerPlayer p

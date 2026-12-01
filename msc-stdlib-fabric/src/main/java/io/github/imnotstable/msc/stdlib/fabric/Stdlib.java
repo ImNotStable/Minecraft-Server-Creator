@@ -41,6 +41,8 @@ public final class Stdlib {
         UseItemCallback.EVENT.register((player, level, hand) -> hand == InteractionHand.MAIN_HAND
                 && player instanceof ServerPlayer sp && CustomItems.use(sp, player.getItemInHand(hand))
                 ? InteractionResult.FAIL : InteractionResult.PASS);
+        UseItemCallback.EVENT.register((player, level, hand) ->
+                Regions.canUseBucket(player, player.getItemInHand(hand)) ? InteractionResult.PASS : InteractionResult.FAIL);
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (entity instanceof ServerPlayer victim && !Regions.canAttack(victim)) {
                 return InteractionResult.FAIL;

@@ -175,6 +175,32 @@ class PaperToolkitTest {
     }
 
     @Test
+    void noBuildStopsBucketsInsideNotOutsideNotForBypass() {
+        World world = server.addSimpleWorld("world");
+        PlayerMock p = server.addPlayer();
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(10, 100, 10))).noBuild().bypass("spawn.build");
+        var in = world.getBlockAt(3, 64, 3);
+        var out = world.getBlockAt(50, 64, 50);
+        var empty = new org.bukkit.event.player.PlayerBucketEmptyEvent(p, in, in, org.bukkit.block.BlockFace.UP,
+                Material.WATER_BUCKET, new ItemStack(Material.WATER_BUCKET), org.bukkit.inventory.EquipmentSlot.HAND);
+        server.getPluginManager().callEvent(empty);
+        assertThat(empty.isCancelled()).isTrue();
+        var fill = new org.bukkit.event.player.PlayerBucketFillEvent(p, in, in, org.bukkit.block.BlockFace.UP,
+                Material.BUCKET, new ItemStack(Material.BUCKET), org.bukkit.inventory.EquipmentSlot.HAND);
+        server.getPluginManager().callEvent(fill);
+        assertThat(fill.isCancelled()).isTrue();
+        var outside = new org.bukkit.event.player.PlayerBucketEmptyEvent(p, out, out, org.bukkit.block.BlockFace.UP,
+                Material.WATER_BUCKET, new ItemStack(Material.WATER_BUCKET), org.bukkit.inventory.EquipmentSlot.HAND);
+        server.getPluginManager().callEvent(outside);
+        assertThat(outside.isCancelled()).isFalse();
+        p.addAttachment(plugin, "spawn.build", true);
+        var bypass = new org.bukkit.event.player.PlayerBucketEmptyEvent(p, in, in, org.bukkit.block.BlockFace.UP,
+                Material.WATER_BUCKET, new ItemStack(Material.WATER_BUCKET), org.bukkit.inventory.EquipmentSlot.HAND);
+        server.getPluginManager().callEvent(bypass);
+        assertThat(bypass.isCancelled()).isFalse();
+    }
+
+    @Test
     void menusHaveLayoutsThemesConfirmAndLiveUpdates() {
         PlayerMock p = server.addPlayer();
         List<String> clicks = new ArrayList<>();

@@ -30,7 +30,8 @@ import java.util.function.Consumer;
  *
  * Players with the {@link Area#bypass} permission ({@link Cmd#permissions}) ignore the build rule. {@code noPvp} cancels
  * {@link EntityDamageEvent}s a player or a player's projectile causes; a game that deals damage itself without that
- * event asks {@link #pvpAllowed}.
+ * event asks {@link #pvpAllowed}. Minestom has no bucket logic of its own, so {@code noBuild} covers what the server
+ * does: break and place. Fire spread, pistons and explosions are not stopped: turn them off or add your own listener.
  */
 public final class Regions {
     private static final Map<String, Area> AREAS = new ConcurrentHashMap<>();

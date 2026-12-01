@@ -11,6 +11,9 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerBucketEvent;
+import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -37,7 +40,9 @@ import java.util.function.Consumer;
  *         .onLeave(p -> Feedback.actionBar(p, "<gray>Leaving spawn"));
  * Regions.at(player.getLocation())   // regions a location is in
  * }</pre>
- * Players with {@code <regions bypass permission>} ({@link Area#bypass}) ignore the build rule.
+ * Players with {@code <regions bypass permission>} ({@link Area#bypass}) ignore the build rule. {@code noBuild} stops
+ * break, place and buckets; fire spread, pistons, explosions and dispensers are not stopped: turn them off with game rules or your
+ * own listener.
  */
 public final class Regions {
     private static final Map<String, Area> AREAS = new ConcurrentHashMap<>();
@@ -197,6 +202,23 @@ public final class Regions {
             @EventHandler(ignoreCancelled = true)
             public void place(BlockPlaceEvent e) {
                 if (denied(center(e.getBlock()), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
+                    e.setCancelled(true);
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void bucketEmpty(PlayerBucketEmptyEvent e) {
+                bucket(e);
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void bucketFill(PlayerBucketFillEvent e) {
+                bucket(e);
+            }
+
+            private void bucket(PlayerBucketEvent e) {
+                if (denied(center(e.getBlock()), a -> a.noBuild && !bypasses(e.getPlayer(), a))
+                        || denied(center(e.getBlockClicked()), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
                     e.setCancelled(true);
                 }
             }
