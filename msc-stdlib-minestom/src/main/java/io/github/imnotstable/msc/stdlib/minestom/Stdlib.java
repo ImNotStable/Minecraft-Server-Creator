@@ -37,6 +37,12 @@ public final class Stdlib {
         return node;
     }
 
+    /** The process {@link #init} was given. */
+    static ServerProcess process() {
+        events();
+        return process;
+    }
+
     public static MinestomScheduler scheduler() {
         events();
         return scheduler;

@@ -122,6 +122,18 @@ class StdlibPaperTest {
     }
 
     @Test
+    void playerDataIsSavedWhenThePluginIsDisabled() {
+        record Stats(int kills) {}
+        Store<Stats> store = Store.memory();
+        PlayerData<Stats> data = PlayerData.create(store, () -> new Stats(0));
+        PlayerMock p = server.addPlayer();
+        data.update(p, s -> new Stats(s.kills() + 3));
+        // MockBukkit's disablePlugin never fires the event Paper's SimplePluginManager fires first, so fire it.
+        server.getPluginManager().callEvent(new org.bukkit.event.server.PluginDisableEvent(plugin));
+        assertThat(store.get(p.getUniqueId().toString())).contains(new Stats(3));
+    }
+
+    @Test
     void schedulerCountsDownAndPlaysFrames() {
         List<Integer> ticks = new ArrayList<>();
         boolean[] done = {false};

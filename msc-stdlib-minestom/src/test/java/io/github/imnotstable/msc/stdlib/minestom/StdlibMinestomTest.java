@@ -93,6 +93,18 @@ class StdlibMinestomTest {
     }
 
     @Test
+    void playerDataIsSavedByTheShutdownTask(Env env) {
+        Stdlib.init(env.process());
+        record Stats(int kills) {}
+        Store<Stats> store = Store.memory();
+        PlayerData<Stats> data = PlayerData.create(store, () -> new Stats(0));
+        Player p = env.createPlayer(env.createFlatInstance(), new Pos(0, 42, 0));
+        data.update(p, s -> new Stats(s.kills() + 4));
+        env.process().scheduler().shutdown();
+        assertThat(store.get(p.getUuid().toString())).contains(new Stats(4));
+    }
+
+    @Test
     void periodZeroRunsOncePerTick(Env env) {
         Stdlib.init(env.process());
         int[] runs = {0};

@@ -7,6 +7,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.server.PluginDisableEvent;
 
 import java.util.Map;
 import java.util.UUID;
@@ -16,13 +17,12 @@ import java.util.function.UnaryOperator;
 
 /**
  * Per-player data kept in a {@link Store}: loaded while the player logs in (off the main thread), held in memory
- * while they play, saved when they quit and on {@link #saveAll}. Needs {@link Stdlib#init}.
+ * while they play, saved when they quit, on {@link #saveAll} and when the plugin is disabled. Needs {@link Stdlib#init}.
  *
  * <pre>{@code
  * record Stats(int kills, int deaths) {}
  * PlayerData<Stats> stats = PlayerData.create(Store.sql(db, "stats", Codec.json(Stats.class)), () -> new Stats(0, 0));
  * stats.update(killer, s -> new Stats(s.kills() + 1, s.deaths()));
- * // onDisable: stats.saveAll();
  * }</pre>
  */
 public final class PlayerData<T> {
@@ -69,7 +69,7 @@ public final class PlayerData<T> {
         }
     }
 
-    /** Writes every cached player's data; call in {@code onDisable}. */
+    /** Writes every cached player's data. Runs by itself when the plugin is disabled; safe to call again. */
     public void saveAll() {
         cache.keySet().forEach(this::save);
     }
@@ -83,6 +83,13 @@ public final class PlayerData<T> {
         public void preLogin(AsyncPlayerPreLoginEvent e) {
             if (e.getLoginResult() == AsyncPlayerPreLoginEvent.Result.ALLOWED) {
                 cache.put(e.getUniqueId(), load(e.getUniqueId()));
+            }
+        }
+
+        @EventHandler
+        public void disable(PluginDisableEvent e) {
+            if (e.getPlugin() == Stdlib.plugin()) {
+                saveAll();
             }
         }
 

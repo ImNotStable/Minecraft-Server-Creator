@@ -13,7 +13,7 @@ import java.util.function.UnaryOperator;
 
 /**
  * Per-player data kept in a {@link Store}: loaded while the player configures (off the tick thread), held while they
- * play, saved when they leave and on {@link #saveAll}. Needs {@link Stdlib#init}.
+ * play, saved when they leave, on {@link #saveAll} and when the server shuts down. Needs {@link Stdlib#init}.
  *
  * <pre>{@code
  * PlayerData<Stats> stats = PlayerData.create(Store.sql(db, "stats", Codec.json(Stats.class)), () -> new Stats(0, 0));
@@ -40,6 +40,7 @@ public final class PlayerData<T> {
                 Stdlib.scheduler().async().execute(() -> store.put(id.toString(), v));
             }
         });
+        Stdlib.process().scheduler().buildShutdownTask(data::saveAll);
         return data;
     }
 
@@ -66,7 +67,7 @@ public final class PlayerData<T> {
         }
     }
 
-    /** Writes every cached player's data; call before the server stops. */
+    /** Writes every cached player's data. Runs by itself at shutdown; safe to call again. */
     public void saveAll() {
         cache.keySet().forEach(this::save);
     }
