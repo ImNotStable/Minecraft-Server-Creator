@@ -52,7 +52,7 @@ public final class ItemBuilder {
 
     /** {@code item} with no name, for menu borders and backgrounds you choose. */
     public static ItemStack pane(net.minecraft.world.item.Item item) {
-        return of(item).name(Component.empty()).build();
+        return of(item).name(Component.empty()).hideTooltip().build();
     }
 
     public ItemBuilder amount(int amount) {
@@ -136,7 +136,8 @@ public final class ItemBuilder {
     }
 
     private static Component plain(Component c) {
-        return c.copy().withStyle(Style.EMPTY.withItalic(false).applyTo(c.getStyle()));
+        // c's own style wins; italic off only where c leaves it unset (as Paper and Minestom do)
+        return c.copy().withStyle(c.getStyle().applyTo(Style.EMPTY.withItalic(false)));
     }
 
     /** {@code Component.literal(text).withStyle(formats)}, the usual way to colour a name. */

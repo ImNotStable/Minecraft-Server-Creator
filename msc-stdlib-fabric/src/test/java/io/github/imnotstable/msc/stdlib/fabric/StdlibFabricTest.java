@@ -1,5 +1,6 @@
 package io.github.imnotstable.msc.stdlib.fabric;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponentInitializers;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -43,6 +44,14 @@ class StdlibFabricTest {
         assertThat(sword.get(DataComponents.LORE).lines().getFirst().getString()).isEqualTo("Kills: 3");
         assertThat(ItemBuilder.read(sword, "kit")).isEqualTo("slayer");
         assertThat(ItemBuilder.read(new ItemStack(Items.STONE), "kit")).isNull();
+    }
+
+    @Test
+    void anExplicitItalicNameStaysItalicAndAPaneHidesItsTooltip() {
+        ItemStack it = ItemBuilder.of(Items.DIAMOND).name(Component.literal("Odd").withStyle(ChatFormatting.ITALIC)).build();
+        assertThat(it.get(DataComponents.CUSTOM_NAME).getStyle().isItalic()).isTrue();
+        ItemStack pane = ItemBuilder.pane(Items.STAINED_GLASS_PANE.gray());
+        assertThat(pane.get(DataComponents.TOOLTIP_DISPLAY).hideTooltip()).isTrue();
     }
 
     @Test
