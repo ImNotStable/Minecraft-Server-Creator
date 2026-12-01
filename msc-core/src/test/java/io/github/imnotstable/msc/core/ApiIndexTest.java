@@ -89,6 +89,14 @@ class ApiIndexTest {
     }
 
     @Test
+    void anAbsentMemberOfAKnownClassSaysSoAndListsItsFamily() {
+        assertThat(index.search("Gadget.MAX_COLOR", null, 5, 100)).isEqualTo("Gadget has no MAX_COLOR; sharing the prefix MAX_: MAX_SIZE");
+        assertThat(index.search("Gadget#sortOut", null, 5, 100)).isEqualTo("Gadget has no sortOut; sharing the prefix sort: sortInto");
+        assertThat(index.search("Gadget.ZZZ", null, 5, 100)).startsWith("Gadget has no ZZZ. Try api_class");
+        assertThat(index.search("Nope.MAX_SIZE", null, 5, 100)).startsWith("no match for all of");
+    }
+
+    @Test
     void aMissOnAllWordsListsTheClosestMatchesAndTheClassToOpen() {
         // The Sky Sprint bench missed on "PlayerMoveEvent constructor" and "Collector collect poll" (ADR 0065).
         assertThat(index.search("gadget constructor", null, 5, 100))
@@ -212,6 +220,40 @@ class ApiIndexTest {
         assertThat(blocksIndex.size()).isEqualTo(1);
         assertThat(blocksIndex.describe("Block", "gold", false, 40, 300)).endsWith("static final Block GOLD_BLOCK");
         assertThat(blocksIndex.search("GOLD_BLOCK", null, 5, 100)).isEqualTo("Block#static final Block GOLD_BLOCK");
+    }
+
+    /** p171: a member the class inherits is not absent; several same-named classes are all named. */
+    @Test
+    void anInheritedMemberIsNotReportedAbsent(@TempDir Path tmp) throws Exception {
+        Path j = tmp.resolve("inh.jar");
+        try (OutputStream out = Files.newOutputStream(j); JarOutputStream zip = new JarOutputStream(out)) {
+            klass(zip, "a.Entity", "java.lang.Object", true);
+            klass(zip, "a.ServerPlayer", "a.Entity", false);
+            klass(zip, "b.ServerPlayer", "java.lang.Object", false);
+            klass(zip, "a.Jdk", "java.util.ArrayList", false);
+        }
+        ApiIndex inh = ApiIndex.load(List.of(j));
+        assertThat(inh.search("Jdk.getX", null, 5, 100)).isEqualTo("Jdk has no getX in Jdk or its indexed supertypes"
+                + ". Try api_class name=a.Jdk filter=getx.");
+        // ServerPlayer is two classes; the one that inherits getX answers for it, and a true miss names both.
+        assertThat(inh.search("ServerPlayer.getX", null, 5, 100))
+                .isEqualTo("ServerPlayer inherits getX from Entity: Entity#double getX()");
+        assertThat(inh.search("ServerPlayer.getZ", null, 5, 100)).doesNotContain("inherits")
+                .startsWith("ServerPlayer (a.ServerPlayer, b.ServerPlayer) has no getZ")
+                .contains("api_class name=a.ServerPlayer or b.ServerPlayer");
+    }
+
+    private static void klass(JarOutputStream zip, String name, String superclass, boolean getX) throws Exception {
+        byte[] bytes = ClassFile.of().build(ClassDesc.of(name), cb -> {
+            cb.withFlags(ClassFile.ACC_PUBLIC).withSuperclass(ClassDesc.of(superclass));
+            if (getX) {
+                cb.withMethodBody("getX", java.lang.constant.MethodTypeDesc.ofDescriptor("()D"), ClassFile.ACC_PUBLIC,
+                        code -> code.dconst_0().dreturn());
+            }
+        });
+        zip.putNextEntry(new JarEntry(name.replace('.', '/') + ".class"));
+        zip.write(bytes);
+        zip.closeEntry();
     }
 
     private static void syntheticInterface(JarOutputStream zip, String name) throws Exception {

@@ -16,6 +16,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
@@ -279,6 +282,12 @@ public final class ApiIndex {
         boolean constructors = all.stream().anyMatch(CONSTRUCTOR_WORDS::contains);
         String[] words = all.stream().filter(w -> !w.isEmpty() && !CONSTRUCTOR_WORDS.contains(w)).toArray(String[]::new);
         List<Hit> hits = hits(words, kind, constructors, true);
+        if (hits.isEmpty()) {
+            String absent = absentMember(query.trim());
+            if (absent != null) {
+                return absent;
+            }
+        }
         String partial = null;
         if (hits.isEmpty() && words.length > 1) {
             // A miss on all words (the Sky Sprint bench searched "Collector collect poll") lists what matches the most of them.
@@ -302,6 +311,67 @@ public final class ApiIndex {
         }
         String text = out.toString().stripTrailing();
         return partial == null ? text : text + classHint(all);
+    }
+
+    private static final Pattern CLASS_MEMBER = Pattern.compile("(\\w+)[.#](\\w+)");
+
+    /** For {@code Class.NAME} or {@code Class#name} naming a class that exists: says the member is absent and what shares its prefix; else null. */
+    private String absentMember(String query) {
+        Matcher m = CLASS_MEMBER.matcher(query);
+        if (!m.matches()) {
+            return null;
+        }
+        List<ClassInfo> owners = classes.values().stream().filter(c -> c.simpleName().equalsIgnoreCase(m.group(1))).toList();
+        if (owners.isEmpty()) {
+            return null;
+        }
+        String want = m.group(2);
+        List<String> inherited = new ArrayList<>();
+        boolean complete = true;
+        for (ClassInfo c : owners) {
+            List<ClassInfo> up = ancestors(c);
+            up.stream().flatMap(parent -> parent.members().stream().filter(x -> x.name().equalsIgnoreCase(want))
+                    .map(x -> c.simpleName() + " inherits " + x.name() + " from " + parent.simpleName() + ": "
+                            + parent.simpleName() + "#" + x.text())).findFirst().ifPresent(inherited::add);
+            complete &= Stream.concat(Stream.of(c), up.stream()).allMatch(k -> k.supertypes().stream().allMatch(classes::containsKey));
+        }
+        if (!inherited.isEmpty()) {
+            return String.join("; ", inherited);
+        }
+        Set<String> names = new TreeSet<>();
+        for (ClassInfo c : owners) {
+            names.addAll(c.constants());
+            c.members().forEach(x -> names.add(x.name()));
+        }
+        int best = 0;
+        for (String n : names) {
+            best = Math.max(best, commonPrefix(want, n));
+        }
+        // Cut back to a word boundary (RED_C -> RED_, setFo -> set) so the list is the family, not one near-miss.
+        int cut = best;
+        while (cut > 0 && !(want.charAt(cut - 1) == '_' || cut < want.length() && Character.isUpperCase(want.charAt(cut))
+                && Character.isLowerCase(want.charAt(cut - 1)))) {
+            cut--;
+        }
+        String prefix = want.substring(0, cut > 0 ? cut : best);
+        String simple = owners.get(0).simpleName();
+        String out = simple + (owners.size() > 1 ? " (" + String.join(", ", owners.stream().map(ClassInfo::name).toList()) + ")" : "")
+                + " has no " + want + (complete ? "" : " in " + simple + " or its indexed supertypes");
+        if (prefix.length() < 2) {
+            return out + ". Try api_class name=" + String.join(" or ", owners.stream().map(ClassInfo::name).toList())
+                    + " filter=" + want.toLowerCase(Locale.ROOT) + ".";
+        }
+        List<String> family = names.stream().filter(n -> n.regionMatches(true, 0, prefix, 0, prefix.length())).toList();
+        return out + "; sharing the prefix " + prefix + ": " + String.join(", ", family.stream().limit(10).toList())
+                + (family.size() > 10 ? " [" + (family.size() - 10) + " more]" : "");
+    }
+
+    private static int commonPrefix(String a, String b) {
+        int i = 0;
+        while (i < a.length() && i < b.length() && Character.toLowerCase(a.charAt(i)) == Character.toLowerCase(b.charAt(i))) {
+            i++;
+        }
+        return i;
     }
 
     private static final Set<String> CONSTRUCTOR_WORDS = Set.of("constructor", "constructors", "ctor");
