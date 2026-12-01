@@ -4,6 +4,7 @@
 # Needs graphify on PATH (local AST extraction, no API key).
 # `scripts/stdlib-graph.sh --check` needs only python3: it names each platform whose graph is stale against the sources in
 # this checkout (exit 1 if any), with no Gradle. To test a branch against main: merge, then run it on the merge.
+# `scripts/pr-precheck.sh <ref>` does that for a branch merged into gitea/main, read-only and with no checkout.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 platforms="paper minestom fabric velocity bungeecord neoforge forge"
