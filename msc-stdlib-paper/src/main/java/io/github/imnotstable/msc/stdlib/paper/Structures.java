@@ -3,6 +3,7 @@ package io.github.imnotstable.msc.stdlib.paper;
 import io.github.imnotstable.msc.stdlib.world.Schem;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
+import org.bukkit.block.TileState;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.scheduler.BukkitRunnable;
 
@@ -11,7 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Predicate;
+import java.util.function.Consumer;
 
 /**
  * Builds saved with {@code structure_save} (Sponge schematics, {@code .schem}) set into a world: the arena reset on a
@@ -23,8 +24,12 @@ public final class Structures {
     /** Blocks set per tick, so a large arena does not stall one. */
     static final int BLOCKS_PER_TICK = 8192;
 
-    /** Runs a console command, false if it failed; tests replace it. Block entity data goes in with {@code data merge block}. */
-    static Predicate<String> console = cmd -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+    /**
+     * Runs a console command; tests replace it. Block entity data goes in with {@code data merge block}, whose success
+     * is not readable (it throws "Nothing changed" when the data is unchanged, the normal arena reset), so the result
+     * is ignored: malformed SNBT shows only in the console log.
+     */
+    static Consumer<String> console = cmd -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
 
     private Structures() {}
 
@@ -65,7 +70,9 @@ public final class Structures {
             }
         }
         CompletableFuture<Void> done = new CompletableFuture<>();
-        done.whenComplete((v, e) -> tickets.forEach(t -> world.removePluginChunkTicket(t[0], t[1], Stdlib.plugin())));
+        // Chunk futures can fail off the main thread: drop the tickets from a scheduled main-thread task.
+        done.whenComplete((v, e) -> Bukkit.getScheduler().runTask(Stdlib.plugin(),
+                () -> tickets.forEach(t -> world.removePluginChunkTicket(t[0], t[1], Stdlib.plugin()))));
         CompletableFuture.allOf(loads.toArray(new CompletableFuture<?>[0])).whenComplete((v, e) -> {
             if (e != null) {
                 done.completeExceptionally(e);
@@ -92,10 +99,13 @@ public final class Structures {
                         List<String> failed = new ArrayList<>();
                         for (Schem.BlockEntity be : s.blockEntities()) {
                             String at = (x + be.x()) + " " + (y + be.y()) + " " + (z + be.z());
-                            if (!console.test("execute in " + world.getKey() + " run data merge block " + at + " "
-                                    + be.snbt())) {
+                            // the same rule as the vanilla merge: no block entity there is a failure
+                            if (!(world.getBlockAt(x + be.x(), y + be.y(), z + be.z()).getState(false) instanceof TileState)) {
                                 failed.add(at);
+                                continue;
                             }
+                            console.accept("execute in " + world.getKey() + " run data merge block " + at + " "
+                                    + be.snbt());
                         }
                         if (failed.isEmpty()) {
                             done.complete(null);

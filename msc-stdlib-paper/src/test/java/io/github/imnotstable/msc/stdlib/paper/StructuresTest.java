@@ -49,6 +49,10 @@ class StructuresTest {
      * palette index is 200, two varint bytes.
      */
     private Path schem() throws IOException {
+        return schem("minecraft:oak_sign[rotation=0,waterlogged=false]");
+    }
+
+    private Path schem(String signCell) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(bytes))) {
             out.writeByte(10);
@@ -61,7 +65,7 @@ class StructuresTest {
             out.writeUTF("Palette");
             tag(out, 3, "minecraft:stone", 0);
             tag(out, 3, "minecraft:air", 1);
-            tag(out, 3, "minecraft:oak_sign[rotation=0,waterlogged=false]", 200);
+            tag(out, 3, signCell, 200);
             out.writeByte(0);
             byte[] data = {0, 0, 0, 0, 0, 0, (byte) 0xC8, 0x01, 1, 1, 1, 1, 1};
             out.writeByte(7);
@@ -106,6 +110,7 @@ class StructuresTest {
         for (int i = 0; i < 50 && !placed.isDone(); i++) {
             server.getScheduler().performOneTick();
         }
+        server.getScheduler().performOneTick(); // the ticket removal is a scheduled main-thread task
         placed.join();
     }
 
@@ -140,9 +145,8 @@ class StructuresTest {
     }
 
     @Test
-    void aFailedMergeCompletesExceptionallyAndDropsTickets() throws Exception {
-        Structures.console = cmd -> false;
-        CompletableFuture<Void> placed = Structures.place(world, schem(), 15, 50, 0);
+    void aCellWithoutABlockEntityCompletesExceptionallyAndDropsTickets() throws Exception {
+        CompletableFuture<Void> placed = Structures.place(world, schem("minecraft:dirt"), 15, 50, 0); // no block entity at the cell
         assertThatThrownBy(() -> run(placed)).hasMessageContaining("data merge failed").hasMessageContaining("15 51 0");
         assertThat(world.getPluginChunkTickets()).isEmpty();
     }
