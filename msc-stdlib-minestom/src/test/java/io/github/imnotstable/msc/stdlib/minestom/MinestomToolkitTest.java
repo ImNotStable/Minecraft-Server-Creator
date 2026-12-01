@@ -11,12 +11,15 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.color.TeamColor;
 import net.minestom.server.coordinate.Pos;
+import net.minestom.server.entity.GameMode;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.PlayerHand;
 import net.minestom.server.event.player.PlayerUseItemEvent;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
+import net.minestom.server.potion.Potion;
+import net.minestom.server.potion.PotionEffect;
 import net.minestom.testing.Env;
 import net.minestom.testing.EnvTest;
 import org.junit.jupiter.api.Test;
@@ -106,5 +109,37 @@ class MinestomToolkitTest {
         Lang lang = Lang.of(Messages.of("en", Map.of("hi", "Hi <name>")));
         assertThat(io.github.imnotstable.msc.stdlib.text.Text.plain(lang.get(p, "hi", "name", "Alex"))).isEqualTo("Hi Alex");
         assertThat(Players.give(p, ItemStack.of(Material.DIAMOND))).isTrue();
+    }
+
+    @Test
+    void snapshotRestoreRoundTrip(Env env) {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        Pos home = new Pos(0, 42, 0);
+        Player p = env.createPlayer(world, home);
+        p.getInventory().setItemStack(3, ItemStack.of(Material.STONE, 5));
+        p.setHelmet(ItemStack.of(Material.IRON_HELMET));
+        p.setLevel(7);
+        p.setExp(0.5f);
+        p.setHealth(9);
+        p.setFood(11);
+        p.setFoodSaturation(2f);
+        p.setGameMode(GameMode.ADVENTURE);
+        p.addEffect(new Potion(PotionEffect.SPEED, 1, 600));
+        Players.Snapshot snap = Players.snapshot(p);
+        Players.reset(p, GameMode.SURVIVAL);
+        p.addEffect(new Potion(PotionEffect.BLINDNESS, 0, 600));
+        p.teleport(new Pos(40, 42, 40)).join();
+        Players.restore(p, snap);
+        assertThat(p.getInventory().getItemStack(3)).isEqualTo(ItemStack.of(Material.STONE, 5));
+        assertThat(p.getHelmet()).isEqualTo(ItemStack.of(Material.IRON_HELMET));
+        assertThat(p.getLevel()).isEqualTo(7);
+        assertThat(p.getExp()).isEqualTo(0.5f);
+        assertThat(p.getHealth()).isEqualTo(9f);
+        assertThat(p.getFood()).isEqualTo(11);
+        assertThat(p.getFoodSaturation()).isEqualTo(2f);
+        assertThat(p.getGameMode()).isEqualTo(GameMode.ADVENTURE);
+        assertThat(p.getActiveEffects()).extracting(e -> e.potion().effect()).containsExactly(PotionEffect.SPEED);
+        assertThat(p.getPosition()).isEqualTo(home);
     }
 }
