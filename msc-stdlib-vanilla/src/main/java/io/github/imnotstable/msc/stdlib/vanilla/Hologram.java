@@ -10,6 +10,11 @@ import net.minecraft.world.entity.EntityTypes;
 import org.joml.Vector3f;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Floating text (a text display entity): lobby leaderboards, labels. Lines join with newlines.
@@ -27,6 +32,12 @@ public final class Hologram {
     private static final Method SET_TRANSFORMATION = method(Display.class, "setTransformation", Transformation.class);
     private static final Method GET_FLAGS = method(Display.TextDisplay.class, "getFlags");
     private static final Method SET_FLAGS = method(Display.TextDisplay.class, "setFlags", byte.class);
+
+    /** Scoreboard tag on every hologram's display. */
+    static final String TAG = "msc_hologram";
+    // Minecraft has no "do not save" flag on an entity, so the display is written to the chunk: a tagged display this
+    // run did not spawn is a leftover from the last run, and Hooks.tick discards it.
+    private static final Set<UUID> LIVE = ConcurrentHashMap.newKeySet();
 
     private final Display.TextDisplay display;
 
@@ -52,7 +63,7 @@ public final class Hologram {
         }
     }
 
-    /** Spawns turning to face each viewer. It is saved with the world like any entity: remove it when done. */
+    /** Spawns turning to face each viewer. Minecraft saves it with the chunk, so the library discards the saved copy after a restart: spawn it again on start. */
     public static Hologram spawn(ServerLevel level, Vec3 at, Component... lines) {
         Display.TextDisplay d = EntityTypes.TEXT_DISPLAY.create(level, EntitySpawnReason.COMMAND);
         if (d == null) {
@@ -62,6 +73,7 @@ public final class Hologram {
         Hologram h = new Hologram(d);
         h.call(SET_BILLBOARD, Display.BillboardConstraints.CENTER);
         h.lines(lines);
+        h.track();
         level.addFreshEntity(d);
         return h;
     }
@@ -118,7 +130,32 @@ public final class Hologram {
         return this;
     }
 
+    void track() {
+        display.addTag(TAG);
+        LIVE.add(display.getUUID());
+    }
+
+    /** True for a hologram display left in a chunk by an earlier run. */
+    static boolean stale(net.minecraft.world.entity.Entity e) {
+        return e instanceof Display.TextDisplay && e.entityTags().contains(TAG) && !LIVE.contains(e.getUUID());
+    }
+
+    /** Discards the leftover displays in every loaded level; called every few seconds from the tick hook. */
+    static void sweep(net.minecraft.server.MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            // Collect first: discard() removes from the entity map being iterated (fastutil skips entries silently).
+            List<net.minecraft.world.entity.Entity> stale = new ArrayList<>();
+            level.getAllEntities().forEach(e -> {
+                if (stale(e)) {
+                    stale.add(e);
+                }
+            });
+            stale.forEach(net.minecraft.world.entity.Entity::discard);
+        }
+    }
+
     public void remove() {
+        LIVE.remove(display.getUUID());
         display.discard();
     }
 

@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 final class Hooks {
     private static final TickScheduler SCHEDULER = new TickScheduler();
     private static MinecraftServer server;
+    private static int sweepTicks;
 
     private Hooks() {}
 
@@ -55,6 +56,10 @@ final class Hooks {
     static void tick(MinecraftServer s) {
         SCHEDULER.tick();
         Regions.tick(s);
+        if (++sweepTicks >= 40) { // shortcut: a poll, not a chunk-load event (the loaders name it differently); upgrade if the scan shows in a profile
+            sweepTicks = 0;
+            Hologram.sweep(s);
+        }
     }
 
     static void joined(ServerPlayer p) {

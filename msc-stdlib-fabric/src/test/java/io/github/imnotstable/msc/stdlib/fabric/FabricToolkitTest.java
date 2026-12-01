@@ -128,6 +128,17 @@ class FabricToolkitTest {
         h.seeThrough(false);
         assertThat((byte) read(display, Display.TextDisplay.class, "getFlags")).isZero();
         assertThat(h.valid()).isTrue();
+        var tags = Entity.class.getDeclaredField("tags"); // the test display skips the constructor
+        tags.setAccessible(true);
+        tags.set(display, new java.util.HashSet<String>());
+        var uuid = Entity.class.getDeclaredField("uuid");
+        uuid.setAccessible(true);
+        uuid.set(display, java.util.UUID.randomUUID());
+        assertThat(Hologram.stale(display)).as("untagged").isFalse();
+        display.addTag(Hologram.TAG);
+        assertThat(Hologram.stale(display)).as("tagged, not spawned this run: a leftover").isTrue();
+        h.track();
+        assertThat(Hologram.stale(display)).as("spawned this run").isFalse();
         var removed = Entity.class.getDeclaredField("removalReason");
         removed.setAccessible(true);
         removed.set(display, Entity.RemovalReason.DISCARDED);

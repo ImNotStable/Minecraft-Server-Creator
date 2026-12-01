@@ -1,73 +1,74 @@
 
 ## Corpus Check
-- 79 files · ~37,588 words
+- 79 files · ~37,799 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1415 nodes · 3173 edges · 70 communities (21 shown, 49 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 204 edges (avg confidence: 0.85)
+- 1420 nodes · 3186 edges · 72 communities (21 shown, 51 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 205 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
 - Permissions
 - CommandTree
+- Bar
 - MongoRepository
-- net.minecraft.network.chat.Component
 - Datapack
 - DatabaseType
+- Dialogue
 - Format
 - Cache
 - Vec3
-- Structures.java
-- Redis
-- Area
-- Hologram
-- Database
 - net.minecraft.server.level.ServerPlayer
-- Dialogue
+- Redis
+- Hooks
+- Hologram
+- net.minecraft.network.chat.Component
+- Database
+- TickScheduler
 - Query
-- Team
 - ItemBuilder
 - Gui
 - Redis.java
-- TickScheduler
 - Codec
 - Override
 - LootTable
 - list
-- net.minecraft.server.level.ServerLevel
-- Hooks
-- net.minecraft.world.item.ItemStack
-- Game
-- Region
 - Repository
 - Row
+- Region
+- Structures.java
+- net.minecraft.world.entity.player.Player
 - Listener
 - Gui.java
-- Bar
 - DatabaseConfig
-- Text.java
+- net.minecraft.server.level.ServerLevel
 - java.sql.Connection
-- net.minecraft.world.entity.player.Player
-- .update
-- Cuboid
-- net.kyori.adventure.audience.Audience
-- Messages
-- Arena
-- .end
-- EventBus
 - Scheduler
+- Players.java
+- .update
+- Arena
+- Game
+- Cuboid
+- .end
+- Team
+- Schem
+- Messages
+- EventBus
 - Leaderboard
+- net.minecraft.world.item.ItemStack
+- Nametags.java
+- Sequence
+- Refreshers
+- Sidebar
 - .left
 - Builder
-- Refreshers
-- Sequence
 - Randoms
-- ui/Sounds.java
 - .apply
-- Phase
+- .phase
 - RateLimiter
 - Locations.java
+- .warmup
 - Scheduler.Task
 
 ## Hub nodes (most connected - your core abstractions)
@@ -97,7 +98,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (70 total, 49 thin omitted)
+## Communities (72 total, 51 thin omitted)
 
 ### Community 0 - "Permissions"
 Cohesion: 0.06
@@ -107,13 +108,13 @@ Nodes (7): PlayerData, Store, WriteBehind, Group, GroupEdit, Permissions, User
 Cohesion: 0.06
 Nodes (7): Cmd, CommandTree.Source, CommandTree, Ctx, Fail, Source, Cooldowns
 
-### Community 2 - "MongoRepository"
+### Community 2 - "Bar"
+Cohesion: 0.06
+Nodes (4): Text, Bar, Feedback, Sounds
+
+### Community 3 - "MongoRepository"
 Cohesion: 0.06
 Nodes (6): Messenger, Messenger, Subscription, Mongo, Store<>, MongoRepository
-
-### Community 3 - "net.minecraft.network.chat.Component"
-Cohesion: 0.07
-Nodes (5): Bar, Feedback, Nametags, Sidebar, State
 
 ### Community 4 - "Datapack"
 Cohesion: 0.08
@@ -123,31 +124,31 @@ Nodes (4): Recipes, Config, Validated, Datapack
 Cohesion: 0.08
 Nodes (18): ColumnType, BOOLEAN, BYTES, DOUBLE, INSTANT, INT, LONG, STRING (+10 more)
 
-### Community 6 - "Format"
+### Community 6 - "Dialogue"
+Cohesion: 0.12
+Nodes (5): Npcs, Builder, Choice, Dialogue, Page
+
+### Community 7 - "Format"
 Cohesion: 0.09
 Nodes (5): Id, Indexed, Length, Durations, Format
 
-### Community 7 - "Cache"
+### Community 8 - "Cache"
 Cohesion: 0.10
 Nodes (10): Builder, Cache, Cause, EXPIRED, INVALIDATED, REPLACED, SIZE, Entry (+2 more)
 
-### Community 9 - "Structures.java"
-Cohesion: 0.11
-Nodes (3): Structures, BlockEntity, Schem
-
-### Community 10 - "Redis"
+### Community 12 - "Redis"
 Cohesion: 0.12
 Nodes (5): Lock, Redis, JedisPubSub, Messenger, Store<>
 
-### Community 15 - "Database"
+### Community 13 - "Hooks"
+Cohesion: 0.13
+Nodes (3): CustomItems, Hooks, Stdlib
+
+### Community 16 - "Database"
 Cohesion: 0.13
 Nodes (3): Database, PoolStats, RowMapper
 
-### Community 17 - "Dialogue"
-Cohesion: 0.18
-Nodes (5): Npcs, Builder, Choice, Dialogue, Page
-
-### Community 21 - "Gui"
+### Community 20 - "Gui"
 Cohesion: 0.15
 Nodes (5): Gui, GuiClick, Nav, Theme, GuiLayout
 
@@ -163,45 +164,45 @@ Nodes (3): Store<>, Store<>, Store<>
 Cohesion: 0.19
 Nodes (7): Builder, Context, Drop, Entry, LootTable, Pool, PoolBuilder
 
-### Community 32 - "Region"
+### Community 31 - "Region"
 Cohesion: 0.15
 Nodes (3): Region, Region, Region
 
-### Community 43 - "java.sql.Connection"
+### Community 38 - "java.sql.Connection"
 Cohesion: 0.23
 Nodes (3): DatabaseException, SqlFunction, Schema
 
-### Community 51 - ".end"
+### Community 46 - ".end"
 Cohesion: 0.20
 Nodes (7): Reason, LAST_STANDING, SCORE, STOPPED, TIME, Result, Winner
 
-### Community 54 - "EventBus"
+### Community 51 - "EventBus"
 Cohesion: 0.21
 Nodes (5): Cancellable, CancellableEvent, EventBus, Handler, Subscription
 
-### Community 64 - "Phase"
+### Community 66 - ".phase"
 Cohesion: 0.33
 Nodes (5): Phase, ENDING, RUNNING, STARTING, WAITING
 
 ## Knowledge Gaps
 - **26 isolated node(s):** `EXPIRED`, `SIZE`, `REPLACED`, `INVALIDATED`, `STRING` (+21 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 308 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **49 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 310 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **51 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Vec3` connect `Vec3` to `Region`, `Locations.java`, `Listener`, `map`, `Area`, `Hologram`, `uuid`, `Cuboid`, `net.minecraft.server.level.ServerPlayer`, `Arena`, `Team`, `.orient`, `net.minecraft.server.level.ServerLevel`?**
-  _High betweenness centrality (0.114) - this node is a cross-community bridge._
+- **Why does `Vec3` connect `Vec3` to `Listener`, `Hologram.java`, `Locations.java`, `Dialogue`, `net.minecraft.server.level.ServerLevel`, `.warmup`, `map`, `net.minecraft.server.level.ServerPlayer`, `Arena`, `Cuboid`, `Hologram`, `.orient`, `.addScore`, `Regions.java`, `Region`?**
+  _High betweenness centrality (0.116) - this node is a cross-community bridge._
 - **What connects `EXPIRED`, `SIZE`, `REPLACED` to the rest of the system?**
   _26 weakly-connected nodes found - possible missing edges._
 - **Should `Permissions` be split into smaller, more focused modules?**
-  _Cohesion score 0.058385093167701865 - nodes in this community are weakly interconnected._
-- **Why does `Repository` connect `Repository` to `MongoRepository.java`, `Row`, `DatabaseType`, `Format`, `.update`, `Database`, `Query`, `Redis.java`?**
-  _High betweenness centrality (0.089) - this node is a cross-community bridge._
+  _Cohesion score 0.059676044330775786 - nodes in this community are weakly interconnected._
+- **Why does `Repository` connect `Repository` to `DatabaseType`, `Format`, `.update`, `Database`, `Query`, `Redis.java`, `uuid`, `Row`?**
+  _High betweenness centrality (0.106) - this node is a cross-community bridge._
 - **Should `CommandTree` be split into smaller, more focused modules?**
-  _Cohesion score 0.05874125874125874 - nodes in this community are weakly interconnected._
-- **Why does `Database` connect `Database` to `Permissions`, `Repository`, `DatabaseType`, `Format`, `DatabaseConfig`, `java.sql.Connection`, `.update`, `Database.java`, `uuid`, `.apply`?**
-  _High betweenness centrality (0.088) - this node is a cross-community bridge._
-- **Should `MongoRepository` be split into smaller, more focused modules?**
-  _Cohesion score 0.06429070580013976 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05789235639981909 - nodes in this community are weakly interconnected._
+- **Why does `Game` connect `Game` to `Listener`, `.phase`, `Scheduler`, `Arena`, `.end`, `Team`, `.addScore`, `Regions.java`, `Builder`?**
+  _High betweenness centrality (0.099) - this node is a cross-community bridge._
+- **Should `Bar` be split into smaller, more focused modules?**
+  _Cohesion score 0.06009783368273934 - nodes in this community are weakly interconnected._
