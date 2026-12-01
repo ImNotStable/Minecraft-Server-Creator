@@ -27,7 +27,7 @@ import java.util.function.Predicate;
  *
  * <pre>{@code
  * Regions.define("spawn", Level.OVERWORLD, Cuboid.of(new Vec3(-30, -64, -30), new Vec3(30, 320, 30)))
- *         .noBuild().noPvp().onEnter(p -> Feedback.actionBar(p, "Spawn"));
+ *         .noBuild().noPvp().onEnter(p -> Feedback.actionBarPlain(p, "Spawn"));
  * }</pre>
  */
 public final class Regions {

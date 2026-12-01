@@ -31,7 +31,8 @@ public final class Feedback {
         player.connection.send(new ClientboundSetActionBarTextPacket(text));
     }
 
-    public static void actionBar(ServerPlayer player, String text) {
+    /** Plain text, shown as typed ({@code <red>} is not parsed: build a coloured {@link Component} instead). */
+    public static void actionBarPlain(ServerPlayer player, String text) {
         actionBar(player, Component.literal(text));
     }
 
