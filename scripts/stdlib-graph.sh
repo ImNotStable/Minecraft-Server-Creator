@@ -4,28 +4,36 @@
 # Needs graphify on PATH (local AST extraction, no API key).
 # `scripts/stdlib-graph.sh --check` needs only python3: it names each platform whose graph is stale against the sources in
 # this checkout (exit 1 if any), with no Gradle. To test a branch against main: merge, then run it on the merge.
+# `--from-sources` skips Gradle and the sources jars: it lays the same files out from this checkout (stdlib-hash.py write).
+# `scripts/stdlib-graph-remerge.sh <branch>` merges gitea/main and redoes the graphs in one commit (no conflict rounds).
 # `scripts/pr-precheck.sh <ref>` does that for a branch merged into gitea/main, read-only and with no checkout.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 platforms="paper minestom fabric velocity bungeecord neoforge forge"
+case "${1:-}" in ""|--check|--from-sources) ;; *) echo "unknown argument: $1 (use --check or --from-sources)" >&2; exit 2 ;; esac
 if [ "${1:-}" = "--check" ]; then exec python3 "$root/scripts/stdlib-hash.py" check "$root" $platforms; fi
 out="$root/msc-templates/src/main/stdlib-graphs"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 # The sources jars are what the templates ship (the mod loaders' include the shared msc-stdlib-vanilla code).
-tasks=":msc-stdlib:stdlibRepo"
-for platform in $platforms; do tasks="$tasks :msc-stdlib-$platform:stdlibRepo"; done
-(cd "$root" && ./gradlew -q $tasks)
+if [ "${1:-}" != "--from-sources" ]; then
+  tasks=":msc-stdlib:stdlibRepo"
+  for platform in $platforms; do tasks="$tasks :msc-stdlib-$platform:stdlibRepo"; done
+  (cd "$root" && ./gradlew -q $tasks)
+fi
 for platform in $platforms; do
   dir="$work/$platform"
   mkdir -p "$dir/src"
   # The same layout the templates ship: libs/stdlib/src/<module>/<package path>.
-  for module in msc-stdlib "msc-stdlib-$platform"; do
+  if [ "${1:-}" = "--from-sources" ]; then
+    py=python3; "$py" -c '' 2> /dev/null || py=python
+    "$py" "$root/scripts/stdlib-hash.py" write "$root" "$platform" "$dir/src"
+  else for module in msc-stdlib "msc-stdlib-$platform"; do
     mkdir -p "$dir/src/$module"
     # Unpack everything, then keep only .java: Git Bash's unzip on Windows matches no pattern.
     unzip -q -o "$(ls "$root/$module"/build/repo/io/github/imnotstable/msc/"$module"/*/*-sources.jar)" -d "$dir/src/$module"
     find "$dir/src/$module" -type f ! -name '*.java' -delete
-  done
+  done; fi
   (cd "$dir" && graphify update . > /dev/null)
   mkdir -p "$out/$platform"
   cp "$dir/graphify-out/graph.json" "$out/$platform/graph.json"

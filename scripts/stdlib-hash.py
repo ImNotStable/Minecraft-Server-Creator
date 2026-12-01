@@ -2,6 +2,7 @@
 """The hash StdlibShippedTest compares with msc-templates/src/main/stdlib-graphs/<platform>/sources.sha256.
 
   stdlib-hash.py tree <dir>             hash the .java files under an unpacked sources layout (used by stdlib-graph.sh)
+  stdlib-hash.py write <repo> <platform> <dir>   write that layout (what the sources jars hold) under <dir>, no Gradle
   stdlib-hash.py check <repo> <platform>...   hash the sources straight from the checkout and compare; exit 1 if stale
 """
 import hashlib, os, sys
@@ -45,6 +46,10 @@ def from_checkout(repo, platform):
 if __name__ == "__main__":
     if sys.argv[1] == "tree":
         print(digest(java_files(sys.argv[2], "")))
+    elif sys.argv[1] == "write":
+        for p, data in from_checkout(sys.argv[2], sys.argv[3]).items():
+            os.makedirs(os.path.dirname(os.path.join(sys.argv[4], p)), exist_ok=True)
+            open(os.path.join(sys.argv[4], p), "wb").write(data)
     else:
         repo, stale = sys.argv[2], False
         for platform in sys.argv[3:]:
