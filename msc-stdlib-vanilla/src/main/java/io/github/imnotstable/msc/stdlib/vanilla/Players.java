@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 
@@ -26,6 +27,21 @@ public final class Players {
             }
         }
         return all;
+    }
+
+    /** Free slots in the main inventory (the 36 storage slots, not armor or the off hand). */
+    public static int freeSlots(ServerPlayer player) {
+        return freeSlots(player.getInventory());
+    }
+
+    static int freeSlots(Container inventory) {
+        int free = 0;
+        for (int i = 0; i < Math.min(Inventory.INVENTORY_SIZE, inventory.getContainerSize()); i++) {
+            if (inventory.getItem(i).isEmpty()) {
+                free++;
+            }
+        }
+        return free;
     }
 
     public static void heal(ServerPlayer player) {

@@ -26,6 +26,10 @@ import java.util.function.Consumer;
  * Regions.define("spawn", world, Cuboid.of(new Vec3(-30, 0, -30), new Vec3(30, 320, 30)))
  *         .noBuild().noPvp().onEnter(p -> Feedback.actionBar(p, "<green>Spawn"));
  * }</pre>
+ *
+ * Players with the {@link Area#bypass} permission ({@link Cmd#permissions}) ignore the build rule. Other platforms name
+ * the attack check differently: Paper asks {@code noPvp} through events, vanilla loaders {@code canAttack(victim)};
+ * here a game that deals damage itself asks {@link #pvpAllowed}.
  */
 public final class Regions {
     private static final Map<String, Area> AREAS = new ConcurrentHashMap<>();
@@ -43,6 +47,7 @@ public final class Regions {
         private boolean noBuild;
         private boolean noPvp;
         private boolean noDamage;
+        private String bypass = "";
 
         private Area(String name, Instance instance, Region region) {
             this.name = name;
@@ -65,6 +70,12 @@ public final class Regions {
             return this;
         }
 
+        /** Players with this permission may build anyway. */
+        public Area bypass(String permission) {
+            this.bypass = permission;
+            return this;
+        }
+
         public Area onEnter(Consumer<Player> action) {
             enter.add(action);
             return this;
@@ -82,6 +93,15 @@ public final class Regions {
         public String name() {
             return name;
         }
+
+        public Region region() {
+            return region;
+        }
+
+        /** Players inside now. */
+        public List<Player> players() {
+            return instance.getPlayers().stream().filter(p -> contains(instance, p.getPosition())).toList();
+        }
     }
 
     public static Area define(String name, Instance instance, Region region) {
@@ -93,6 +113,10 @@ public final class Regions {
 
     public static void remove(String name) {
         AREAS.remove(name);
+    }
+
+    public static Area get(String name) {
+        return AREAS.get(name);
     }
 
     public static List<Area> at(Instance instance, Point p) {
@@ -113,6 +137,10 @@ public final class Regions {
         return AREAS.values().stream().anyMatch(a -> rule.test(a) && a.contains(in, p));
     }
 
+    static boolean bypasses(Player p, Area a) {
+        return !a.bypass.isEmpty() && Cmd.permitted(p, a.bypass);
+    }
+
     private static synchronized void listen() {
         if (listening) {
             return;
@@ -126,12 +154,12 @@ public final class Regions {
         });
         events.addListener(PlayerDisconnectEvent.class, e -> INSIDE.remove(e.getPlayer().getUuid()));
         events.addListener(PlayerBlockBreakEvent.class, e -> {
-            if (denied(e.getInstance(), e.getBlockPosition(), a -> a.noBuild)) {
+            if (denied(e.getInstance(), e.getBlockPosition(), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
                 e.setCancelled(true);
             }
         });
         events.addListener(PlayerBlockPlaceEvent.class, e -> {
-            if (denied(e.getInstance(), e.getBlockPosition(), a -> a.noBuild)) {
+            if (denied(e.getInstance(), e.getBlockPosition(), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
                 e.setCancelled(true);
             }
         });

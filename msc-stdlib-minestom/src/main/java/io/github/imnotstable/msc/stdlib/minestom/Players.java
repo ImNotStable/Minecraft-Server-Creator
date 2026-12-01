@@ -23,6 +23,17 @@ public final class Players {
         return all;
     }
 
+    /** Free slots in the main inventory (the 36 storage slots, not armor or the off hand). */
+    public static int freeSlots(Player player) {
+        int free = 0;
+        for (int i = 0; i < 36; i++) {
+            if (player.getInventory().getItemStack(i).isAir()) {
+                free++;
+            }
+        }
+        return free;
+    }
+
     public static void heal(Player player) {
         player.setHealth((float) player.getAttributeValue(Attribute.MAX_HEALTH));
         player.setFood(20);

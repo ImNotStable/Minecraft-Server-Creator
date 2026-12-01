@@ -14,6 +14,8 @@ import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.GameMode;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.PlayerHand;
+import net.minestom.server.entity.metadata.display.AbstractDisplayMeta;
+import net.minestom.server.entity.metadata.display.TextDisplayMeta;
 import net.minestom.server.event.player.PlayerUseItemEvent;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
@@ -51,6 +53,54 @@ class MinestomToolkitTest {
         Boards.hide(p);
         Feedback.message(p, "ok");
         Feedback.title(p, "<gold>Hi", "<gray>there");
+    }
+
+    @Test
+    void hologramBillboardAndValidReadBack(Env env) {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        Hologram h = Hologram.spawn(world, new Pos(0, 44, 0), "<gold>Top");
+        var meta = (TextDisplayMeta) h.entity().getEntityMeta();
+        assertThat(meta.getBillboardRenderConstraints()).isEqualTo(AbstractDisplayMeta.BillboardConstraints.CENTER);
+        h.billboard(AbstractDisplayMeta.BillboardConstraints.FIXED);
+        assertThat(meta.getBillboardRenderConstraints()).isEqualTo(AbstractDisplayMeta.BillboardConstraints.FIXED);
+        assertThat(h.valid()).isTrue();
+        h.remove();
+        assertThat(h.valid()).isFalse();
+    }
+
+    @Test
+    void regionsGetRegionPlayersAndBypass(Env env) {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        Player p = env.createPlayer(world, new Pos(5, 42, 5));
+        var area = Regions.define("arena", world, Cuboid.of(Vec3.ZERO, new Vec3(10, 100, 10))).bypass("arena.build");
+        assertThat(Regions.get("arena")).isSameAs(area);
+        assertThat(Regions.get("none")).isNull();
+        assertThat(area.region().contains(new Vec3(5, 5, 5))).isTrue();
+        assertThat(area.players()).containsExactly(p);
+        p.teleport(new Pos(50, 42, 5)).join();
+        assertThat(area.players()).isEmpty();
+        var perms = io.github.imnotstable.msc.stdlib.perm.Permissions.memory();
+        Cmd.permissions(perms);
+        try {
+            assertThat(Regions.bypasses(p, area)).isFalse();
+            perms.grant(p.getUuid(), "arena.build");
+            assertThat(Regions.bypasses(p, area)).isTrue();
+        } finally {
+            Cmd.permissions(null);
+        }
+    }
+
+    @Test
+    void freeSlotsCountsStorage(Env env) {
+        Stdlib.init(env.process());
+        Player p = env.createPlayer(env.createFlatInstance(), new Pos(0, 42, 0));
+        assertThat(Players.freeSlots(p)).isEqualTo(36);
+        p.getInventory().setItemStack(0, ItemStack.of(Material.STONE));
+        p.getInventory().setItemStack(35, ItemStack.of(Material.STONE));
+        p.setEquipment(net.minestom.server.entity.EquipmentSlot.HELMET, ItemStack.of(Material.IRON_HELMET)); // armor does not count
+        assertThat(Players.freeSlots(p)).isEqualTo(34);
     }
 
     @Test

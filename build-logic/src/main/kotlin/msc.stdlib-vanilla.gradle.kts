@@ -17,4 +17,7 @@ val vanillaSources = tasks.register<Sync>("vanillaSources") {
     inputs.property("target", target)
 }
 
+// Fabric's joml jar is class version 46, which javac warns about whenever Hologram names a joml type (-Werror).
+tasks.withType<JavaCompile>().configureEach { options.compilerArgs.add("-Xlint:-classfile") }
+
 project.extensions.getByType<JavaPluginExtension>().sourceSets.getByName("main").java.srcDir(vanillaSources)

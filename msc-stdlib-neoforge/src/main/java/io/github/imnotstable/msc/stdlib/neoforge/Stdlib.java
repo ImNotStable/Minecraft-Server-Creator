@@ -4,9 +4,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.ServerChatEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -70,14 +70,18 @@ public final class Stdlib {
                 CustomItems.hit(p, e.getTarget());
             }
         });
+        bus.addListener(LivingIncomingDamageEvent.class, e -> {
+            if (e.getEntity() instanceof ServerPlayer p && !Regions.canBeDamaged(p)) {
+                e.setCanceled(true);
+            }
+        });
         bus.addListener(BreakBlockEvent.class, e -> {
-            if (e.getLevel() instanceof Level level && !Regions.canBuild(level.dimension(), e.getPos())) {
+            if (!Regions.canBuild(e.getPlayer(), e.getPos())) {
                 e.setCanceled(true);
             }
         });
         bus.addListener(BlockEvent.EntityPlaceEvent.class, e -> {
-            if (e.getEntity() instanceof ServerPlayer && e.getLevel() instanceof Level level
-                    && !Regions.canBuild(level.dimension(), e.getPos())) {
+            if (e.getEntity() instanceof ServerPlayer p && !Regions.canBuild(p, e.getPos())) {
                 e.setCanceled(true);
             }
         });

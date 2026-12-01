@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 import java.util.HashSet;
@@ -20,7 +21,9 @@ import java.util.function.Predicate;
 
 /**
  * Named areas of a dimension with rules and enter/leave actions: spawn protection, arenas, safe zones. Positions are
- * checked every 5 ticks; {@code Stdlib.init()} routes block breaks, placements and attacks here.
+ * checked every 5 ticks; {@code Stdlib.init()} routes block breaks, placements and attacks and damage here. Players with the
+ * {@link Area#bypass} permission ignore the build rule. Other platforms name the attack check differently: Paper and
+ * Minestom ask {@code pvpAllowed(victim)}, this one {@code canAttack(victim)}.
  *
  * <pre>{@code
  * Regions.define("spawn", Level.OVERWORLD, Cuboid.of(new Vec3(-30, -64, -30), new Vec3(30, 320, 30)))
@@ -31,6 +34,7 @@ public final class Regions {
     private static final Map<String, Area> AREAS = new ConcurrentHashMap<>();
     private static final Map<UUID, Set<String>> INSIDE = new ConcurrentHashMap<>();
     private static int ticks;
+    private static volatile MinecraftServer server;
 
     private Regions() {}
 
@@ -42,6 +46,8 @@ public final class Regions {
         private final List<Consumer<ServerPlayer>> leave = new CopyOnWriteArrayList<>();
         private boolean noBuild;
         private boolean noPvp;
+        boolean noDamage;
+        String bypass = "";
 
         private Area(String name, ResourceKey<Level> dimension, Region region) {
             this.name = name;
@@ -56,6 +62,18 @@ public final class Regions {
 
         public Area noPvp() {
             this.noPvp = true;
+            return this;
+        }
+
+        /** No damage of any kind to players inside (fall, fire, mobs, players), as on Paper and Minestom. */
+        public Area noDamage() {
+            this.noDamage = true;
+            return this;
+        }
+
+        /** Players with this permission may build anyway. */
+        public Area bypass(String permission) {
+            this.bypass = permission;
             return this;
         }
 
@@ -76,6 +94,17 @@ public final class Regions {
         public String name() {
             return name;
         }
+
+        public Region region() {
+            return region;
+        }
+
+        /** Players inside now; empty before the server has ticked once. */
+        public List<ServerPlayer> players() {
+            MinecraftServer s = server;
+            return s == null ? List.of() : s.getPlayerList().getPlayers().stream()
+                    .filter(p -> contains(p.level().dimension(), Locations.vec(p.position()))).toList();
+        }
     }
 
     public static Area define(String name, ResourceKey<Level> dimension, Region region) {
@@ -88,6 +117,15 @@ public final class Regions {
         AREAS.remove(name);
     }
 
+    public static Area get(String name) {
+        return AREAS.get(name);
+    }
+
+    /** Every area {@code p} is in. */
+    public static List<Area> at(ResourceKey<Level> dim, Vec3 p) {
+        return AREAS.values().stream().filter(a -> a.contains(dim, p)).toList();
+    }
+
     static boolean denied(ResourceKey<Level> dim, Vec3 p, Predicate<Area> rule) {
         return AREAS.values().stream().anyMatch(a -> rule.test(a) && a.contains(dim, p));
     }
@@ -97,9 +135,24 @@ public final class Regions {
         return !denied(dim, Locations.vec(pos), a -> a.noBuild);
     }
 
+    /** Like {@link #canBuild(ResourceKey, BlockPos)} for a player, who may hold an area's {@link Area#bypass} permission. */
+    public static boolean canBuild(Player player, BlockPos pos) {
+        return !denied(player.level().dimension(), Locations.vec(pos),
+                a -> a.noBuild && !(player instanceof ServerPlayer sp && !a.bypass.isEmpty() && Cmd.permitted(sp, a.bypass)));
+    }
+
     /** False where a {@link Area#noPvp} area covers {@code victim}. */
     public static boolean canAttack(ServerPlayer victim) {
         return !denied(victim.level().dimension(), Locations.vec(victim.position()), a -> a.noPvp);
+    }
+
+    /** False where a {@link Area#noDamage} area covers {@code victim}: {@code Stdlib.init()} cancels all damage to them. */
+    public static boolean canBeDamaged(ServerPlayer victim) {
+        return damageAllowed(victim.level().dimension(), Locations.vec(victim.position()));
+    }
+
+    static boolean damageAllowed(ResourceKey<Level> dim, Vec3 p) {
+        return !denied(dim, p, a -> a.noDamage);
     }
 
     static void update(ServerPlayer player, ResourceKey<Level> dim, Vec3 at) {
@@ -114,6 +167,7 @@ public final class Regions {
 
     /** Called every server tick by {@code Stdlib}: checks positions every 5. */
     static void tick(MinecraftServer server) {
+        Regions.server = server;
         if (AREAS.isEmpty() || ++ticks % 5 != 0) {
             return;
         }

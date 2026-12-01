@@ -16,7 +16,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.TeamColor;
 import java.util.UUID;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.SynchedEntityData;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -53,6 +57,95 @@ class FabricToolkitTest {
         assertThat(Regions.denied(Level.NETHER, new Vec3(5, 5, 5), a -> true)).isFalse();
         Lang lang = Lang.of(Messages.of("en", Map.of("hi", "Hi <name>")));
         assertThat(lang.get("de_de", "hi", "name", "Alex")).isEqualTo("Hi Alex");
+    }
+
+    @Test
+    void regionsGetAtRegionPlayersBypassAndNoDamage() {
+        var area = Regions.define("arena", Level.OVERWORLD, Cuboid.of(new Vec3(1000, 0, 1000), new Vec3(1010, 100, 1010)))
+                .noDamage().bypass("arena.build");
+        assertThat(Regions.get("arena")).isSameAs(area);
+        assertThat(Regions.get("none")).isNull();
+        assertThat(Regions.at(Level.OVERWORLD, new Vec3(1005, 5, 1005))).containsExactly(area);
+        assertThat(Regions.at(Level.OVERWORLD, new Vec3(1050, 5, 1005))).isEmpty();
+        assertThat(Regions.at(Level.NETHER, new Vec3(1005, 5, 1005))).isEmpty();
+        assertThat(area.region().contains(new Vec3(1005, 5, 1005))).isTrue();
+        assertThat(area.players()).isEmpty(); // no server has ticked
+        assertThat(area.bypass).isEqualTo("arena.build");
+        assertThat(Regions.denied(Level.OVERWORLD, new Vec3(1005, 5, 1005), a -> a.noDamage)).isTrue();
+        assertThat(Regions.damageAllowed(Level.OVERWORLD, new Vec3(1005, 5, 1005))).isFalse();
+        assertThat(Regions.damageAllowed(Level.OVERWORLD, new Vec3(1050, 5, 1005))).isTrue();
+        assertThat(Regions.damageAllowed(Level.NETHER, new Vec3(1005, 5, 1005))).isTrue();
+        Regions.remove("arena");
+    }
+
+    @Test
+    void freeSlotsCountsStorageOnly() {
+        SimpleContainer inv = new SimpleContainer(41);
+        assertThat(Players.freeSlots(inv)).isEqualTo(36);
+        inv.setItem(0, new ItemStack(Items.STONE));
+        inv.setItem(35, new ItemStack(Items.STONE));
+        inv.setItem(39, new ItemStack(Items.SHIELD)); // armor and off hand slots do not count
+        assertThat(Players.freeSlots(inv)).isEqualTo(34);
+    }
+
+    @Test
+    void hologramSettersReadBack() throws Exception {
+        var unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+        unsafe.setAccessible(true);
+        // Reflection keeps javac's -Werror quiet about Unsafe; a text display needs a Level, which a unit test has none of.
+        var display = (Display.TextDisplay) unsafe.getType().getMethod("allocateInstance", Class.class)
+                .invoke(unsafe.get(null), Display.TextDisplay.class);
+        var builder = new SynchedEntityData.Builder(display);
+        // What Entity's constructor defines before the subclass does.
+        var base = SynchedEntityData.Builder.class.getMethod("define", EntityDataAccessor.class, Object.class);
+        Object[][] defaults = {{"DATA_SHARED_FLAGS_ID", (byte) 0}, {"DATA_AIR_SUPPLY_ID", 300},
+                {"DATA_CUSTOM_NAME_VISIBLE", false}, {"DATA_CUSTOM_NAME", java.util.Optional.empty()},
+                {"DATA_SILENT", false}, {"DATA_NO_GRAVITY", false}, {"DATA_POSE", net.minecraft.world.entity.Pose.STANDING},
+                {"DATA_TICKS_FROZEN", 0}};
+        for (Object[] d : defaults) {
+            var f = Entity.class.getDeclaredField((String) d[0]);
+            f.setAccessible(true);
+            base.invoke(builder, f.get(null), d[1]);
+        }
+        var define = Display.TextDisplay.class.getDeclaredMethod("defineSynchedData", SynchedEntityData.Builder.class);
+        define.setAccessible(true);
+        define.invoke(display, builder);
+        var data = Entity.class.getDeclaredField("entityData");
+        data.setAccessible(true);
+        data.set(display, builder.build());
+        var ctor = Hologram.class.getDeclaredConstructor(Display.TextDisplay.class);
+        ctor.setAccessible(true);
+        Hologram h = ctor.newInstance(display);
+
+        h.text(Component.literal("Top")).billboard(Display.BillboardConstraints.CENTER).scale(2f)
+                .shadow(true).seeThrough(true);
+        assertThat(read(display, Display.TextDisplay.class, "getText")).hasToString("literal{Top}");
+        assertThat(read(display, Display.class, "getBillboardConstraints")).isEqualTo(Display.BillboardConstraints.CENTER);
+        assertThat(scale(display).x()).isEqualTo(2f);
+        assertThat((byte) read(display, Display.TextDisplay.class, "getFlags")).isEqualTo((byte) 3);
+        h.shadow(false);
+        assertThat((byte) read(display, Display.TextDisplay.class, "getFlags")).isEqualTo(Display.TextDisplay.FLAG_SEE_THROUGH);
+        h.seeThrough(false);
+        assertThat((byte) read(display, Display.TextDisplay.class, "getFlags")).isZero();
+        assertThat(h.valid()).isTrue();
+        var removed = Entity.class.getDeclaredField("removalReason");
+        removed.setAccessible(true);
+        removed.set(display, Entity.RemovalReason.DISCARDED);
+        assertThat(h.valid()).isFalse();
+    }
+
+    private static Object read(Display d, Class<?> owner, String getter) throws Exception {
+        var m = owner.getDeclaredMethod(getter);
+        m.setAccessible(true);
+        return m.invoke(d);
+    }
+
+    private static org.joml.Vector3fc scale(Display d) throws Exception {
+        var f = Display.class.getDeclaredField("DATA_SCALE_ID");
+        f.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var accessor = (EntityDataAccessor<org.joml.Vector3fc>) f.get(null);
+        return d.getEntityData().get(accessor);
     }
 
     @Test

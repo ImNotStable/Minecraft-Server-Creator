@@ -1,6 +1,7 @@
 package io.github.imnotstable.msc.stdlib.fabric;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -49,10 +50,12 @@ public final class Stdlib {
             }
             return InteractionResult.PASS;
         });
-        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> Regions.canBuild(level.dimension(), pos));
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+                !(entity instanceof ServerPlayer p) || Regions.canBeDamaged(p));
+        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> Regions.canBuild(player, pos));
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 player.getItemInHand(hand).getItem() instanceof BlockItem
-                        && !Regions.canBuild(level.dimension(), hit.getBlockPos().relative(hit.getDirection()))
+                        && !Regions.canBuild(player, hit.getBlockPos().relative(hit.getDirection()))
                         ? InteractionResult.FAIL : InteractionResult.PASS);
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> Hooks.commands(dispatcher));
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> hand == InteractionHand.MAIN_HAND

@@ -72,6 +72,12 @@ public final class Hologram {
         return this;
     }
 
+    /** {@code FIXED} keeps it facing one way (a sign on a wall); {@code CENTER} turns to each viewer. */
+    public Hologram billboard(AbstractDisplayMeta.BillboardConstraints billboard) {
+        meta.setBillboardRenderConstraints(billboard);
+        return this;
+    }
+
     public Hologram teleport(Pos to) {
         entity.teleport(to);
         return this;
@@ -79,6 +85,11 @@ public final class Hologram {
 
     public void remove() {
         entity.remove();
+    }
+
+    /** False once removed. */
+    public boolean valid() {
+        return !entity.isRemoved();
     }
 
     public Entity entity() {

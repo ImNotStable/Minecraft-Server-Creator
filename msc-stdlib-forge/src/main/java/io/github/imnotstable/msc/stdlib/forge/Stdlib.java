@@ -3,9 +3,9 @@ package io.github.imnotstable.msc.stdlib.forge;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.level.Level;
 import net.minecraftforge.event.ServerChatEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -60,10 +60,11 @@ public final class Stdlib {
             }
             return false;
         });
-        BlockEvent.BreakEvent.BUS.addListener((Predicate<BlockEvent.BreakEvent>) e -> e.getLevel() instanceof Level level
-                && !Regions.canBuild(level.dimension(), e.getPos()));
-        BlockEvent.EntityPlaceEvent.BUS.addListener((Predicate<BlockEvent.EntityPlaceEvent>) e -> e.getEntity() instanceof ServerPlayer
-                && e.getLevel() instanceof Level level && !Regions.canBuild(level.dimension(), e.getPos()));
+        LivingAttackEvent.BUS.addListener((Predicate<LivingAttackEvent>) e ->
+                e.getEntity() instanceof ServerPlayer p && !Regions.canBeDamaged(p));
+        BlockEvent.BreakEvent.BUS.addListener((Predicate<BlockEvent.BreakEvent>) e -> !Regions.canBuild(e.getPlayer(), e.getPos()));
+        BlockEvent.EntityPlaceEvent.BUS.addListener((Predicate<BlockEvent.EntityPlaceEvent>) e -> e.getEntity() instanceof ServerPlayer p
+                && !Regions.canBuild(p, e.getPos()));
         ServerChatEvent.BUS.addListener((Predicate<ServerChatEvent>) e -> Prompt.answer(e.getPlayer().getUUID(), e.getRawText()));
     }
 

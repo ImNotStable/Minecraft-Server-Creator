@@ -106,10 +106,15 @@ public final class Cmd {
         if (p == null) {
             return true; // the console
         }
+        return permitted(p, node);
+    }
+
+    /** The {@link #permissions} ranks when set, else an operator (level 2). */
+    static boolean permitted(ServerPlayer p, String node) {
         if (permissions != null) {
             return permissions.has(p.getUUID(), node);
         }
-        return Commands.<CommandSourceStack>hasPermission(Commands.LEVEL_GAMEMASTERS).test(s);
+        return Commands.<CommandSourceStack>hasPermission(Commands.LEVEL_GAMEMASTERS).test(p.createCommandSourceStack());
     }
 
     private static CommandTree.Source source(CommandSourceStack s) {

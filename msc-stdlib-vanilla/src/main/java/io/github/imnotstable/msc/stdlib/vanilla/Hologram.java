@@ -1,11 +1,13 @@
 package io.github.imnotstable.msc.stdlib.vanilla;
 
+import com.mojang.math.Transformation;
 import io.github.imnotstable.msc.stdlib.geom.Vec3;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import org.joml.Vector3f;
 
 import java.lang.reflect.Method;
 
@@ -19,9 +21,12 @@ import java.lang.reflect.Method;
 public final class Hologram {
     // shortcut: the text display's setters are private in Minecraft; reflection reaches them (names are stable now that
     // Minecraft ships unobfuscated). Switch to an access widener if this library becomes a full mod.
-    private static final Method SET_TEXT = method("setText", Component.class);
-    private static final Method SET_BILLBOARD = method("setBillboardConstraints", Display.BillboardConstraints.class);
-    private static final Method SET_BACKGROUND = method("setBackgroundColor", int.class);
+    private static final Method SET_TEXT = method(Display.TextDisplay.class, "setText", Component.class);
+    private static final Method SET_BILLBOARD = method(Display.class, "setBillboardConstraints", Display.BillboardConstraints.class);
+    private static final Method SET_BACKGROUND = method(Display.TextDisplay.class, "setBackgroundColor", int.class);
+    private static final Method SET_TRANSFORMATION = method(Display.class, "setTransformation", Transformation.class);
+    private static final Method GET_FLAGS = method(Display.TextDisplay.class, "getFlags");
+    private static final Method SET_FLAGS = method(Display.TextDisplay.class, "setFlags", byte.class);
 
     private final Display.TextDisplay display;
 
@@ -29,10 +34,9 @@ public final class Hologram {
         this.display = display;
     }
 
-    private static Method method(String name, Class<?> type) {
+    private static Method method(Class<?> owner, String name, Class<?>... types) {
         try {
-            Method m = name.equals("setBillboardConstraints")
-                    ? Display.class.getDeclaredMethod(name, type) : Display.TextDisplay.class.getDeclaredMethod(name, type);
+            Method m = owner.getDeclaredMethod(name, types);
             m.setAccessible(true);
             return m;
         } catch (NoSuchMethodException e) {
@@ -40,9 +44,9 @@ public final class Hologram {
         }
     }
 
-    private void call(Method m, Object arg) {
+    private Object call(Method m, Object... args) {
         try {
-            m.invoke(display, arg);
+            return m.invoke(display, args);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -71,6 +75,38 @@ public final class Hologram {
         return this;
     }
 
+    public Hologram text(Component text) {
+        call(SET_TEXT, text);
+        return this;
+    }
+
+    /** Size: 1 normal, 2 double. */
+    public Hologram scale(float scale) {
+        call(SET_TRANSFORMATION, new Transformation(null, null, new Vector3f(scale, scale, scale), null));
+        return this;
+    }
+
+    public Hologram shadow(boolean shadow) {
+        return flag(Display.TextDisplay.FLAG_SHADOW, shadow);
+    }
+
+    /** Visible through blocks. */
+    public Hologram seeThrough(boolean see) {
+        return flag(Display.TextDisplay.FLAG_SEE_THROUGH, see);
+    }
+
+    private Hologram flag(byte mask, boolean on) {
+        byte flags = (byte) call(GET_FLAGS);
+        call(SET_FLAGS, (byte) (on ? flags | mask : flags & ~mask));
+        return this;
+    }
+
+    /** {@code FIXED} keeps it facing one way (a sign on a wall); {@code CENTER} turns to each viewer. */
+    public Hologram billboard(Display.BillboardConstraints billboard) {
+        call(SET_BILLBOARD, billboard);
+        return this;
+    }
+
     /** ARGB background, 0 for none. */
     public Hologram background(int argb) {
         call(SET_BACKGROUND, argb);
@@ -84,6 +120,11 @@ public final class Hologram {
 
     public void remove() {
         display.discard();
+    }
+
+    /** False once removed. */
+    public boolean valid() {
+        return display.isAlive();
     }
 
     public Display.TextDisplay entity() {
