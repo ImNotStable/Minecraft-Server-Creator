@@ -3,6 +3,8 @@
 
   stdlib-hash.py tree <dir>             hash the .java files under an unpacked sources layout (used by stdlib-graph.sh)
   stdlib-hash.py write <repo> <platform> <dir>   write that layout (what the sources jars hold) under <dir>, no Gradle
+  stdlib-hash.py sum <repo> <platform>   print the digest of the checkout's sources (what stdlib-graph.sh writes, so --check agrees)
+  stdlib-hash.py diff <repo> <platform> <dir>   name the files of the unpacked layout <dir> that differ from the checkout; exit 1 if any
   stdlib-hash.py check <repo> <platform>...   hash the sources straight from the checkout and compare; exit 1 if stale
 """
 import hashlib, os, sys
@@ -46,6 +48,13 @@ def from_checkout(repo, platform):
 if __name__ == "__main__":
     if sys.argv[1] == "tree":
         print(digest(java_files(sys.argv[2], "")))
+    elif sys.argv[1] == "sum":
+        print(digest(from_checkout(sys.argv[2], sys.argv[3])))
+    elif sys.argv[1] == "diff":
+        a, b = from_checkout(sys.argv[2], sys.argv[3]), java_files(sys.argv[4], "")
+        names = sorted(n for n in a.keys() | b.keys() if a.get(n) != b.get(n))
+        print(chr(10).join(names))
+        sys.exit(1 if names else 0)
     elif sys.argv[1] == "write":
         for p, data in from_checkout(sys.argv[2], sys.argv[3]).items():
             os.makedirs(os.path.dirname(os.path.join(sys.argv[4], p)), exist_ok=True)
