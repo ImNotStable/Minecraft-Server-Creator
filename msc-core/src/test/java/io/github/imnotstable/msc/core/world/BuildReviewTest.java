@@ -276,6 +276,50 @@ class BuildReviewTest {
     }
 
     @Test
+    void aHillWithPaintedStoneCliffsAndMossyOutcropsIsLand() {
+        // A stone-cored hill with grass on top and two tiers whose rims are painted stone, some mossy cobblestone.
+        StringBuilder text = new StringBuilder("legend: g=grass_block d=dirt s=stone m=mossy_cobblestone\n");
+        for (int y = 0; y <= 7; y++) {
+            text.append("y=").append(y).append('\n');
+            for (int z = 0; z < 25; z++) {
+                StringBuilder row = new StringBuilder();
+                for (int x = 0; x < 25; x++) {
+                    boolean t2 = x >= 9 && x <= 15 && z >= 9 && z <= 15;
+                    boolean t1 = x >= 6 && x <= 18 && z >= 6 && z <= 18;
+                    int h = t2 ? 7 : t1 ? 5 : x >= 2 && x <= 22 && z >= 2 && z <= 22 ? 3 : 0;
+                    boolean rim = t2 ? x == 9 || x == 15 || z == 9 || z == 15 : t1 && (x == 6 || x == 18 || z == 6 || z == 18);
+                    char c = y == 0 ? 'g' : y > h ? '.' : y < h ? 's' : rim ? (x % 2 == 0 ? 'm' : 's') : 'g';
+                    row.append(c);
+                }
+                text.append(row).append('\n');
+            }
+        }
+        String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0)));
+        assertThat(review).doesNotContain("stone").doesNotContain("cobblestone").doesNotContain("flat roofs");
+    }
+
+    @Test
+    void aFortyFiveDegreeStoneSlopeAndALoneMossyBlockOnGrassAreLand() {
+        // A dirt-cored pyramid with a stone surface dropping one block per column (drops of 1), and one mossy cobblestone on the flat; the summit is grass.
+        StringBuilder text = new StringBuilder("legend: g=grass_block d=dirt s=stone m=mossy_cobblestone\n");
+        for (int y = 0; y <= 7; y++) {
+            text.append("y=").append(y).append('\n');
+            for (int z = 0; z < 25; z++) {
+                StringBuilder row = new StringBuilder();
+                for (int x = 0; x < 25; x++) {
+                    int edge = Math.min(Math.min(x, 24 - x), Math.min(z, 24 - z));
+                    int h = x >= 2 && x <= 22 && z >= 2 && z <= 22 ? Math.min(7, edge - 1) : 0;
+                    boolean lone = x == 1 && z == 12 && y == 1; // beside the foot of the slope, on the grass flat
+                    row.append(lone ? 'm' : y == 0 ? 'g' : y > h ? '.' : y < h ? 'd' : h == 7 ? 'g' : 's');
+                }
+                text.append(row).append('\n');
+            }
+        }
+        String review = ReviewFixtures.review(TextGrid.parse(text.toString(), "world", new BlockPos(0, 64, 0)));
+        assertThat(review).doesNotContain("stone").doesNotContain("cobblestone").doesNotContain("flat roofs");
+    }
+
+    @Test
     void aDarkRoomAndALadderEndingInTheAirAreFlagged() {
         // A closed 12x12 stone_bricks room on a grass floor, no lights, a ladder on the wall from y 3 up.
         Region r = Region.of("world", 0, 0, 0, 13, 7, 13);

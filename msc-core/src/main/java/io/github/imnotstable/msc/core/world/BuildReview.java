@@ -854,7 +854,10 @@ public final class BuildReview {
                         int nx = p[0] + d[0];
                         int ny = p[1] + d[1];
                         int nz = p[2] + d[2];
-                        if (r.contains(nx, ny, nz) && !seen[r.index(nx, ny, nz)] && spreads(grid, names, nx, ny, nz)) {
+                        if (r.contains(nx, ny, nz) && !seen[r.index(nx, ny, nz)]
+                                && (spreads(grid, names, nx, ny, nz)
+                                        || d[1] == 0 && outcrop(name(grid, names, nx, ny, nz))
+                                                && spreads(grid, names, p[0], p[1], p[2]))) {
                             seen[r.index(nx, ny, nz)] = true;
                             todo.add(new int[] {nx, ny, nz});
                         }
@@ -875,7 +878,7 @@ public final class BuildReview {
                 part.sort((m, n) -> n[1] - m[1]); // top down, so soil is met before the stone under it
                 for (int[] p : part) {
                     long col = (long) p[0] * 1_000_003L + p[2];
-                    if (LandReview.isNaturalSoil(name(grid, names, p[0], p[1], p[2]))) {
+                    if (LandReview.isNaturalSoil(name(grid, names, p[0], p[1], p[2])) || cliffTop(grid, names, p)) {
                         soilColumn.add(col);
                     }
                     out[r.index(p[0], p[1], p[2])] |= soilColumn.contains(col);
@@ -887,6 +890,41 @@ public final class BuildReview {
     /** Soil and raw stone (not the cobblestone, sandstone, terracotta or brick walls are built of), and ore. */
     private static final java.util.Set<String> RAW_STONE =
             java.util.Set.of("stone", "andesite", "diorite", "granite", "tuff", "deepslate");
+
+    /** Cobblestone outcrops join a hill only beside its soil or raw stone, never from below, so a wall on grass is not. */
+    private static boolean outcrop(String n) {
+        return "mossy_cobblestone".equals(n) || "cobblestone".equals(n);
+    }
+
+    /** A painted cliff face: a stone cell with air above it whose column top is 1 to 3 above a neighbouring one (a hut's 4+ wall drop is not).
+     * shortcut: a stone shed only 1 to 3 high on the hill reads as cliff, and a vertical natural cliff 4+ high is still judged as wall;
+     * upgrade when a playtest shows it (a cliff's inward neighbour is solid ground, a hut's is hollow). */
+    private static boolean cliffTop(BlockGrid grid, String[] names, int[] p) {
+        Region r = grid.region();
+        String n = name(grid, names, p[0], p[1], p[2]);
+        if (!(RAW_STONE.contains(n) || outcrop(n)) || (r.contains(p[0], p[1] + 1, p[2])
+                && name(grid, names, p[0], p[1] + 1, p[2]) != null)) {
+            return false;
+        }
+        for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            int nx = p[0] + d[0];
+            int nz = p[2] + d[1];
+            if (!r.contains(nx, p[1], nz)) {
+                continue;
+            }
+            int top = r.min().y() - 1;
+            for (int y = r.max().y(); y >= r.min().y(); y--) {
+                if (name(grid, names, nx, y, nz) != null) {
+                    top = y;
+                    break;
+                }
+            }
+            if (p[1] - top >= 1 && p[1] - top <= 3) { // a hut's wall drops more
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static boolean spreads(BlockGrid grid, String[] names, int x, int y, int z) {
         String n = name(grid, names, x, y, z);
