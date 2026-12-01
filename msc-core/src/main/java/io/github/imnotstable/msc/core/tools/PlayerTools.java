@@ -144,7 +144,8 @@ public final class PlayerTools implements AutoCloseable {
             if (save != null) {
                 if (failure == null) {
                     Playtest.save(file, playtest.toSave());
-                    saved = "saved: playtests/" + file.getFileName() + "\n";
+                    // Absolute: the project argument defaults to the workspace, so a relative path left testers looking in the wrong folder.
+                    saved = "saved: " + file.toAbsolutePath().normalize().toString().replace('\\', '/') + "\n";
                 } else {
                     saved = "playtest not saved: " + failure + "\n";
                 }

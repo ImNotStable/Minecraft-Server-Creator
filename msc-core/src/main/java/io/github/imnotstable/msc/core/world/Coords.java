@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 /** Parses the compact coordinate strings tools take: {@code "x,y,z"} and {@code "x1,y1,z1 x2,y2,z2"}. */
 public final class Coords {
     private static final Pattern INT = Pattern.compile("-?\\d+");
+    private static final Pattern DECIMAL = Pattern.compile("-?\\d+\\.\\d+");
     /** Largest |x| and |z| a coordinate may have: the Minecraft world border stops at 29,999,984. */
     public static final int MAX_XZ = 30_000_000;
     /** Largest |y|: far above any build height, and far enough from the int limits that no loop over a region wraps. */
@@ -39,9 +40,19 @@ public final class Coords {
         }
     }
 
+    /** A decimal part is refused, not floored: the position would move without notice. */
+    private static void wholeOnly(String text) {
+        Matcher d = DECIMAL.matcher(text);
+        if (d.find()) {
+            throw new ToolException("whole block numbers: \"" + d.group() + "\" -> "
+                    + (long) Math.floor(Double.parseDouble(d.group())));
+        }
+    }
+
     /** The integers in {@code text}, one per letter of {@code axes}, each checked against that axis's range. */
     private static int[] ints(String text, String axes, String shape) {
         int expected = axes.length();
+        wholeOnly(text);
         Matcher m = INT.matcher(text);
         List<Integer> found = new ArrayList<>();
         while (m.find()) {
@@ -76,6 +87,7 @@ public final class Coords {
      * When 3D corners are given, y is ignored.
      */
     public static Region area(String world, String text) {
+        wholeOnly(text);
         Matcher m = INT.matcher(text);
         List<Integer> found = new ArrayList<>();
         while (m.find()) {

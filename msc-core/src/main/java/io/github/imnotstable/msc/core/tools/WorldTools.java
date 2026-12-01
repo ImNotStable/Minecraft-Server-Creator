@@ -176,7 +176,7 @@ public final class WorldTools {
                         .opt("diff", "string", "structure_save file of this region: what changed since")
                         .opt("review", "boolean", "Score a build and its land (detail, walls, roofs, lights, flat ground, floating blocks); say what to fix. Many: \"a; b\"")
                         .opt("name", "string", "With review: the build's plan name in the ledger; same name on re-reviews. Many: \"a; b\", one per region, in order")
-                        .opt("why", "string", "With review: one line on what the build is for, kept in the ledger"),
+                        .opt("why", "string", "With review: one line on what the build is for, kept in the ledger; one region per call"),
                 args -> {
                     if (!args.bool("review", false) && (args.has("name") || args.has("why"))) {
                         throw new ToolException("name and why go with review=true");
@@ -262,7 +262,7 @@ public final class WorldTools {
                     new Steps("structure_save").then(SAVE_STRUCTURE)
                             .run(SAVE_STRUCTURE, () -> OutputFile.write(file, to -> Schematic.save(grid, to)));
                     world.markSaved(region);
-                    return "saved " + region.sizeX() + "x" + region.sizeY() + "x" + region.sizeZ() + " to " + file
+                    return "saved " + region.sizeX() + "x" + region.sizeY() + "x" + region.sizeZ() + " to " + OutputFile.shown(config.workspace(), file)
                             + " (" + Files.size(file) + " bytes)";
                 });
     }

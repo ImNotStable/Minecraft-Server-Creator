@@ -21,6 +21,13 @@ final class OutputFile {
     private OutputFile() {
     }
 
+    /** {@code file} relative to {@code project} when inside it, else absolute; forward slashes. */
+    static String shown(Path project, Path file) {
+        Path abs = file.toAbsolutePath().normalize();
+        Path base = project.toAbsolutePath().normalize();
+        return (abs.startsWith(base) ? base.relativize(abs) : abs).toString().replace('\\', '/');
+    }
+
     /**
      * Refuses {@code target} when it cannot be written: it is a folder, a part of its path is a file, the nearest
      * existing folder or the file itself is read-only, a name in it is too long ({@link PathArg#checkNames}). Returns {@code target}.

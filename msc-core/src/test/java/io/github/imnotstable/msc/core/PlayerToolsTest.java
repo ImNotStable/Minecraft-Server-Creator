@@ -34,7 +34,9 @@ class PlayerToolsTest {
         try (CoreHarness h = new CoreHarness(workspace).withAgent()) {
             PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, ran));
             assertThat(h.ok("player_test", "project", "arena", "save", "lanterns", "actions", sent))
-                    .contains("saved: playtests/lanterns.txt").endsWith(OBJECTIVES_NUDGE);
+                    .as("player_test save prints the absolute path of the saved file")
+                    .contains("saved: " + saved.toAbsolutePath().normalize().toString().replace('\\', '/') + "\n")
+                    .endsWith(OBJECTIVES_NUDGE);
             assertThat(Files.readAllLines(saved)).containsExactlyElementsOf(sent);
             assertThat(ran).containsExactly("Ann: wait 1", "Bob: jump", "Ann: wait 2");
 
@@ -55,7 +57,7 @@ class PlayerToolsTest {
             PlayerToolsAccess.rejoin(h.core.players(), name -> new PlaytestBot(name, new ArrayList<>()));
             h.ok("msc_status", "objectives", "spawn greeting: seen title \"Spawn ready\"");
             assertThat(h.ok("player_test", "save", "waves", "actions", actions))
-                    .contains("saved: playtests/waves.txt", "miss: no zombie within reach", "objectives reached: spawn greeting");
+                    .contains("playtests/waves.txt\n", "miss: no zombie within reach", "objectives reached: spawn greeting");
             assertThat(Files.readAllLines(saved)).containsExactlyElementsOf(actions);
             assertThat(h.ok("player_test", "replay", "waves")).contains("replay: 1 miss", "miss: no zombie within reach");
             assertThat(h.ok("player_test", "save", "waves", "actions", List.of("attack zombie", "until title Missing")))

@@ -24,6 +24,14 @@ class CoordsTest {
     }
 
     @Test
+    void aDecimalPartIsRefusedWithTheWholeNumber() {
+        assertThatThrownBy(() -> Coords.pos("20.5,64,0")).isInstanceOf(ToolException.class)
+                .hasMessageContaining("whole block numbers: \"20.5\" -> 20");
+        assertThatThrownBy(() -> Coords.area("w", "0,0 3,-2.5")).isInstanceOf(ToolException.class)
+                .hasMessageContaining("\"-2.5\" -> -3");
+    }
+
+    @Test
     void theWorldEdgesThemselvesAreAccepted() {
         assertThat(Coords.pos("-30000000,-1048576,30000000")).isEqualTo(new BlockPos(-30_000_000, -1_048_576, 30_000_000));
         assertThat(Coords.area("w", "30000000,0 -30000000,0").sizeX()).isEqualTo(60_000_001);
