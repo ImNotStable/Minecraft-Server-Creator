@@ -1,6 +1,7 @@
 package io.github.imnotstable.msc.core.tools;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.imnotstable.msc.core.server.Platform;
 import java.nio.file.Path;
@@ -46,5 +47,26 @@ class ServerSetupTest {
         assertThat(ServerSetup.namesAgent(Path.of("msc-agent-neoforge-0.1.0.jar"), "neoforge")).isTrue();
         assertThat(ServerSetup.namesAgent(Path.of("msc-agent-forge-0.1.0.jar"), "forge")).isTrue();
         assertThat(ServerSetup.namesAgent(Path.of("msc_agent_fabric.jar"), "fabric")).isTrue();
+    }
+
+    @Test
+    void freePortSkipsAPortSomethingHolds() throws Exception {
+        try (java.net.ServerSocket held = new java.net.ServerSocket(0)) {
+            int p = held.getLocalPort();
+            assertThat(ServerSetup.freePort(p)).isGreaterThan(p);
+        }
+        int free = ServerSetup.freePort(30000);
+        assertThat(free).isGreaterThanOrEqualTo(30000);
+    }
+
+    @Test
+    void portIsRefusedForAProxyAndMinestom() {
+        var args = new io.github.imnotstable.msc.core.tool.Args(
+                com.google.gson.JsonParser.parseString("{\"port\": 25600}").getAsJsonObject());
+        assertThatThrownBy(() -> WayArgs.check(args, java.util.Set.of("velocity"), WayArgs.SETUP))
+                .hasMessageContaining("port is the game port");
+        assertThatThrownBy(() -> WayArgs.check(args, java.util.Set.of("minestom"), WayArgs.SETUP))
+                .hasMessageContaining("port is the game port");
+        WayArgs.check(args, java.util.Set.of("paper"), WayArgs.SETUP);
     }
 }

@@ -72,8 +72,9 @@ class McpBridgeTest {
                 // 100 for fresh=: each replay took hand-typed resets per bot; ADR 0149 by 200 for source=: no tool ran
                 // the source review without a build; ADR 0149 by 50 for the player_test attack|interact bare note (MSC-100).
                 // MSC-110 (proposal 97) cut 843 characters of repeats (descriptions restating parameters, examples guide=build
-                // carries) and lowered the cap by 543, keeping a 300-character margin.
-                assertThat(listed.toString().length()).isLessThan(21900);
+                // carries) and lowered the cap by 543, keeping a 300-character margin;
+                // p172 raised it by 100 for server_setup port=.
+                assertThat(listed.toString().length()).isLessThan(22000);
                 int eulaArgs = 0;
                 for (var t : tools) {
                     var props = t.getAsJsonObject().getAsJsonObject("inputSchema").getAsJsonObject("properties");

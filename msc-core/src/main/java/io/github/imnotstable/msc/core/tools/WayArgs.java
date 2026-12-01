@@ -71,6 +71,8 @@ public record WayArgs(String arg, Set<String> readers, String refusal) {
                     + "minestom and a proxy without servers= do not take one, leave it out"),
             new WayArgs("mode", with(MINECRAFT, Platform.MINESTOM.id()),
                     "mode is for a Minecraft server's world; a proxy has no world, leave it out"),
+            new WayArgs("port", MINECRAFT, "port is the game port of a Minecraft server with a settings file "
+                    + "(not minestom or a proxy): leave it out"),
             new WayArgs("servers", PROXIES, "servers is for a proxy (velocity or waterfall): its backends; set up "
                     + "a backend with proxy= instead"),
             EULA);

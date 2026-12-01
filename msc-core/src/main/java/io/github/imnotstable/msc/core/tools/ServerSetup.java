@@ -17,6 +17,7 @@ import io.github.imnotstable.msc.core.server.WorkspaceProjects;
 import io.github.imnotstable.msc.core.tool.Args;
 import io.github.imnotstable.msc.core.tool.ToolException;
 import io.github.imnotstable.msc.process.AtomicFile;
+import io.github.imnotstable.msc.process.ServerAddress;
 import io.github.imnotstable.msc.process.ServerPropertiesFile;
 import io.github.imnotstable.msc.templates.ScaffoldResult;
 import io.github.imnotstable.msc.templates.TemplateVariables;
@@ -83,6 +84,7 @@ final class ServerSetup {
         } catch (IllegalArgumentException e) {
             throw new ToolException(e.getMessage());
         }
+        Integer port = args.has("port") ? args.integer("port", 25565, 1, 65535 - RCON_OFFSET) : null;
         Forward forwarding = forwarding(args.str("proxy", null), platform);
         Boolean bedrock = args.has("bedrock") ? args.bool("bedrock", false) : null;
         // One check of Geyser against the final platform and forwarding, before anything changes (ADR 0046, #590).
@@ -131,6 +133,9 @@ final class ServerSetup {
         if (mode != null) {
             steps.then(MODE);
         }
+        if (port != null) {
+            steps.then(PORT);
+        }
         if (forwarding != null) {
             steps.then(FORWARDING);
         }
@@ -141,7 +146,7 @@ final class ServerSetup {
             steps.then(REMEMBER).ifFails(REMEMBER, rememberFails);
         }
         String partly = "server_setup again finishes it";
-        for (String step : List.of(DEFAULTS, MODE, FORWARDING, AGENT, BEDROCK, EULA)) {
+        for (String step : List.of(DEFAULTS, MODE, PORT, FORWARDING, AGENT, BEDROCK, EULA)) {
             steps.ifFails(step, "the server is installed but not fully set up; " + partly);
         }
         StringBuilder installed = new StringBuilder();
@@ -174,6 +179,13 @@ final class ServerSetup {
             out.append("mode ").append(mode.id()).append(": ").append(mode.settings().get("gamemode")).append(", ")
                     .append(mode.settings().get("difficulty")).append(" difficulty from the next start\n");
         }
+        if (port != null) {
+            steps.run(PORT, () -> ServerPropertiesFile.set(dir.resolve(ServerPropertiesFile.NAME), java.util.Map.of(
+                    ServerAddress.GAME_PORT_KEY, String.valueOf(port), ServerAddress.RCON_PORT_KEY,
+                    String.valueOf(freePort(port + RCON_OFFSET)))));
+            out.append("port ").append(port).append(": server-port ").append(port).append(", RCON on the first free port from ")
+                    .append(port + RCON_OFFSET).append(" (rcon.port in ").append(ServerPropertiesFile.NAME).append(")\n");
+        }
         if (forwarding != null) {
             steps.run(FORWARDING, () -> forward(dir, forwarding));
             out.append(switch (forwarding) {
@@ -201,6 +213,7 @@ final class ServerSetup {
     static final String INSTALL = "download and install the server";
     static final String DEFAULTS = "write missing default config files";
     static final String MODE = "set the game mode in " + ServerPropertiesFile.NAME;
+    static final String PORT = "set the game and RCON ports in " + ServerPropertiesFile.NAME;
     static final String AGENT = "install the msc agent";
     static final String BEDROCK = "install or remove Geyser and Floodgate";
     static final String EULA = "apply the EULA answer";
@@ -353,6 +366,22 @@ final class ServerSetup {
         }
     }
 
+    /** RCON starts this far above the game port, so the two never meet and 25565 keeps 25575. */
+    static final int RCON_OFFSET = 10;
+
+    /** The first port from {@code from} up that nothing listens on; {@code from} itself when none is found by 65535. */
+    static int freePort(int from) {
+        for (int p = from; p <= 65535; p++) {
+            try {
+                new java.net.ServerSocket(p).close();
+                return p;
+            } catch (IOException held) {
+                // taken: try the next one
+            }
+        }
+        return from;
+    }
+
     /**
      * Writes each paper-server default (plain vanilla config: server.properties, eula.txt, so every platform uses it)
      * that {@code dir} lacks. Per file, not per folder: dev_cycle or server_start acceptEula=true may have put
@@ -362,7 +391,8 @@ final class ServerSetup {
         Path staging = Files.createTempDirectory(Files.createDirectories(config.dataDir()), "server-defaults-");
         try {
             ScaffoldResult defaults = Templates.scaffold(Templates.PAPER_SERVER, staging.resolve("server"),
-                    TemplateVariables.of("server").withAcceptEula(acceptEula));
+                    TemplateVariables.of("server").withAcceptEula(acceptEula)
+                            .withRconPort(freePort(TemplateVariables.of("server").serverPort() + RCON_OFFSET)));
             int written = 0;
             for (Path file : defaults.files()) {
                 Path target = dir.resolve(defaults.root().relativize(file).toString());
