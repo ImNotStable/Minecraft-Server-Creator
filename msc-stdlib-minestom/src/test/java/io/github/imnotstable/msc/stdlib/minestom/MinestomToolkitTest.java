@@ -142,4 +142,27 @@ class MinestomToolkitTest {
         assertThat(p.getActiveEffects()).extracting(e -> e.potion().effect()).containsExactly(PotionEffect.SPEED);
         assertThat(p.getPosition()).isEqualTo(home);
     }
+
+    @Test
+    void itemBuilderEnchantFlagsHeadUnbreakableDataFrom() {
+        var tag = net.minestom.server.tag.Tag.String("kit");
+        ItemStack sword = ItemBuilder.of(Material.DIAMOND_SWORD)
+                .enchant(net.minestom.server.item.enchant.Enchantment.SHARPNESS, 5)
+                .flags(net.minestom.server.component.DataComponents.ENCHANTMENTS)
+                .unbreakable().data(tag, "slayer").build();
+        assertThat(sword.get(net.minestom.server.component.DataComponents.ENCHANTMENTS)
+                .level(net.minestom.server.item.enchant.Enchantment.SHARPNESS)).isEqualTo(5);
+        assertThat(sword.get(net.minestom.server.component.DataComponents.TOOLTIP_DISPLAY).hiddenComponents())
+                .contains(net.minestom.server.component.DataComponents.ENCHANTMENTS);
+        assertThat(sword.has(net.minestom.server.component.DataComponents.UNBREAKABLE)).isTrue();
+        assertThat(ItemBuilder.read(sword, tag)).isEqualTo("slayer");
+        ItemStack more = ItemBuilder.from(sword)
+                .enchant(net.minestom.server.item.enchant.Enchantment.SMITE, 2).build();
+        assertThat(more.get(net.minestom.server.component.DataComponents.ENCHANTMENTS).enchantments()).hasSize(2);
+        assertThat(sword.get(net.minestom.server.component.DataComponents.ENCHANTMENTS).enchantments()).hasSize(1);
+        var skin = new net.minestom.server.entity.PlayerSkin("tex", "sig");
+        ItemStack head = ItemBuilder.head(skin).build();
+        assertThat(head.material()).isEqualTo(Material.PLAYER_HEAD);
+        assertThat(head.has(net.minestom.server.component.DataComponents.PROFILE)).isTrue();
+    }
 }

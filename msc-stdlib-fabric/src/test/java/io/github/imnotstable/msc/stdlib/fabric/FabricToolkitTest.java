@@ -85,4 +85,23 @@ class FabricToolkitTest {
         board.removePlayerTeam(board.getPlayerTeam(Nametags.teamName(id)));
         assertThat(board.getPlayersTeam("Alex")).isNull();
     }
+
+    @Test
+    void itemBuilderEnchantFlagsHeadHideTooltip() {
+        var sharp = VanillaRegistries.createWorldLookup().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS);
+        ItemStack sword = ItemBuilder.of(Items.DIAMOND_SWORD).enchant(sharp, 5)
+                .flags(net.minecraft.core.component.DataComponents.ENCHANTMENTS).unbreakable().build();
+        assertThat(sword.getEnchantments().getLevel(sharp)).isEqualTo(5);
+        assertThat(sword.get(net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY).hiddenComponents())
+                .contains(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
+        assertThat(sword.has(net.minecraft.core.component.DataComponents.UNBREAKABLE)).isTrue();
+        ItemStack bare = ItemBuilder.of(Items.STONE).hideTooltip().build();
+        assertThat(bare.get(net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY).hideTooltip()).isTrue();
+        var profile = new com.mojang.authlib.GameProfile(UUID.randomUUID(), "Steve");
+        ItemStack head = ItemBuilder.head(profile).build();
+        assertThat(head.is(Items.PLAYER_HEAD)).isTrue();
+        assertThat(head.get(net.minecraft.core.component.DataComponents.PROFILE).partialProfile().name())
+                .isEqualTo("Steve");
+    }
 }

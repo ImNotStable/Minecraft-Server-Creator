@@ -1,6 +1,8 @@
 package io.github.imnotstable.msc.stdlib.vanilla;
 
+import com.mojang.authlib.GameProfile;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -10,6 +12,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ResolvableProfile;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.util.Unit;
 
@@ -38,6 +43,11 @@ public final class ItemBuilder {
 
     public static ItemBuilder from(ItemStack stack) {
         return new ItemBuilder(stack.copy());
+    }
+
+    /** A player head with {@code profile}'s skin. */
+    public static ItemBuilder head(GameProfile profile) {
+        return of(Items.PLAYER_HEAD).with(DataComponents.PROFILE, ResolvableProfile.createResolved(profile));
     }
 
     /** {@code item} with no name, for menu borders and backgrounds you choose. */
@@ -69,6 +79,28 @@ public final class ItemBuilder {
 
     public ItemBuilder unbreakable() {
         item.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+        return this;
+    }
+
+    public ItemBuilder enchant(Holder<Enchantment> enchantment, int level) {
+        item.enchant(enchantment, level);
+        return this;
+    }
+
+    /** Hides these components from the tooltip, e.g. {@code flags(DataComponents.ENCHANTMENTS)}. */
+    public ItemBuilder flags(DataComponentType<?>... hidden) {
+        TooltipDisplay d = item.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT);
+        for (DataComponentType<?> type : hidden) {
+            d = d.withHidden(type, true);
+        }
+        item.set(DataComponents.TOOLTIP_DISPLAY, d);
+        return this;
+    }
+
+    /** No tooltip at all. */
+    public ItemBuilder hideTooltip() {
+        TooltipDisplay d = item.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT);
+        item.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, d.hiddenComponents()));
         return this;
     }
 
