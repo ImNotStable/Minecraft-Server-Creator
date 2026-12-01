@@ -17,7 +17,7 @@ TEAMS
 - Team colour on the nametag: Nametags.set(player, prefix, suffix, color) on Paper and Minestom (clear with Nametags.clear); team membership and scoring come from the core Game.teams() API.
 
 MENUS (Gui)
-- A menu is a screen you design: your own Gui.Theme on Paper (border, filler, click sound; elsewhere there is no Theme: set the border and filler items and play the click sound in the handler), a deliberate layout, an icon per entry (your own textures and models), a name and a few lore lines (what it is, what it costs, what a click does).
+- A menu is a screen you design: your own Gui.Theme (border, filler, click sound), a deliberate layout, an icon per entry (your own textures and models), a name and a few lore lines (what it is, what it costs, what a click does).
 - State shows on the icon: locked entries greyed with the requirement, owned ones glowing (ItemBuilder.glow()), the selected one marked.
 - Back and close buttons in the same slots on every page; paged menus (Gui.Nav with your buttons) for long lists; a confirm screen you lay out for spending.
 - Click sounds, and the menu refreshes in place instead of closing.

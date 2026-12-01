@@ -1,7 +1,11 @@
 package io.github.imnotstable.msc.stdlib.vanilla;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -43,6 +47,7 @@ public final class Gui {
     private final Map<Integer, Consumer<GuiClick>> handlers = new HashMap<>();
     private final Set<Integer> editable = new HashSet<>();
     private Consumer<ServerPlayer> onClose = p -> {};
+    private SoundEvent clickSound;
 
     /** A click in the menu: who, which slot, the button (0 left, 1 right) and the kind of click. */
     public record GuiClick(ServerPlayer player, int slot, int button, ContainerInput input) {
@@ -63,6 +68,12 @@ public final class Gui {
     public static Gui chest(int rows, Component title) {
         return new Gui(rows, title);
     }
+
+    /**
+     * Your look for a set of menus: {@code border} on the outer ring, {@code filler} in empty slots (either may be
+     * null), {@code click} for buttons (null: silent). There are no stock themes (ADR 0106).
+     */
+    public record Theme(ItemStack border, ItemStack filler, SoundEvent click) {}
 
     /**
      * {@link #paged}'s buttons, made by you: {@code back} and {@code next} arrows, and {@code page} (may be null) for the
@@ -139,6 +150,24 @@ public final class Gui {
         return this;
     }
 
+    /** Fills the border and empty slots with the theme's items and uses its click sound. Call after setting items. */
+    public Gui theme(Theme theme) {
+        if (theme.border() != null) {
+            border(theme.border());
+        }
+        if (theme.filler() != null) {
+            fill(theme.filler());
+        }
+        this.clickSound = theme.click();
+        return this;
+    }
+
+    /** The sound a click on a button makes; null (the default) for none. */
+    public Gui clickSound(SoundEvent sound) {
+        this.clickSound = sound;
+        return this;
+    }
+
     public Gui editable(int... slots) {
         for (int s : slots) {
             editable.add(s);
@@ -181,6 +210,11 @@ public final class Gui {
     void dispatch(ServerPlayer player, int slot, int button, ContainerInput input) {
         Consumer<GuiClick> h = handlers.get(slot);
         if (h != null) {
+            if (clickSound != null && player != null) {
+                // Only the clicker hears it, as Sounds.play does.
+                player.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(clickSound),
+                        SoundSource.MASTER, player.getX(), player.getY(), player.getZ(), 1f, 1f, player.getRandom().nextLong()));
+            }
             h.accept(new GuiClick(player, slot, button, input));
         }
     }

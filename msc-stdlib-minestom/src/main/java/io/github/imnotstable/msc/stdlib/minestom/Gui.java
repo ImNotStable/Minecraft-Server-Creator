@@ -42,6 +42,7 @@ public final class Gui {
     private final Map<Integer, Consumer<GuiClick>> handlers = new HashMap<>();
     private final Set<Integer> editable = new HashSet<>();
     private Consumer<Player> onClose = p -> {};
+    private net.kyori.adventure.sound.Sound clickSound;
 
     /** A click in the menu: who, which slot, which click (left, right, shift...), and the event. */
     public record GuiClick(Player player, int slot, Click click, InventoryPreClickEvent event) {
@@ -70,6 +71,12 @@ public final class Gui {
     public static Gui chest(int rows, Component title) {
         return new Gui(rows, title);
     }
+
+    /**
+     * Your look for a set of menus: {@code border} on the outer ring, {@code filler} in empty slots (either may be
+     * null), {@code click} for buttons (null: silent). There are no stock themes (ADR 0106).
+     */
+    public record Theme(ItemStack border, ItemStack filler, net.kyori.adventure.sound.Sound click) {}
 
     /**
      * {@link #paged}'s buttons, made by you: {@code back} and {@code next} arrows, and {@code page} (may be null) for the
@@ -149,6 +156,24 @@ public final class Gui {
         return this;
     }
 
+    /** Fills the border and empty slots with the theme's items and uses its click sound. Call after setting items. */
+    public Gui theme(Theme theme) {
+        if (theme.border() != null) {
+            border(theme.border());
+        }
+        if (theme.filler() != null) {
+            fill(theme.filler());
+        }
+        this.clickSound = theme.click();
+        return this;
+    }
+
+    /** The sound a click on a button makes; null (the default) for none. */
+    public Gui clickSound(net.kyori.adventure.sound.Sound sound) {
+        this.clickSound = sound;
+        return this;
+    }
+
     public Gui editable(int... slots) {
         for (int s : slots) {
             editable.add(s);
@@ -197,6 +222,9 @@ public final class Gui {
             }
             Consumer<GuiClick> h = gui.handlers.get(slot);
             if (h != null) {
+                if (gui.clickSound != null) {
+                    e.getPlayer().playSound(gui.clickSound, net.kyori.adventure.sound.Sound.Emitter.self());
+                }
                 h.accept(new GuiClick(e.getPlayer(), slot, e.getClick(), e));
             }
         });

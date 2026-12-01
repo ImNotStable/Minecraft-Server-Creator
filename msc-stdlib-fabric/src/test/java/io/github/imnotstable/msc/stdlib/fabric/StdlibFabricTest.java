@@ -57,6 +57,16 @@ class StdlibFabricTest {
     }
 
     @Test
+    void aThemeFillsTheBorderThenTheRest() {
+        ItemStack border = new ItemStack(Items.STONE), filler = new ItemStack(Items.DIRT);
+        Gui gui = Gui.chest(3, Component.literal("Shop")).set(13, new ItemStack(Items.DIAMOND))
+                .theme(new Gui.Theme(border, filler, null));
+        assertThat(gui.item(0).is(Items.STONE)).isTrue();
+        assertThat(gui.item(13).is(Items.DIAMOND)).isTrue();
+        assertThat(gui.item(10).is(Items.DIRT)).isTrue();
+    }
+
+    @Test
     void aPagedGuiTurnsPages() {
         List<Integer> picked = new ArrayList<>();
         Gui gui = Gui.paged(2, Component.literal("Numbers"), IntStream.range(0, 20).boxed().toList(),

@@ -47,6 +47,15 @@ class StdlibMinestomTest {
     }
 
     @Test
+    void aThemeFillsTheBorderThenTheRest() {
+        Gui gui = Gui.chest(3, Component.text("Shop")).set(13, ItemStack.of(Material.DIAMOND))
+                .theme(new Gui.Theme(ItemStack.of(Material.STONE), ItemStack.of(Material.DIRT), null));
+        assertThat(gui.inventory().getItemStack(0).material()).isEqualTo(Material.STONE);
+        assertThat(gui.inventory().getItemStack(13).material()).isEqualTo(Material.DIAMOND);
+        assertThat(gui.inventory().getItemStack(10).material()).isEqualTo(Material.DIRT);
+    }
+
+    @Test
     void aPagedGuiTurnsPages(Env env) {
         Stdlib.init(env.process());
         Player p = env.createPlayer(env.createFlatInstance(), new Pos(0, 42, 0));
