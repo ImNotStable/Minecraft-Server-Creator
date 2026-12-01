@@ -18,6 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Floating text (a text display entity): lobby leaderboards, labels. Lines join with newlines.
+ * Known limit: displays saved by a build before the tag (#318) carry no tag and are never swept; clear them once with
+ * {@code kill @e[type=text_display]}, run once before the game spawns its holograms (for example right after the first
+ * start on the new build): it also kills live displays and leaves their handles invalid.
  *
  * <pre>{@code
  * Hologram top = Hologram.spawn(level, new Vec3(0, 65, 0), Component.literal("Top killers"), Component.literal("1. Alex"));
