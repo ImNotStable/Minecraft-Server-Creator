@@ -3,9 +3,13 @@ package io.github.imnotstable.msc.stdlib.minestom;
 import io.github.imnotstable.msc.stdlib.geom.Cuboid;
 import io.github.imnotstable.msc.stdlib.geom.Vec3;
 import io.github.imnotstable.msc.stdlib.text.Messages;
+import io.github.imnotstable.msc.stdlib.text.Text;
 import io.github.imnotstable.msc.stdlib.ui.Bar;
 import io.github.imnotstable.msc.stdlib.ui.Feedback;
 import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.minestom.server.MinecraftServer;
+import net.minestom.server.color.TeamColor;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.PlayerHand;
@@ -44,6 +48,24 @@ class MinestomToolkitTest {
         Boards.hide(p);
         Feedback.message(p, "ok");
         Feedback.title(p, "<gold>Hi", "<gray>there");
+    }
+
+    @Test
+    void nametagsSetAndClear(Env env) {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        Player p = env.createPlayer(world, new Pos(0, 42, 0));
+        Nametags.set(p, "<red>[RED] ", "<gray> !", NamedTextColor.RED);
+        var team = MinecraftServer.getTeamManager().getTeam("msc_" + p.getUuid().toString().substring(0, 12));
+        assertThat(team).isNotNull();
+        assertThat(team.getMembers()).containsExactly(p.getUsername());
+        assertThat(team.getPrefix()).isEqualTo(Text.mm("<red>[RED] "));
+        assertThat(team.getSuffix()).isEqualTo(Text.mm("<gray> !"));
+        assertThat(team.getTeamColor()).isEqualTo(TeamColor.RED);
+        Nametags.set(p, "", "", null);
+        assertThat(team.getTeamColor()).isEqualTo(TeamColor.RED);
+        Nametags.clear(p);
+        assertThat(MinecraftServer.getTeamManager().exists(team)).isFalse();
     }
 
     @Test

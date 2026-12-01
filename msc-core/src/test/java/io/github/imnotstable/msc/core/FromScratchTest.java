@@ -58,7 +58,8 @@ class FromScratchTest {
     /** A colour or decoration chosen in code: MiniMessage tags, Adventure colours, vanilla formatting. */
     private static final Pattern STYLE = Pattern.compile("\"[^\"\\n]*<(?:red|green|blue|gold|yellow|aqua|gray|grey|white"
             + "|black|dark_\\w+|light_purple|bold|b|italic|i|underlined|u|gradient|rainbow)[:>][^\"\\n]*\""
-            + "|NamedTextColor\\.[A-Z_]+|ChatFormatting\\.[A-Z_]+|ChatColor\\.[A-Z_]+"
+            // NamedTextColor.NAMES is Adventure's name lookup table, not a colour choice: plumbing.
+            + "|NamedTextColor\\.(?!NAMES\\b)[A-Z_]+|ChatFormatting\\.[A-Z_]+|ChatColor\\.[A-Z_]+"
             // Turning off the game's default italics on item text shows the agent's text as written: plumbing.
             + "|TextDecoration\\.(?!State\\b)(?!ITALIC, TextDecoration\\.State\\.FALSE)[A-Z_]+\\b");
 
@@ -143,7 +144,8 @@ class FromScratchTest {
                 public enum Sounds { CLICK }
                 class G { void m() { send(Text.mm("<red>No.")); send(Component.text("x", NamedTextColor.AQUA)); c.setColor(ChatColor.RED); }
                     Component n(Component c) { return c.decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE); }
-                    Component u(Component c) { return c.decorate(TextDecoration.UNDERLINED); } }
+                    Component u(Component c) { return c.decorate(TextDecoration.UNDERLINED); }
+                    String k(NamedTextColor c) { return NamedTextColor.NAMES.keyOrThrow(c); } }
                 // "<red>in a comment" is fine
                 """;
         String code = SourceText.mask(stdlib, false);
