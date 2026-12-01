@@ -1,6 +1,7 @@
 package io.github.imnotstable.msc.stdlib.minestom;
 
-import io.github.imnotstable.msc.stdlib.text.Text;
+import io.github.imnotstable.msc.stdlib.ui.GuiLayout;
+import io.github.imnotstable.msc.stdlib.ui.Refreshers;
 import net.kyori.adventure.text.Component;
 import net.minestom.server.entity.Player;
 import net.minestom.server.event.Event;
@@ -43,6 +44,8 @@ public final class Gui {
     private final Set<Integer> editable = new HashSet<>();
     private Consumer<Player> onClose = p -> {};
     private net.kyori.adventure.sound.Sound clickSound;
+    private GuiLayout layout;
+    private final Refreshers refreshers = new Refreshers();
 
     /** A click in the menu: who, which slot, which click (left, right, shift...), and the event. */
     public record GuiClick(Player player, int slot, Click click, InventoryPreClickEvent event) {
@@ -192,10 +195,83 @@ public final class Gui {
         return this;
     }
 
+    /**
+     * Places items by a picture of the menu, one string per row of 9: each character stands for a button bound with
+     * {@code bind}, a space leaves the slot empty.
+     *
+     * <pre>{@code
+     * Gui.chest(3, title).layout(
+     *         "#########",
+     *         "# a b c #",
+     *         "####x####")
+     *     .bind('#', ItemBuilder.pane(Material.BLACK_STAINED_GLASS_PANE), c -> {})
+     *     .bind('a', kitA, c -> pick(c.player(), "a")) ...
+     * }</pre>
+     */
+    public Gui layout(String... rows) {
+        this.layout = new GuiLayout(rows);
+        return this;
+    }
+
+    /** Puts {@code item} with {@code onClick} in every slot of {@code symbol} in the {@link #layout}. */
+    public Gui bind(char symbol, ItemStack item, Consumer<GuiClick> onClick) {
+        if (layout == null) {
+            throw new IllegalStateException("Call layout(...) before bind(...)");
+        }
+        layout.slots(symbol).forEach(s -> set(s, item, onClick));
+        return this;
+    }
+
+    /** The slots of {@code symbol} in the {@link #layout}, in order: for lists of entries. */
+    public List<Integer> slots(char symbol) {
+        return layout == null ? List.of() : layout.slots(symbol);
+    }
+
+    /** Changes one slot's item in place (viewers see it at once), keeping its click handler. */
+    public Gui update(int slot, ItemStack item) {
+        inventory.setItemStack(slot, item);
+        return this;
+    }
+
+    /**
+     * Calls {@code refresh} every {@code ticks} while anyone has the menu open, for live values (a timer, a balance,
+     * a cycling icon). Stops when the last viewer closes it. Add it before {@code open}: jobs added to a menu that is
+     * already open start the next time it is opened.
+     */
+    public Gui refreshEvery(long ticks, Consumer<Gui> refresh) {
+        refreshers.add(ticks, () -> refresh.accept(this));
+        return this;
+    }
+
+    /** Cycles {@code frames} in {@code slot}, one every {@code ticks}, while the menu is open. */
+    public Gui animate(int slot, long ticks, List<ItemStack> frames) {
+        java.util.function.IntSupplier frame = GuiLayout.cycle(frames.size());
+        return refreshEvery(ticks, g -> g.update(slot, frames.get(frame.getAsInt())));
+    }
+
+    /** Everyone viewing the menu. */
+    public List<Player> viewers() {
+        return List.copyOf(inventory.getViewers());
+    }
+
     public Gui open(Player player) {
         Stdlib.events();
+        refreshers.start(Stdlib.scheduler(), () -> !inventory.getViewers().isEmpty());
         player.openInventory(inventory);
         return this;
+    }
+
+    /** Whether its refresh jobs are scheduled: true from the first open until the last viewer closes. */
+    boolean refreshing() {
+        return refreshers.running();
+    }
+
+    /** A viewer closed the menu: with no one left, its refresh jobs stop. */
+    void closed(Player player) {
+        if (inventory.getViewers().stream().allMatch(v -> v == player)) {
+            refreshers.stop();
+        }
+        onClose.accept(player);
     }
 
     public Inventory inventory() {
@@ -230,7 +306,7 @@ public final class Gui {
         });
         node.addListener(InventoryCloseEvent.class, e -> {
             if (e.getInventory() instanceof Menu menu) {
-                menu.gui.onClose.accept(e.getPlayer());
+                menu.gui.closed(e.getPlayer());
             }
         });
     }

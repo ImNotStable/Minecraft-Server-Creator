@@ -1,5 +1,7 @@
 package io.github.imnotstable.msc.stdlib.vanilla;
 
+import io.github.imnotstable.msc.stdlib.ui.GuiLayout;
+import io.github.imnotstable.msc.stdlib.ui.Refreshers;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
@@ -48,6 +50,9 @@ public final class Gui {
     private final Set<Integer> editable = new HashSet<>();
     private Consumer<ServerPlayer> onClose = p -> {};
     private SoundEvent clickSound;
+    private GuiLayout layout;
+    private final Refreshers refreshers = new Refreshers();
+    private final Set<ServerPlayer> viewers = new java.util.LinkedHashSet<>();
 
     /** A click in the menu: who, which slot, the button (0 left, 1 right) and the kind of click. */
     public record GuiClick(ServerPlayer player, int slot, int button, ContainerInput input) {
@@ -190,9 +195,89 @@ public final class Gui {
         return container.getItem(slot);
     }
 
-    public Gui open(ServerPlayer player) {
-        player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new Menu(id, inventory), title));
+    /**
+     * Places items by a picture of the menu, one string per row of 9: each character stands for a button bound with
+     * {@code bind}, a space leaves the slot empty.
+     *
+     * <pre>{@code
+     * Gui.chest(3, title).layout(
+     *         "#########",
+     *         "# a b c #",
+     *         "####x####")
+     *     .bind('#', ItemBuilder.pane(myPane), c -> {})
+     *     .bind('a', kitA, c -> pick(c.player(), "a")) ...
+     * }</pre>
+     */
+    public Gui layout(String... rows) {
+        this.layout = new GuiLayout(rows);
         return this;
+    }
+
+    /** Puts {@code item} with {@code onClick} in every slot of {@code symbol} in the {@link #layout}. */
+    public Gui bind(char symbol, ItemStack item, Consumer<GuiClick> onClick) {
+        if (layout == null) {
+            throw new IllegalStateException("Call layout(...) before bind(...)");
+        }
+        layout.slots(symbol).forEach(s -> set(s, item, onClick));
+        return this;
+    }
+
+    /** The slots of {@code symbol} in the {@link #layout}, in order: for lists of entries. */
+    public List<Integer> slots(char symbol) {
+        return layout == null ? List.of() : layout.slots(symbol);
+    }
+
+    /** Changes one slot's item in place (viewers see it at once), keeping its click handler. */
+    public Gui update(int slot, ItemStack item) {
+        container.setItem(slot, item);
+        return this;
+    }
+
+    /**
+     * Calls {@code refresh} every {@code ticks} while anyone has the menu open, for live values (a timer, a balance,
+     * a cycling icon). Stops when the last viewer closes it. Add it before {@code open}: jobs added to a menu that is
+     * already open start the next time it is opened.
+     */
+    public Gui refreshEvery(long ticks, Consumer<Gui> refresh) {
+        refreshers.add(ticks, () -> refresh.accept(this));
+        return this;
+    }
+
+    /** Cycles {@code frames} in {@code slot}, one every {@code ticks}, while the menu is open. */
+    public Gui animate(int slot, long ticks, List<ItemStack> frames) {
+        java.util.function.IntSupplier frame = GuiLayout.cycle(frames.size());
+        return refreshEvery(ticks, g -> g.update(slot, frames.get(frame.getAsInt())));
+    }
+
+    /** Everyone viewing the menu. */
+    public List<ServerPlayer> viewers() {
+        return new java.util.ArrayList<>(viewers);
+    }
+
+    public Gui open(ServerPlayer player) {
+        // opened last: openMenu first closes a menu the player already has, which calls closed(player) on this one
+        player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new Menu(id, inventory), title));
+        opened(player);
+        return this;
+    }
+
+    /** Whether its refresh jobs are scheduled: true from the first open until the last viewer closes. */
+    boolean refreshing() {
+        return refreshers.running();
+    }
+
+    void opened(ServerPlayer player) {
+        viewers.add(player);
+        refreshers.start(Hooks.scheduler(), () -> !viewers.isEmpty());
+    }
+
+    /** A viewer closed the menu: with no one left, its refresh jobs stop. */
+    void closed(ServerPlayer player) {
+        viewers.remove(player);
+        if (viewers.isEmpty()) {
+            refreshers.stop();
+        }
+        onClose.accept(player);
     }
 
     /**
@@ -250,7 +335,7 @@ public final class Gui {
         public void removed(Player player) {
             super.removed(player);
             if (player instanceof ServerPlayer sp) {
-                onClose.accept(sp);
+                closed(sp);
             }
         }
     }

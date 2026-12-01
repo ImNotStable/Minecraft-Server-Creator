@@ -104,4 +104,52 @@ class StdlibMinestomTest {
         assertThat(ticks).containsExactly(2, 1);
         assertThat(done[0]).isTrue();
     }
+
+    @Test
+    void aLayoutBindsClicksAndRefreshesWhileOpen(Env env) {
+        Stdlib.init(env.process());
+        Player p = env.createPlayer(env.createFlatInstance(), new Pos(0, 42, 0));
+        List<Integer> clicks = new ArrayList<>();
+        int[] runs = {0};
+        Gui gui = Gui.chest(2, Component.text("Menu")).layout("#a#a#####", "    b    ")
+                .bind('a', ItemStack.of(Material.DIAMOND), c -> clicks.add(c.slot()))
+                .bind('b', ItemStack.of(Material.STONE), c -> {})
+                .refreshEvery(2, g -> runs[0]++)
+                .animate(13, 2, List.of(ItemStack.of(Material.APPLE), ItemStack.of(Material.CARROT)));
+        assertThat(gui.slots('a')).containsExactly(1, 3);
+        assertThat(gui.refreshing()).isFalse();
+        gui.open(p);
+        assertThat(gui.viewers()).containsExactly(p);
+        click(env, p, new Click.Left(3));
+        assertThat(clicks).containsExactly(3);
+        gui.update(0, ItemStack.of(Material.EMERALD));
+        assertThat(gui.inventory().getItemStack(0).material()).isEqualTo(Material.EMERALD);
+        for (int i = 0; i < 7; i++) {
+            env.tick();
+        }
+        assertThat(runs[0]).isPositive();
+        assertThat(gui.inventory().getItemStack(13).material()).isIn(Material.APPLE, Material.CARROT);
+        p.closeInventory();
+        int after = runs[0];
+        for (int i = 0; i < 7; i++) {
+            env.tick();
+        }
+        assertThat(runs[0]).isEqualTo(after);
+        assertThat(gui.refreshing()).isFalse();
+    }
+
+    @Test
+    void opening_another_menu_stops_the_first_menus_refresh_jobs(Env env) {
+        Stdlib.init(env.process());
+        Player p = env.createPlayer(env.createFlatInstance(), new Pos(0, 42, 0));
+        Gui a = Gui.chest(1, Component.text("A")).refreshEvery(2, g -> {});
+        Gui b = Gui.chest(1, Component.text("B")).refreshEvery(2, g -> {});
+        a.open(p);
+        b.open(p); // no InventoryCloseEvent for A: the player just changed menus
+        for (int i = 0; i < 7; i++) {
+            env.tick();
+        }
+        assertThat(a.refreshing()).isFalse();
+        assertThat(b.refreshing()).isTrue();
+    }
 }

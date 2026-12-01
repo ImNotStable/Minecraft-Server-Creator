@@ -253,4 +253,13 @@ class CoreUtilitiesTest {
         Feedback.clearTabList(to);
         assertThat(got).containsExactly("Lobby 3|Online: 3", "|");
     }
+
+    @Test
+    void aGuiLayoutFindsSymbolSlotsAndCyclesFrames() {
+        var layout = new io.github.imnotstable.msc.stdlib.ui.GuiLayout("#a#", " a ");
+        assertThat(layout.slots('a')).containsExactly(1, 10);
+        assertThat(layout.slots('z')).isEmpty();
+        var frame = io.github.imnotstable.msc.stdlib.ui.GuiLayout.cycle(2);
+        assertThat(java.util.stream.IntStream.range(0, 5).map(i -> frame.getAsInt()).boxed()).containsExactly(0, 1, 0, 1, 0);
+    }
 }

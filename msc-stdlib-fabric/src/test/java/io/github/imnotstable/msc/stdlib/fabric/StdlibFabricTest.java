@@ -94,4 +94,50 @@ class StdlibFabricTest {
         }
         assertThat(ran).containsExactly("repeat", "tick1", "later", "repeat", "repeat", "done");
     }
+
+    @Test
+    void aLayoutBindsClicksAndRefreshesWhileOpen() {
+        List<Integer> clicks = new ArrayList<>();
+        int[] runs = {0};
+        Gui gui = Gui.chest(2, Component.literal("Menu")).layout("#a#a#####", "    b    ")
+                .bind('a', new ItemStack(Items.DIAMOND), c -> clicks.add(c.slot()))
+                .refreshEvery(2, g -> runs[0]++)
+                .animate(13, 2, List.of(new ItemStack(Items.APPLE), new ItemStack(Items.CARROT)));
+        assertThat(gui.slots('a')).containsExactly(1, 3);
+        assertThat(gui.item(1).is(Items.DIAMOND)).isTrue();
+        gui.dispatch(null, 3, 0, ContainerInput.PICKUP);
+        assertThat(clicks).containsExactly(3);
+        gui.update(0, new ItemStack(Items.EMERALD));
+        assertThat(gui.item(0).is(Items.EMERALD)).isTrue();
+        assertThat(gui.refreshing()).isFalse();
+        gui.opened(null); // no player without a server: the viewer set only counts them
+        assertThat(gui.viewers()).hasSize(1);
+        for (int i = 0; i < 8; i++) {
+            Hooks.scheduler().tick();
+        }
+        assertThat(runs[0]).isPositive();
+        assertThat(gui.item(13).is(Items.APPLE) || gui.item(13).is(Items.CARROT)).isTrue();
+        gui.closed(null);
+        int after = runs[0];
+        for (int i = 0; i < 8; i++) {
+            Hooks.scheduler().tick();
+        }
+        assertThat(runs[0]).isEqualTo(after);
+        assertThat(gui.refreshing()).isFalse();
+    }
+
+    @Test
+    void reopeningTheSameMenuKeepsItRefreshing() {
+        Gui gui = Gui.chest(1, Component.literal("Menu")).refreshEvery(2, g -> {});
+        // what open() does for a player who has it open: the old container closes first, then the new one is opened
+        gui.opened(null);
+        gui.closed(null);
+        gui.opened(null);
+        for (int i = 0; i < 8; i++) {
+            Hooks.scheduler().tick();
+        }
+        assertThat(gui.refreshing()).isTrue();
+        assertThat(gui.viewers()).hasSize(1);
+        gui.closed(null);
+    }
 }
