@@ -145,6 +145,14 @@ class StructuresTest {
     }
 
     @Test
+    void aChunkTicketedBeforePlaceKeepsItsTicket() throws Exception {
+        world.addPluginChunkTicket(0, 0, Stdlib.plugin()); // the game's own ticket on chunk 0; place also covers chunk 1
+        run(Structures.place(world, schem(), 15, 50, 0));
+        assertThat(world.getPluginChunkTickets().get(Stdlib.plugin())).extracting(c -> c.getX() + "," + c.getZ())
+                .containsExactly("0,0");
+    }
+
+    @Test
     void aCellWithoutABlockEntityCompletesExceptionallyAndDropsTickets() throws Exception {
         CompletableFuture<Void> placed = Structures.place(world, schem("minecraft:dirt"), 15, 50, 0); // no block entity at the cell
         assertThatThrownBy(() -> run(placed)).hasMessageContaining("data merge failed").hasMessageContaining("15 51 0");

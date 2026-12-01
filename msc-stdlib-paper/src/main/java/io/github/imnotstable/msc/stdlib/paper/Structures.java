@@ -43,7 +43,8 @@ public final class Structures {
      * Sets the schematic in {@code file} with its lowest corner at {@code x, y, z}: loads every chunk it covers first,
      * then sets up to {@link #BLOCKS_PER_TICK} blocks per tick on the main thread. The future completes once every
      * block and block entity is set; a block entity merge that fails completes it exceptionally, naming the cells. A file that is not a schematic, or names a block this server lacks, throws
-     * {@link IOException} here, before anything changes. The chunks stay loaded (plugin tickets) until the future completes, failed or not.
+     * {@link IOException} here, before anything changes. The chunks stay loaded (plugin tickets) until the future completes, failed or not;
+     * chunks you ticketed yourself stay ticketed.
      */
     public static CompletableFuture<Void> place(World world, Path file, int x, int y, int z) throws IOException {
         Schem s = Schem.read(file);
@@ -64,8 +65,10 @@ public final class Structures {
         for (int cx = x >> 4; cx <= (x + s.width() - 1) >> 4; cx++) {
             for (int cz = z >> 4; cz <= (z + s.length() - 1) >> 4; cz++) {
                 // A ticket keeps the chunk loaded between ticks, so getBlockAt never reloads it synchronously.
-                world.addPluginChunkTicket(cx, cz, Stdlib.plugin());
-                tickets.add(new int[] {cx, cz});
+                // Only ticket what is not ticketed yet: the plugin holds one ticket per chunk, so removing a ticket the game set would unload its arena.
+                if (world.addPluginChunkTicket(cx, cz, Stdlib.plugin())) {
+                    tickets.add(new int[] {cx, cz});
+                }
                 loads.add(world.getChunkAtAsync(cx, cz));
             }
         }
