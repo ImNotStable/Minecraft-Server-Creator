@@ -14,7 +14,7 @@ SIDEBAR
 - On Minestom the per-player sidebar is Boards, not Sidebar. A few lines with a title, grouped: who you are, what you have, where you are, what to do next, in this game's terms. Update on change, not every tick.
 
 TEAMS
-- Team colour on the nametag: Nametags.set(player, prefix, suffix, color) on Paper and Minestom (clear with Nametags.clear); team membership and scoring come from the core Game.teams() API.
+- Team colour on the nametag: Nametags.set(player, prefix, suffix, color) (clear with Nametags.clear); team membership and scoring come from the core Game.teams() API.
 
 MENUS (Gui)
 - A menu is a screen you design: your own Gui.Theme (border, filler, click sound), a deliberate layout, an icon per entry (your own textures and models), a name and a few lore lines (what it is, what it costs, what a click does).

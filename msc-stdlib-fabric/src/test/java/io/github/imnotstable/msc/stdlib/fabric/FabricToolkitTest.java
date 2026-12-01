@@ -13,6 +13,9 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.TeamColor;
+import java.util.UUID;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -64,5 +67,22 @@ class FabricToolkitTest {
         assertThat(inv.getItem(0).isEmpty()).isTrue();
         assertThat(inv.getItem(1).getCount()).isEqualTo(5);
         assertThat(inv.getItem(4).is(Items.SHIELD)).isTrue();
+    }
+
+    @Test
+    void nametagsSetResetAndClearOnABoard() {
+        Scoreboard board = new Scoreboard();
+        UUID id = UUID.fromString("12345678-1234-1234-1234-123456789abc");
+        Nametags.apply(board, id, "Alex", Component.literal("[RED] "), Component.empty(), TeamColor.RED);
+        var team = board.getPlayersTeam("Alex");
+        assertThat(team.getPlayerPrefix().getString()).isEqualTo("[RED] ");
+        assertThat(team.getColor()).contains(TeamColor.RED);
+        Nametags.apply(board, id, "Alex", Component.literal("[B] "), Component.literal("!"), null);
+        assertThat(board.getPlayerTeams()).hasSize(1);
+        assertThat(team.getPlayerPrefix().getString()).isEqualTo("[B] ");
+        assertThat(team.getPlayerSuffix().getString()).isEqualTo("!");
+        assertThat(team.getColor()).contains(TeamColor.RED);
+        board.removePlayerTeam(board.getPlayerTeam(Nametags.teamName(id)));
+        assertThat(board.getPlayersTeam("Alex")).isNull();
     }
 }
