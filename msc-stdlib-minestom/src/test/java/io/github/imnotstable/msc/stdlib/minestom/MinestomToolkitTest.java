@@ -159,6 +159,17 @@ class MinestomToolkitTest {
         Regions.update(p, world, new Pos(5, 42, 5));
         Regions.update(p, world, new Pos(50, 42, 5));
         assertThat(Regions.pvpAllowed(p)).isFalse(); // the player still stands at 0 42 0, inside
+        // noPvp cancels a player's damage by itself, a mob's or the void's goes through
+        Player attacker = env.createPlayer(world, new Pos(50, 42, 50));
+        var byPlayer = new net.minestom.server.event.entity.EntityDamageEvent(p,
+                net.minestom.server.entity.damage.Damage.fromPlayer(attacker, 2), null);
+        env.process().eventHandler().call(byPlayer);
+        assertThat(byPlayer.isCancelled()).isTrue();
+        var byVoid = new net.minestom.server.event.entity.EntityDamageEvent(p,
+                net.minestom.server.entity.damage.Damage.fromPosition(
+                        net.minestom.server.entity.damage.DamageType.OUT_OF_WORLD, p.getPosition(), 2), null);
+        env.process().eventHandler().call(byVoid);
+        assertThat(byVoid.isCancelled()).isFalse();
 
         Prompt.ask(p, "Name?", Duration.ofSeconds(30), a -> seen.add("answer " + a), () -> seen.add("cancel"));
         assertThat(Prompt.answer(p, "Castle")).isTrue();

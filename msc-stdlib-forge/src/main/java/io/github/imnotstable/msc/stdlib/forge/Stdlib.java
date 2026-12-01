@@ -61,7 +61,7 @@ public final class Stdlib {
             return false;
         });
         LivingAttackEvent.BUS.addListener((Predicate<LivingAttackEvent>) e ->
-                e.getEntity() instanceof ServerPlayer p && !Regions.canBeDamaged(p));
+                e.getEntity() instanceof ServerPlayer p && !Regions.canBeDamaged(p, e.getSource()));
         BlockEvent.BreakEvent.BUS.addListener((Predicate<BlockEvent.BreakEvent>) e -> !Regions.canBuild(e.getPlayer(), e.getPos()));
         BlockEvent.EntityPlaceEvent.BUS.addListener((Predicate<BlockEvent.EntityPlaceEvent>) e -> e.getEntity() instanceof ServerPlayer p
                 && !Regions.canBuild(p, e.getPos()));

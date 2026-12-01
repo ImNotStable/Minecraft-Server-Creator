@@ -3,7 +3,9 @@ package io.github.imnotstable.msc.stdlib.paper;
 import io.github.imnotstable.msc.stdlib.ui.Feedback;
 import io.github.imnotstable.msc.stdlib.geom.Region;
 import org.bukkit.Location;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -72,7 +74,7 @@ public final class Regions {
             return this;
         }
 
-        /** Players inside take no damage at all. */
+        /** Players inside take no damage, except void and {@code /kill}. */
         public Area noDamage() {
             this.noDamage = true;
             return this;
@@ -187,21 +189,21 @@ public final class Regions {
 
             @EventHandler(ignoreCancelled = true)
             public void breakBlock(BlockBreakEvent e) {
-                if (denied(e.getBlock().getLocation(), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
+                if (denied(center(e.getBlock()), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
                     e.setCancelled(true);
                 }
             }
 
             @EventHandler(ignoreCancelled = true)
             public void place(BlockPlaceEvent e) {
-                if (denied(e.getBlock().getLocation(), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
+                if (denied(center(e.getBlock()), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
                     e.setCancelled(true);
                 }
             }
 
             @EventHandler(ignoreCancelled = true)
             public void pvp(EntityDamageByEntityEvent e) {
-                if (e.getEntity() instanceof Player victim && e.getDamager() instanceof Player
+                if (e.getEntity() instanceof Player victim && byPlayer(e.getDamager())
                         && denied(victim.getLocation(), a -> a.noPvp)) {
                     e.setCancelled(true);
                 }
@@ -209,11 +211,27 @@ public final class Regions {
 
             @EventHandler(ignoreCancelled = true)
             public void damage(EntityDamageEvent e) {
-                if (e.getEntity() instanceof Player p && denied(p.getLocation(), a -> a.noDamage)) {
+                if (e.getEntity() instanceof Player p && !voidOrKill(e.getCause())
+                        && denied(p.getLocation(), a -> a.noDamage)) {
                     e.setCancelled(true);
                 }
             }
         }, plugin);
+    }
+
+    /** The one point a block is tested at on every platform: its centre. */
+    static Location center(org.bukkit.block.Block b) {
+        return new Location(b.getWorld(), b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5);
+    }
+
+    /** A player, or a projectile a player shot. */
+    static boolean byPlayer(Entity damager) {
+        return damager instanceof Player || damager instanceof Projectile pr && pr.getShooter() instanceof Player;
+    }
+
+    /** Void and {@code /kill} go through {@code noDamage}, as vanilla's bypass-invulnerability damage does. */
+    static boolean voidOrKill(EntityDamageEvent.DamageCause cause) {
+        return cause == EntityDamageEvent.DamageCause.VOID || cause == EntityDamageEvent.DamageCause.KILL;
     }
 
     private static boolean bypasses(Player p, Area a) {

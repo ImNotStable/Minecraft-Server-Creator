@@ -51,7 +51,7 @@ public final class Stdlib {
             return InteractionResult.PASS;
         });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
-                !(entity instanceof ServerPlayer p) || Regions.canBeDamaged(p));
+                !(entity instanceof ServerPlayer p) || Regions.canBeDamaged(p, source));
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> Regions.canBuild(player, pos));
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 player.getItemInHand(hand).getItem() instanceof BlockItem

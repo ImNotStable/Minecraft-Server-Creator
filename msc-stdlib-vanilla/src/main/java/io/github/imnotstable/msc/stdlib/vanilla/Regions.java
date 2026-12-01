@@ -6,6 +6,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
@@ -22,8 +24,8 @@ import java.util.function.Predicate;
 /**
  * Named areas of a dimension with rules and enter/leave actions: spawn protection, arenas, safe zones. Positions are
  * checked every 5 ticks; {@code Stdlib.init()} routes block breaks, placements and attacks and damage here. Players with the
- * {@link Area#bypass} permission ignore the build rule. Other platforms name the attack check differently: Paper and
- * Minestom ask {@code pvpAllowed(victim)}, this one {@code canAttack(victim)}.
+ * {@link Area#bypass} permission ignore the build rule. {@code noPvp} also stops a
+ * player's projectiles, through the damage hooks ({@link #canBeDamaged}).
  *
  * <pre>{@code
  * Regions.define("spawn", Level.OVERWORLD, Cuboid.of(new Vec3(-30, -64, -30), new Vec3(30, 320, 30)))
@@ -146,13 +148,18 @@ public final class Regions {
         return !denied(victim.level().dimension(), Locations.vec(victim.position()), a -> a.noPvp);
     }
 
-    /** False where a {@link Area#noDamage} area covers {@code victim}: {@code Stdlib.init()} cancels all damage to them. */
-    public static boolean canBeDamaged(ServerPlayer victim) {
-        return damageAllowed(victim.level().dimension(), Locations.vec(victim.position()));
+    /**
+     * False where {@code victim} may not take this damage: a {@link Area#noDamage} area (void and {@code /kill}, which
+     * bypass invulnerability, still go through) or a {@link Area#noPvp} area when a player caused it, by hand or by
+     * projectile. {@code Stdlib.init()} cancels the damage events on it.
+     */
+    public static boolean canBeDamaged(ServerPlayer victim, DamageSource source) {
+        return damageAllowed(victim.level().dimension(), Locations.vec(victim.position()),
+                source.is(DamageTypeTags.BYPASSES_INVULNERABILITY), source.getEntity() instanceof ServerPlayer);
     }
 
-    static boolean damageAllowed(ResourceKey<Level> dim, Vec3 p) {
-        return !denied(dim, p, a -> a.noDamage);
+    static boolean damageAllowed(ResourceKey<Level> dim, Vec3 p, boolean bypassesInvulnerability, boolean byPlayer) {
+        return !denied(dim, p, a -> (a.noDamage && !bypassesInvulnerability) || (a.noPvp && byPlayer));
     }
 
     static void update(ServerPlayer player, ResourceKey<Level> dim, Vec3 at) {

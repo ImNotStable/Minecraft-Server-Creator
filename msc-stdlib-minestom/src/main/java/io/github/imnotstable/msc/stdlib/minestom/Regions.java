@@ -3,6 +3,7 @@ package io.github.imnotstable.msc.stdlib.minestom;
 import io.github.imnotstable.msc.stdlib.geom.Region;
 import net.minestom.server.coordinate.Point;
 import net.minestom.server.entity.Player;
+import net.minestom.server.entity.damage.DamageType;
 import net.minestom.server.event.entity.EntityDamageEvent;
 import net.minestom.server.event.player.PlayerBlockBreakEvent;
 import net.minestom.server.event.player.PlayerBlockPlaceEvent;
@@ -27,9 +28,9 @@ import java.util.function.Consumer;
  *         .noBuild().noPvp().onEnter(p -> Feedback.actionBar(p, "<green>Spawn"));
  * }</pre>
  *
- * Players with the {@link Area#bypass} permission ({@link Cmd#permissions}) ignore the build rule. Other platforms name
- * the attack check differently: Paper asks {@code noPvp} through events, vanilla loaders {@code canAttack(victim)};
- * here a game that deals damage itself asks {@link #pvpAllowed}.
+ * Players with the {@link Area#bypass} permission ({@link Cmd#permissions}) ignore the build rule. {@code noPvp} cancels
+ * {@link EntityDamageEvent}s a player or a player's projectile causes; a game that deals damage itself without that
+ * event asks {@link #pvpAllowed}.
  */
 public final class Regions {
     private static final Map<String, Area> AREAS = new ConcurrentHashMap<>();
@@ -154,24 +155,31 @@ public final class Regions {
         });
         events.addListener(PlayerDisconnectEvent.class, e -> INSIDE.remove(e.getPlayer().getUuid()));
         events.addListener(PlayerBlockBreakEvent.class, e -> {
-            if (denied(e.getInstance(), e.getBlockPosition(), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
+            if (denied(e.getInstance(), e.getBlockPosition().add(0.5, 0.5, 0.5), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
                 e.setCancelled(true);
             }
         });
         events.addListener(PlayerBlockPlaceEvent.class, e -> {
-            if (denied(e.getInstance(), e.getBlockPosition(), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
+            if (denied(e.getInstance(), e.getBlockPosition().add(0.5, 0.5, 0.5), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
                 e.setCancelled(true);
             }
         });
         events.addListener(EntityDamageEvent.class, e -> {
-            if (e.getEntity() instanceof Player p && p.getInstance() != null
-                    && denied(p.getInstance(), p.getPosition(), a -> a.noDamage)) {
+            if (e.getEntity() instanceof Player p && p.getInstance() != null && !allowed(p, e.getDamage())) {
                 e.setCancelled(true);
             }
         });
     }
 
-    /** Minestom deals no attack damage itself: games that do check this first (false where {@link Area#noPvp}). */
+    /** Void and {@code /kill} go through {@code noDamage}; a player's hit or projectile is stopped by {@code noPvp}. */
+    static boolean allowed(Player victim, net.minestom.server.entity.damage.Damage damage) {
+        boolean bypass = DamageType.OUT_OF_WORLD.equals(damage.getType()) || DamageType.GENERIC_KILL.equals(damage.getType());
+        boolean byPlayer = damage.getAttacker() instanceof Player;
+        return victim.getInstance() == null
+                || !denied(victim.getInstance(), victim.getPosition(), a -> (a.noDamage && !bypass) || (a.noPvp && byPlayer));
+    }
+
+    /** For a game that deals damage without {@link EntityDamageEvent}: false where {@link Area#noPvp} covers {@code victim}. */
     public static boolean pvpAllowed(Player victim) {
         return victim.getInstance() == null || !denied(victim.getInstance(), victim.getPosition(), a -> a.noPvp);
     }

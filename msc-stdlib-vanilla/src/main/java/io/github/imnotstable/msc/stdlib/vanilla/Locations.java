@@ -14,9 +14,9 @@ public final class Locations {
         return new Vec3(v.x, v.y, v.z);
     }
 
-    /** The centre of the block's bottom face. */
+    /** The centre of the block, the one point every platform tests a block at (before p183 its y was the bottom face). */
     public static Vec3 vec(BlockPos p) {
-        return new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+        return new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
     }
 
     public static net.minecraft.world.phys.Vec3 minecraft(Vec3 v) {

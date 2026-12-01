@@ -1,6 +1,7 @@
 package io.github.imnotstable.msc.stdlib.fabric;
 
 import io.github.imnotstable.msc.stdlib.geom.Cuboid;
+import io.github.imnotstable.msc.stdlib.geom.Region;
 import io.github.imnotstable.msc.stdlib.geom.Vec3;
 import io.github.imnotstable.msc.stdlib.text.Messages;
 import net.minecraft.SharedConstants;
@@ -72,9 +73,12 @@ class FabricToolkitTest {
         assertThat(area.players()).isEmpty(); // no server has ticked
         assertThat(area.bypass).isEqualTo("arena.build");
         assertThat(Regions.denied(Level.OVERWORLD, new Vec3(1005, 5, 1005), a -> a.noDamage)).isTrue();
-        assertThat(Regions.damageAllowed(Level.OVERWORLD, new Vec3(1005, 5, 1005))).isFalse();
-        assertThat(Regions.damageAllowed(Level.OVERWORLD, new Vec3(1050, 5, 1005))).isTrue();
-        assertThat(Regions.damageAllowed(Level.NETHER, new Vec3(1005, 5, 1005))).isTrue();
+        var in = new Vec3(1005, 5, 1005);
+        assertThat(Regions.damageAllowed(Level.OVERWORLD, in, false, false)).isFalse();
+        assertThat(Regions.damageAllowed(Level.OVERWORLD, new Vec3(1050, 5, 1005), false, false)).isTrue();
+        assertThat(Regions.damageAllowed(Level.NETHER, in, false, false)).isTrue();
+        // void and /kill bypass invulnerability and go through
+        assertThat(Regions.damageAllowed(Level.OVERWORLD, in, true, false)).isTrue();
         Regions.remove("arena");
     }
 
@@ -207,5 +211,17 @@ class FabricToolkitTest {
         assertThat(head.is(Items.PLAYER_HEAD)).isTrue();
         assertThat(head.get(net.minecraft.core.component.DataComponents.PROFILE).partialProfile().name())
                 .isEqualTo("Steve");
+    }
+
+    @Test
+    void noPvpStopsPlayerDamageAndBlocksAreTestedAtTheirCentre() {
+        Regions.define("lobby", Level.OVERWORLD, Region.sphere(new Vec3(2000.5, 50.5, 2000.5), 3.2)).noPvp();
+        var in = new Vec3(2000, 50, 2000);
+        assertThat(Regions.damageAllowed(Level.OVERWORLD, in, false, true)).isFalse(); // a player's arrow too
+        assertThat(Regions.damageAllowed(Level.OVERWORLD, in, false, false)).isTrue(); // a mob or fall
+        // block (1997, 50, 2000): corner 3.5 from the middle, centre 3.0 (radius 3.2): in by centre only
+        assertThat(Regions.at(Level.OVERWORLD, Locations.vec(new net.minecraft.core.BlockPos(1997, 50, 2000)))).hasSize(1);
+        assertThat(Locations.vec(new net.minecraft.core.BlockPos(1, 2, 3))).isEqualTo(new Vec3(1.5, 2.5, 3.5));
+        Regions.remove("lobby");
     }
 }

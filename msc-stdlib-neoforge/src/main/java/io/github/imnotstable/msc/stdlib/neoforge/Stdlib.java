@@ -71,7 +71,7 @@ public final class Stdlib {
             }
         });
         bus.addListener(LivingIncomingDamageEvent.class, e -> {
-            if (e.getEntity() instanceof ServerPlayer p && !Regions.canBeDamaged(p)) {
+            if (e.getEntity() instanceof ServerPlayer p && !Regions.canBeDamaged(p, e.getSource())) {
                 e.setCanceled(true);
             }
         });

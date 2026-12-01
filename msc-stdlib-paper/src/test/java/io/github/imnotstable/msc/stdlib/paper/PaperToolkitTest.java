@@ -130,6 +130,33 @@ class PaperToolkitTest {
     }
 
     @Test
+    @SuppressWarnings("removal") // the only constructors that take a DamageSource
+    void noPvpCoversArrowsNoDamageLetsVoidThroughBlocksTestedAtCentre() {
+        World world = server.addSimpleWorld("world");
+        PlayerMock shooter = server.addPlayer();
+        PlayerMock victim = server.addPlayer();
+        victim.teleport(new Location(world, 2000.5, 50.5, 2000.5));
+        Regions.define("lobby", "world", io.github.imnotstable.msc.stdlib.geom.Region.sphere(new Vec3(2000.5, 50.5, 2000.5), 3.2))
+                .noPvp().noDamage();
+        org.bukkit.entity.Arrow arrow = world.spawn(new Location(world, 2000.5, 60, 2000.5), org.bukkit.entity.Arrow.class);
+        arrow.setShooter(shooter);
+        var hit = new org.bukkit.event.entity.EntityDamageByEntityEvent(arrow, victim,
+                org.bukkit.event.entity.EntityDamageEvent.DamageCause.PROJECTILE, org.bukkit.damage.DamageSource.builder(
+                        org.bukkit.damage.DamageType.ARROW).build(), 3);
+        server.getPluginManager().callEvent(hit);
+        assertThat(hit.isCancelled()).isTrue();
+        var fall = new org.bukkit.event.entity.EntityDamageEvent(victim,
+                org.bukkit.event.entity.EntityDamageEvent.DamageCause.VOID, org.bukkit.damage.DamageSource.builder(
+                        org.bukkit.damage.DamageType.OUT_OF_WORLD).build(), 4);
+        server.getPluginManager().callEvent(fall);
+        assertThat(fall.isCancelled()).isFalse();
+        // block (1997, 50, 2000): corner 3.5 from the middle, centre 3.0: inside by the centre only
+        var edge = new BlockBreakEvent(world.getBlockAt(1997, 50, 2000), shooter);
+        assertThat(Regions.at(Regions.center(edge.getBlock()))).hasSize(1);
+        assertThat(Regions.at(edge.getBlock().getLocation())).isEmpty();
+    }
+
+    @Test
     void regionsRunEnterAndLeaveAndProtect() {
         World world = server.addSimpleWorld("world");
         PlayerMock p = server.addPlayer();
