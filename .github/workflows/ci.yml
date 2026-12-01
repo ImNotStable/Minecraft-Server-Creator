@@ -53,6 +53,18 @@ jobs:
           fi
           bash scripts/ci/public-tree-selftest.sh
 
+      # The scripts guard omen's ssh (ADR 0161) and the PR merge check: a broken edit must fail here, before Gradle.
+      # pr-precheck-selftest runs git commit-tree, so the step carries a neutral identity.
+      - name: Script selftests
+        env:
+          GIT_AUTHOR_NAME: ci
+          GIT_AUTHOR_EMAIL: ci@localhost
+          GIT_COMMITTER_NAME: ci
+          GIT_COMMITTER_EMAIL: ci@localhost
+        run: |
+          for t in scripts/*-selftest.sh; do bash "$t" || exit 1; done
+          bash scripts/ci/no-raw-omen-ssh.sh
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
