@@ -10,10 +10,12 @@ import io.github.imnotstable.msc.core.tool.ToolRegistry;
 import io.github.imnotstable.msc.core.upstream.VersionOrder;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -22,6 +24,8 @@ import java.util.stream.Stream;
  * (another project_scaffold or server_setup platform, or a newer API version Gradle downloaded).
  */
 public final class ApiTools {
+    private static final String STDLIB_PACKAGE = "io.github.imnotstable.msc.stdlib.";
+    private static final String STDLIB_API = "libs/stdlib/API.md";
     private final CoreConfig config;
     private ApiIndex index;
     /** The jars and their modification times the index was built from. */
@@ -121,8 +125,58 @@ public final class ApiTools {
                         .opt("inherited", "boolean", "Include members of supertypes")
                         .range("limit", 1, MAX_MEMBERS, "Default 40")
                         .maxChars(),
-                args -> Budget.truncate(index().describe(args.str("name"), args.str("filter", null),
-                        args.bool("inherited", false), args.integer("limit", 40), MAX_MEMBERS),
-                        Budget.of(args), "Use filter."));
+                args -> {
+                    String filter = args.str("filter", null);
+                    String description = index().describe(args.str("name"), filter,
+                            args.bool("inherited", false), args.integer("limit", 40), MAX_MEMBERS);
+                    return Budget.truncate(withPlatformNotes(description, filter), Budget.of(args), "Use filter.");
+                });
+    }
+
+    private String withPlatformNotes(String description, String filter) throws IOException {
+        // Use the resolved class name so simple names and case-insensitive lookups follow describe's resolution.
+        String className = description.lines().findFirst().orElseThrow().split(" ", 3)[1];
+        if (!className.startsWith(STDLIB_PACKAGE)) {
+            return description;
+        }
+        Path api = config.workspace().resolve(STDLIB_API);
+        if (!Files.isRegularFile(api)) {
+            return description;
+        }
+        List<String> lines;
+        try {
+            lines = Files.readAllLines(api);
+        } catch (NoSuchFileException e) {
+            return description;
+        }
+        String relativeName = className.substring(STDLIB_PACKAGE.length());
+        String simpleName = relativeName.substring(relativeName.lastIndexOf('.') + 1);
+        String memberFilter = filter == null ? null : filter.toLowerCase(Locale.ROOT);
+        StringBuilder notes = new StringBuilder();
+        boolean inSection = false;
+        for (String line : lines) {
+            if (line.startsWith("## ") || line.startsWith("# ")) {
+                if (inSection) {
+                    break;
+                }
+                if (line.startsWith("## ")) {
+                    String heading = line.substring(3).split("[<\\s]", 2)[0];
+                    inSection = heading.equals(relativeName) || heading.equals(className) || heading.equals(simpleName);
+                }
+            } else if (inSection && line.startsWith("- ")) {
+                int comment = line.indexOf("  // ");
+                if (comment >= 0 && line.indexOf("Platform:", comment) >= 0
+                        && (memberFilter == null || memberName(line.substring(2, comment)).contains(memberFilter))) {
+                    notes.append('\n').append(line);
+                }
+            }
+        }
+        return notes.isEmpty() ? description : description + "\n\nPlatform notes (" + STDLIB_API + "):" + notes;
+    }
+
+    private static String memberName(String signature) {
+        int params = signature.indexOf('(');
+        String declaration = (params < 0 ? signature : signature.substring(0, params)).stripTrailing();
+        return declaration.substring(declaration.lastIndexOf(' ') + 1).toLowerCase(Locale.ROOT);
     }
 }
