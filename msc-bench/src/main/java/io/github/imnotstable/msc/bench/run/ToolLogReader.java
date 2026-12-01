@@ -76,12 +76,17 @@ public final class ToolLogReader {
                 }
                 out.add(new Call(n, o.has("tool") ? Sum.string(o.get("tool")) : "?",
                         !o.has("ok") || o.get("ok").getAsBoolean(), Sum.amount(o, "resultChars", 0),
-                        Sum.amount(o, "durationMs", 0), o.has("error") ? o.get("error").getAsString() : ""));
+                        Sum.amount(o, "durationMs", 0), o.has("error") ? errorText(o.get("error")) : ""));
             } catch (RuntimeException e) {
                 // unreadable line: skipped, as read() does
             }
         }
         return out;
+    }
+
+    /** A string error as is; any other JSON value (read() ignores the field) as its JSON text, so the line is still listed. */
+    private static String errorText(JsonElement e) {
+        return e.isJsonPrimitive() && e.getAsJsonPrimitive().isString() ? e.getAsString() : e.toString();
     }
 
     /**

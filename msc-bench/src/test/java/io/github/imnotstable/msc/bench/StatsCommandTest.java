@@ -25,15 +25,17 @@ class StatsCommandTest {
                 not json
                 {"v":1,"tool":"build_batch","ok":false,"durationMs":50,"resultChars":20,"error":"bad block"}
                 {"v":1,"tool":"world_summary","ok":true,"durationMs":10,"resultChars":4000}
+                {"v":1,"tool":"pack","ok":false,"durationMs":5,"resultChars":1,"error":{"code":7}}
                 """);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         int code = Main.stats(log, new PrintStream(bytes, true, StandardCharsets.UTF_8));
         String text = bytes.toString(StandardCharsets.UTF_8);
         assertThat(code).isEqualTo(Main.OK);
-        assertThat(text).contains("Calls: 4, tool time 460 ms, result chars 13520, errors 1")
+        assertThat(text).contains("Calls: 5, tool time 465 ms, result chars 13521, errors 2")
                 .contains("- build_batch: 2 calls, 150 ms, 1 errors")
                 .contains("- line 2 world_render: 9000")
                 .contains("- line 5 world_summary: 4000")
-                .contains("- line 4 build_batch: bad block");
+                .contains("- line 4 build_batch: bad block")
+                .contains("- line 6 pack: {\"code\":7}");
     }
 }
