@@ -69,6 +69,7 @@ public final class Regions {
             this.region = region;
         }
 
+        /** Stops block break and place in the area. Platform: also buckets; fire spread, pistons, explosions and dispensers are not stopped. */
         public Area noBuild() {
             this.noBuild = true;
             return this;
@@ -92,8 +93,8 @@ public final class Regions {
         }
 
         /**
-         * Runs when the player enters; leaving is {@link #onLeave}. Both fire when the player's block changes and on teleport, and
-         * ignore moves another plugin cancelled.
+         * Runs when the player enters; leaving is {@link #onLeave}. Platform: both fire when the player's block changes and on
+         * teleport, and ignore moves another plugin cancelled.
          */
         public Area onEnter(Consumer<Player> action) {
             enter.add(action);

@@ -63,6 +63,7 @@ public final class Regions {
             this.region = region;
         }
 
+        /** Stops block break and place in the area. Platform: also buckets; fire spread, pistons, explosions and dispensers are not stopped. */
         public Area noBuild() {
             this.noBuild = true;
             return this;
@@ -86,8 +87,8 @@ public final class Regions {
         }
 
         /**
-         * Runs when the player enters; leaving is {@link #onLeave}. Both come from a poll every 5 ticks: up to 250 ms late, and a fast
-         * crossing can be missed, so do not use them for exact timing. Cancelled moves still count.
+         * Runs when the player enters; leaving is {@link #onLeave}. Platform: both come from a poll every 5 ticks, up to 250 ms late,
+         * and a fast crossing can be missed; cancelled moves still count.
          */
         public Area onEnter(Consumer<ServerPlayer> action) {
             enter.add(action);

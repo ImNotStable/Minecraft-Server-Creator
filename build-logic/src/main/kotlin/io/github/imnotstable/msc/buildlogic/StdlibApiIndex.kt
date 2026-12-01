@@ -45,6 +45,8 @@ abstract class StdlibApiIndex : DefaultTask() {
     }
 
     companion object {
+        const val PLATFORM_CAP = 200
+        private const val HIDDEN = "\u0001"
         private val PACKAGE = Regex("""^package\s+([\w.]+);""", RegexOption.MULTILINE)
         private val TYPE = Regex("""(@interface|\bclass|\binterface|\brecord|\benum)\s+(\w+)""")
         private val ANNOTATION = Regex("""@(?!interface\b)[\w.]+(\([^()]*(\([^()]*\)[^()]*)*\))?\s*""")
@@ -234,13 +236,20 @@ abstract class StdlibApiIndex : DefaultTask() {
 
         fun clean(d: String) = d.replace(Regex("""\s+"""), " ").trim()
 
+        /** The first sentence, then a sentence that starts with `Platform:` wherever it sits (ADR 0066), cut at [PLATFORM_CAP]. */
         fun firstSentence(javadoc: String): String {
             val text = javadoc.lines().map { it.trim().removePrefix("*").trim() }
                 .takeWhile { !it.startsWith("@") && !it.startsWith("<pre>") }
-                .joinToString(" ").replace(Regex("""\{@(?:code|link|linkplain)\s+([^}]*)}"""), "$1")
+                .joinToString(" ")
+                // a Platform: inside {@code} is not a marker: hide it (HIDDEN) until the sentence search is done
+                .replace(Regex("""\{@(?:code|link|linkplain)\s+([^}]*)}""")) { it.groupValues[1].replace("Platform:", "Platform${HIDDEN}:") }
                 .replace(Regex("""<[^>]+>"""), "").replace(Regex("""\s+"""), " ").trim()
             val end = Regex("""\.(\s|$)""").find(text)?.range?.first ?: text.length
-            return text.substring(0, end).take(160)
+            val first = text.substring(0, end).take(160).replace(HIDDEN, "")
+            val note = Regex("""(?:^|\.)\s*Platform:\s*(.*?)(?:\.(?=\s|$)|$)""").find(text.substring(minOf(end + 1, text.length)))
+                ?.groupValues?.get(1)?.takeIf { it.isNotEmpty() } ?: return first
+            val capped = if (note.length > PLATFORM_CAP) note.take(PLATFORM_CAP - 1) + "…" else note
+            return "$first. Platform: ${capped.replace(HIDDEN, "")}"
         }
     }
 }

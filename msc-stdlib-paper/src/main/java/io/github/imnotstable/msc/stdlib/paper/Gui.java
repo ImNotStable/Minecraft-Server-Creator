@@ -60,9 +60,8 @@ public final class Gui implements InventoryHolder {
     public record Nav(ItemStack back, ItemStack next, BiFunction<Integer, Integer, ItemStack> page) {}
 
     /**
-     * A click in the menu: who, which slot, how (left, right, shift...), and the event for anything else. A handler can cancel
-     * with {@code event().setCancelled(true)}; vanilla's click has no event and decides before the handler, so code meant for
-     * both should not depend on cancelling.
+     * A click in the menu: who, which slot, how (left, right, shift...), and the event for anything else. Platform: a handler can
+     * cancel with {@code event().setCancelled(true)}; vanilla's click has no event and decides before the handler.
      */
     public record Click(Player player, int slot, ClickType type, InventoryClickEvent event) {
         /** Closes the menu on the next tick (closing inside a click event is not allowed). */

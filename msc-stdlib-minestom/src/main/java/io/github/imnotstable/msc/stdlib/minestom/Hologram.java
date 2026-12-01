@@ -31,7 +31,7 @@ public final class Hologram {
         this.meta = (TextDisplayMeta) entity.getEntityMeta();
     }
 
-    /** Spawns turning to face each viewer. */
+    /** Spawns turning to face each viewer. Platform: not saved with the world, so spawn it again on start. */
     public static Hologram spawn(Instance instance, Pos at, String... lines) {
         Entity e = new Entity(EntityType.TEXT_DISPLAY);
         e.setNoGravity(true);

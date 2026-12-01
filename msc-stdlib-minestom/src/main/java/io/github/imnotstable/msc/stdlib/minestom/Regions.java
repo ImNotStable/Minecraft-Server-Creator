@@ -57,6 +57,7 @@ public final class Regions {
             this.region = region;
         }
 
+        /** Stops block break and place in the area. Platform: nothing else is stopped (fire spread, pistons, explosions), and no buckets exist to stop. */
         public Area noBuild() {
             this.noBuild = true;
             return this;
@@ -79,8 +80,8 @@ public final class Regions {
         }
 
         /**
-         * Runs when the player enters; leaving is {@link #onLeave}. Both fire when the player's block changes, not on a teleport (Minestom
-         * has no teleport event: the next move notices), and cancelled moves still count.
+         * Runs when the player enters; leaving is {@link #onLeave}. Platform: both fire when the player's block changes, not on a
+         * teleport (the next move notices), and cancelled moves still count.
          */
         public Area onEnter(Consumer<Player> action) {
             enter.add(action);

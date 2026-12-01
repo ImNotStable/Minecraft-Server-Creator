@@ -42,7 +42,7 @@ public final class Structures {
     /**
      * Sets the schematic in {@code file} with its lowest corner at {@code x, y, z}: loads every chunk it covers first,
      * then sets up to {@link #BLOCKS_PER_TICK} blocks per tick on the main thread. The future completes once every
-     * block and block entity is set (Minestom places the whole batch at once and cannot fail; here and on vanilla the future can finish later and fail); a block entity merge that fails completes it exceptionally, naming the cells. A file that is not a schematic, or names a block this server lacks, throws
+     * block and block entity is set. Platform: Minestom places the whole batch at once and cannot fail; here and on vanilla the future can finish later and fail. A block entity merge that fails completes it exceptionally, naming the cells. A file that is not a schematic, or names a block this server lacks, throws
      * {@link IOException} here, before anything changes. The chunks stay loaded (plugin tickets) until the future completes, failed or not;
      * chunks you ticketed yourself stay ticketed.
      */

@@ -39,8 +39,8 @@ public final class PlayerData<T> {
     }
 
     /**
-     * The player's data. The load starts at join, off the server thread, so the first call right after join can block the tick
-     * on disk: call it from a later tick or after your join hook (Paper and Minestom load before the player is in, so it is a cache hit there).
+     * The player's data. Platform: the load starts at join, off the server thread, so the first call right after join can block
+     * the tick on disk (call it from a later tick); Paper and Minestom load before the player is in.
      */
     public T get(ServerPlayer player) {
         return get(player.getUUID());

@@ -55,9 +55,8 @@ public final class Gui {
     private final Set<ServerPlayer> viewers = new java.util.LinkedHashSet<>();
 
     /**
-     * A click in the menu: who, which slot, the button (0 left, 1 right) and the kind of click. Unlike Paper's and Minestom's click,
-     * it has no {@code setCancelled}: a handler cannot cancel the click. Whether the stack moves is decided before the handler
-     * runs, by {@link #editable}: leave a slot out of it to stop a take.
+     * A click in the menu: who, which slot, the button (0 left, 1 right) and the kind of click. Platform: unlike Paper's and Minestom's
+     * click it has no {@code setCancelled}; whether the stack moves is decided before the handler, by {@link #editable}.
      */
     public record GuiClick(ServerPlayer player, int slot, int button, ContainerInput input) {
         public void close() {

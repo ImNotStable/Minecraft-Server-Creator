@@ -46,8 +46,8 @@ public final class Structures {
 
     /**
      * Sets the schematic in {@code file} with its lowest corner at {@code x, y, z}, up to {@link #BLOCKS_PER_TICK}
-     * blocks per tick on the server thread; the future completes once every block and block entity is set (Minestom places the whole
-     * batch at once and cannot fail; here and on Paper the future can finish later and fail). A cell in
+     * blocks per tick on the server thread; the future completes once every block and block entity is set. Platform: Minestom places the whole
+     * batch at once and cannot fail; here and on Paper the future can finish later and fail. A cell in
      * an unloaded chunk loads it on the spot (the first tick that touches it is slower). A file that is not a schematic,
      * or names a block this game lacks, throws {@link IOException} here, before anything changes. A block entity whose
      * data is missing or malformed completes the future exceptionally, naming the cells.

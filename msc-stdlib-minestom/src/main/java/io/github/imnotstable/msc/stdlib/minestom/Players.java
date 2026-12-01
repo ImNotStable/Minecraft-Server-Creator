@@ -73,8 +73,8 @@ public final class Players {
 
     /**
      * Copies the player's state: {@code Snapshot s = snapshot(p)} on join, {@link #reset} and play, then {@link #restore}.
-     * The location is the one at {@code snapshot} time; {@code restore} sets slot by slot without clearing the inventory first
-     * (call {@link #reset} or clear it yourself if the player may hold extra items) and can move the player to another instance.
+     * Platform: {@code restore} sets slot by slot without clearing the inventory first (call {@link #reset} or clear it yourself),
+     * moves the player to the instance and position of {@code snapshot} time.
      */
     public static Snapshot snapshot(Player player) {
         return new Snapshot(player.getInventory().getItemStacks(), player.getLevel(), player.getExp(),

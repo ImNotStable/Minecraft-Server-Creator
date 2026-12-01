@@ -12,7 +12,7 @@ Waterfall (BungeeCord) proxy plugin, Java {{javaVersion}}, Gradle Kotlin DSL. Sc
 - `src/main/java/{{packagePath}}/{{mainClass}}.java`: entry point, a `Plugin`.
 - `src/main/resources/bungee.yml`: the plugin metadata; `main` names the entry point.
 - `gradle/libs.versions.toml`: dependency and plugin versions.
-- `libs/repo/`: msc-stdlib, an optional library already declared as a dependency. Look its API up with `api_search` (`libs/stdlib/API.md` lists it too: about 60k characters, so grep it for a type or method, never read it whole); call its Stdlib init method with the plugin in `onEnable` before using it.
+- `libs/repo/`: msc-stdlib, an optional library already declared as a dependency. Look its API up with `api_search` (`libs/stdlib/API.md` lists it too: about 60k characters, so grep it for a type or method, never read it whole; notes starting with Platform: in it say where a method behaves differently on other platforms); call its Stdlib init method with the plugin in `onEnable` before using it.
 - `.msc/`: Minecraft Server Creator's cache. If its tools are available, use them to start the server and read logs.
 
 ## From scratch

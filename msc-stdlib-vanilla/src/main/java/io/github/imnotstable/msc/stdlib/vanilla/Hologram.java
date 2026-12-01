@@ -75,7 +75,7 @@ public final class Hologram {
         }
     }
 
-    /** Spawns turning to face each viewer. Minecraft saves it with the chunk, so the library discards the saved copy after a restart: spawn it again on start. */
+    /** Spawns turning to face each viewer. Platform: Minecraft saves it with the chunk, so the library discards the saved copy after a restart: spawn it again on start. */
     public static Hologram spawn(ServerLevel level, Vec3 at, Component... lines) {
         Display.TextDisplay d = EntityTypes.TEXT_DISPLAY.create(level, EntitySpawnReason.COMMAND);
         if (d == null) {

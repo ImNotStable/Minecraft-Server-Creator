@@ -44,7 +44,7 @@ public final class Hologram {
         this.chunk = chunk;
     }
 
-    /** Spawns facing every viewer (billboard center), with the default dark background. */
+    /** Spawns facing every viewer (billboard center), with the default dark background. Platform: not saved with the world, so spawn it again in {@code onEnable}. */
     public static Hologram spawn(Location at, String... lines) {
         World world = at.getWorld();
         Chunk chunk = new Chunk(world.getUID(), at.getBlockX() >> 4, at.getBlockZ() >> 4);
