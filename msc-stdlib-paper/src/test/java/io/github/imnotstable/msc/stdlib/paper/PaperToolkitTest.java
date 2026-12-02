@@ -8,6 +8,7 @@ import io.github.imnotstable.msc.stdlib.text.Messages;
 import io.github.imnotstable.msc.stdlib.text.Text;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import org.bukkit.ExplosionResult;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.potion.PotionEffect;
@@ -15,8 +16,14 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Directional;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -198,6 +205,84 @@ class PaperToolkitTest {
                 Material.WATER_BUCKET, new ItemStack(Material.WATER_BUCKET), org.bukkit.inventory.EquipmentSlot.HAND);
         server.getPluginManager().callEvent(bypass);
         assertThat(bypass.isCancelled()).isFalse();
+    }
+
+    @Test
+    void noBuildRemovesOnlyProtectedBlocksFromExplosion() {
+        World world = server.addSimpleWorld("world");
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(9, 100, 10))).noBuild();
+        Block inside = world.getBlockAt(9, 64, 3);
+        Block outside = world.getBlockAt(10, 64, 3);
+        var explosion = new BlockExplodeEvent(outside, outside.getState(),
+                new ArrayList<>(List.of(inside, outside)), 1, ExplosionResult.DESTROY);
+
+        server.getPluginManager().callEvent(explosion);
+
+        assertThat(explosion.blockList()).containsExactly(outside);
+        assertThat(explosion.isCancelled()).isFalse();
+    }
+
+    @Test
+    void noBuildStopsIgnitionInsideUnlessPlayerBypasses() {
+        World world = server.addSimpleWorld("world");
+        PlayerMock player = server.addPlayer();
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(9, 100, 10))).noBuild().bypass("spawn.build");
+        Block inside = world.getBlockAt(9, 64, 3);
+        Block outside = world.getBlockAt(10, 64, 3);
+        var cause = BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL;
+
+        var protectedIgnition = new BlockIgniteEvent(inside, cause, player);
+        server.getPluginManager().callEvent(protectedIgnition);
+        assertThat(protectedIgnition.isCancelled()).isTrue();
+
+        var outsideIgnition = new BlockIgniteEvent(outside, cause, player);
+        server.getPluginManager().callEvent(outsideIgnition);
+        assertThat(outsideIgnition.isCancelled()).isFalse();
+
+        player.addAttachment(plugin, "spawn.build", true);
+        var bypassIgnition = new BlockIgniteEvent(inside, cause, player);
+        server.getPluginManager().callEvent(bypassIgnition);
+        assertThat(bypassIgnition.isCancelled()).isFalse();
+    }
+
+    @Test
+    void noBuildStopsPistonPushingAcrossBoundary() {
+        World world = server.addSimpleWorld("world");
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(9, 100, 10))).noBuild();
+        Block piston = world.getBlockAt(11, 64, 3);
+        Block moved = world.getBlockAt(10, 64, 3);
+        var extend = new BlockPistonExtendEvent(piston, List.of(moved), BlockFace.WEST);
+
+        server.getPluginManager().callEvent(extend);
+
+        assertThat(extend.isCancelled()).isTrue();
+    }
+
+    @Test
+    void noBuildStopsPistonHeadExtendingIntoProtectedAir() {
+        World world = server.addSimpleWorld("world");
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(9, 100, 10))).noBuild();
+        Block piston = world.getBlockAt(10, 64, 3);
+        var extend = new BlockPistonExtendEvent(piston, List.of(), BlockFace.WEST);
+
+        server.getPluginManager().callEvent(extend);
+
+        assertThat(extend.isCancelled()).isTrue();
+    }
+
+    @Test
+    void noBuildStopsDispenserFacingIntoArea() {
+        World world = server.addSimpleWorld("world");
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(9, 100, 10))).noBuild();
+        Block dispenser = world.getBlockAt(10, 64, 3);
+        Directional data = (Directional) Material.DISPENSER.createBlockData();
+        data.setFacing(BlockFace.WEST);
+        dispenser.setBlockData(data);
+        var dispense = new BlockDispenseEvent(dispenser, new ItemStack(Material.WATER_BUCKET), new org.bukkit.util.Vector());
+
+        server.getPluginManager().callEvent(dispense);
+
+        assertThat(dispense.isCancelled()).isTrue();
     }
 
     @Test

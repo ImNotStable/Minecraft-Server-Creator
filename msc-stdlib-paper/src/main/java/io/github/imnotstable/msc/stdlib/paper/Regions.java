@@ -3,6 +3,9 @@ package io.github.imnotstable.msc.stdlib.paper;
 import io.github.imnotstable.msc.stdlib.ui.Feedback;
 import io.github.imnotstable.msc.stdlib.geom.Region;
 import org.bukkit.Location;
+import org.bukkit.Tag;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.Directional;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -10,12 +13,21 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.block.BlockPistonEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -69,7 +81,10 @@ public final class Regions {
             this.region = region;
         }
 
-        /** Stops block break and place in the area. Platform: also buckets; fire spread, pistons, explosions and dispensers are not stopped. */
+        /**
+         * Stops block break and place in the area. Platform: also buckets, fire, pistons, explosions and
+         * dispensers; item frames and armour stands are not stopped.
+         */
         public Area noBuild() {
             this.noBuild = true;
             return this;
@@ -230,6 +245,70 @@ public final class Regions {
             }
 
             @EventHandler(ignoreCancelled = true)
+            public void ignite(BlockIgniteEvent e) {
+                Player player = e.getPlayer();
+                if (denied(center(e.getBlock()), a -> a.noBuild && (player == null || !bypasses(player, a)))) {
+                    e.setCancelled(true);
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void burn(BlockBurnEvent e) {
+                if (noBuild(e.getBlock())) {
+                    e.setCancelled(true);
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void spread(BlockSpreadEvent e) {
+                if (Tag.FIRE.isTagged(e.getNewState().getType()) && noBuild(e.getBlock())) {
+                    e.setCancelled(true);
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void extend(BlockPistonExtendEvent e) {
+                if (noBuild(e.getBlock().getRelative(e.getDirection()))) {
+                    e.setCancelled(true);
+                } else {
+                    piston(e, e.getBlocks());
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void retract(BlockPistonRetractEvent e) {
+                piston(e, e.getBlocks());
+            }
+
+            private void piston(BlockPistonEvent e, List<Block> moved) {
+                if (moved.stream().anyMatch(block -> noBuild(block) || noBuild(block.getRelative(e.getDirection())))) {
+                    e.setCancelled(true);
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void blockExplode(BlockExplodeEvent e) {
+                e.blockList().removeIf(this::noBuild);
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void entityExplode(EntityExplodeEvent e) {
+                e.blockList().removeIf(this::noBuild);
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void dispense(BlockDispenseEvent e) {
+                if (e.getBlock().getBlockData() instanceof Directional data
+                        && noBuild(e.getBlock().getRelative(data.getFacing()))) {
+                    e.setCancelled(true);
+                }
+            }
+
+            private boolean noBuild(Block block) {
+                return denied(center(block), a -> a.noBuild);
+            }
+
+            @EventHandler(ignoreCancelled = true)
             public void pvp(EntityDamageByEntityEvent e) {
                 if (e.getEntity() instanceof Player victim && byPlayer(e.getDamager())
                         && denied(victim.getLocation(), a -> a.noPvp)) {
@@ -248,7 +327,7 @@ public final class Regions {
     }
 
     /** The one point a block is tested at on every platform: its centre. */
-    static Location center(org.bukkit.block.Block b) {
+    static Location center(Block b) {
         return new Location(b.getWorld(), b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5);
     }
 
