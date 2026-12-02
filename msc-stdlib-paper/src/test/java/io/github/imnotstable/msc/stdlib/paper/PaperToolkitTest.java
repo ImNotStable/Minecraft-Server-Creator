@@ -25,6 +25,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
@@ -41,6 +42,8 @@ import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.ItemFrameMock;
@@ -333,6 +336,29 @@ class PaperToolkitTest {
         server.getPluginManager().callEvent(extend);
 
         assertThat(extend.isCancelled()).isTrue();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Material.class, names = {"WATER", "LAVA"})
+    void noBuildStopsLiquidFlowingInFromOutside(Material liquid) {
+        World world = server.addSimpleWorld("world");
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(9, 100, 10))).noBuild();
+        Block outside = world.getBlockAt(10, 64, 3);
+        Block inside = world.getBlockAt(9, 64, 3);
+        outside.setType(liquid);
+        var incoming = new BlockFromToEvent(outside, inside);
+        var outsideFlow = new BlockFromToEvent(outside, world.getBlockAt(11, 64, 3));
+
+        server.getPluginManager().callEvent(incoming);
+        server.getPluginManager().callEvent(outsideFlow);
+
+        assertThat(incoming.isCancelled()).isTrue();
+        assertThat(outsideFlow.isCancelled()).isFalse();
+
+        inside.setType(liquid);
+        var insideFlow = new BlockFromToEvent(inside, world.getBlockAt(8, 64, 3));
+        server.getPluginManager().callEvent(insideFlow);
+        assertThat(insideFlow.isCancelled()).isFalse();
     }
 
     @Test

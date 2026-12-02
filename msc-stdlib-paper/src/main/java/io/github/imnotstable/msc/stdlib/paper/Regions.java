@@ -3,6 +3,7 @@ package io.github.imnotstable.msc.stdlib.paper;
 import io.github.imnotstable.msc.stdlib.ui.Feedback;
 import io.github.imnotstable.msc.stdlib.geom.Region;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Directional;
@@ -19,6 +20,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPistonEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
@@ -61,7 +63,7 @@ import java.util.function.Consumer;
  * }</pre>
  * Players with {@code <regions bypass permission>} ({@link Area#bypass}) ignore the build rule. {@code noBuild} stops
  * breaking and placing blocks, using buckets, and damaging or editing item frames, paintings and armor stands.
- * It also protects against fire, pistons, explosions and dispensers.
+ * It also protects against fire, pistons, explosions, dispensers and water or lava flowing in from outside.
  */
 public final class Regions {
     private static final Map<String, Area> AREAS = new ConcurrentHashMap<>();
@@ -90,7 +92,8 @@ public final class Regions {
 
         /**
          * Stops block break and place in the area.
-         * Platform: also buckets, fire, pistons, explosions, dispensers, item frames, paintings and armour stands.
+         * Platform: also buckets, fire, pistons, explosions, dispensers, item frames, paintings and armour stands,
+         * plus water and lava flowing in from outside.
          */
         public Area noBuild() {
             this.noBuild = true;
@@ -272,6 +275,14 @@ public final class Regions {
             @EventHandler(ignoreCancelled = true)
             public void spread(BlockSpreadEvent e) {
                 if (Tag.FIRE.isTagged(e.getNewState().getType()) && noBuild(e.getBlock())) {
+                    e.setCancelled(true);
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void flow(BlockFromToEvent e) {
+                Block source = e.getBlock();
+                if (source.getType() != Material.DRAGON_EGG && noBuild(e.getToBlock()) && !noBuild(source)) {
                     e.setCancelled(true);
                 }
             }
