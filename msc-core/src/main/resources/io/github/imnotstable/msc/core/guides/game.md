@@ -70,6 +70,7 @@ RESET BEFORE EACH PLAYTHROUGH
 - player_test fresh=true does the bots' part in the same call: it resets every bot of the call (scores, items, effects, xp, health, food), puts it at the spawn: line and rejoins it, so your join handler gives the kit again. Blocks and your game's own state stay yours to reset. On Minestom it rejoins each bot, a new player (no items, effects or lost health), and moves it to the spawn: line.
 - Arena rebuilt: save it once with structure_save, and at each reset Structures.place it back (Paper, Fabric, NeoForge, Forge, Minestom). Players back and their items: Players.snapshot at round start, Players.restore at reset.
 - Better: give the game its own round reset (scores to zero, arena rebuilt, players back at spawn) and play through it, so a bot run tests the reset players will meet too. Saved progress that must survive a restart is not round state: reset only what a new round starts fresh.
+- Players.heal clears fall distance on Paper. Minestom, Fabric, NeoForge and Forge retain it. Move players to a safe landing spot before treating the round reset as safe.
 - Test each part of the craft with a run: a loss and the retry after it, a full round to its end and time it, and a second round after the reset.
 
 CHECK
