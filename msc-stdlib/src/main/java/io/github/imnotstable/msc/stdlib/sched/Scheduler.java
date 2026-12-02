@@ -57,8 +57,7 @@ public interface Scheduler {
         void cancel();
 
         /**
-         * Whether the task was cancelled. Platform: after a one-shot task ran, Minestom reports {@code true} while Paper and vanilla
-         * report {@code false} until {@link #cancel} is called, so do not use it to tell "finished" from "pending".
+         * Returns {@code true} only after {@link #cancel()} is called. A one-shot task that ran still returns {@code false}.
          */
         boolean cancelled();
     }

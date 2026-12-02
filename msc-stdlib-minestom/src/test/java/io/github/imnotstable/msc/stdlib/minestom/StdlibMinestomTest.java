@@ -116,6 +116,26 @@ class StdlibMinestomTest {
     }
 
     @Test
+    void completedOneShotIsNotCancelled(Env env) {
+        Stdlib.init(env.process());
+        int[] runs = {0};
+        var task = Stdlib.scheduler().later(1, () -> runs[0]++);
+        env.tick();
+        env.tick();
+        assertThat(runs[0]).isEqualTo(1);
+        assertThat(task.cancelled()).isFalse();
+    }
+
+    @Test
+    void repeatingTaskReportsExplicitCancellation(Env env) {
+        Stdlib.init(env.process());
+        var task = Stdlib.scheduler().repeat(1, 1, () -> {});
+        assertThat(task.cancelled()).isFalse();
+        task.cancel();
+        assertThat(task.cancelled()).isTrue();
+    }
+
+    @Test
     void schedulerCountsDown(Env env) {
         Stdlib.init(env.process());
         List<Integer> ticks = new ArrayList<>();

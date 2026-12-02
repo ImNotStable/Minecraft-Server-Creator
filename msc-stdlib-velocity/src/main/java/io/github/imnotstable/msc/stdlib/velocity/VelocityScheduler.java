@@ -2,7 +2,6 @@ package io.github.imnotstable.msc.stdlib.velocity;
 
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.scheduler.ScheduledTask;
-import com.velocitypowered.api.scheduler.TaskStatus;
 import io.github.imnotstable.msc.stdlib.sched.Scheduler;
 
 import java.util.concurrent.Executor;
@@ -41,14 +40,17 @@ public final class VelocityScheduler implements Scheduler {
 
     private static Task wrap(ScheduledTask t) {
         return new Task() {
+            private volatile boolean cancelled;
+
             @Override
             public void cancel() {
                 t.cancel();
+                cancelled = true;
             }
 
             @Override
             public boolean cancelled() {
-                return t.status() != TaskStatus.SCHEDULED;
+                return cancelled;
             }
         };
     }

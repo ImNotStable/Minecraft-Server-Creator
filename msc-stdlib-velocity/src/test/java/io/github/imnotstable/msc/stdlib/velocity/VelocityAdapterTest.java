@@ -27,8 +27,7 @@ class VelocityAdapterTest {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, h);
     }
 
-    static ProxyServer proxy() {
-        ScheduledTask task = fake(ScheduledTask.class, (p, m, a) -> m.getName().equals("status") ? TaskStatus.SCHEDULED : null);
+    static ProxyServer proxy(ScheduledTask task) {
         long[] delay = {0};
         Scheduler.TaskBuilder[] builder = new Scheduler.TaskBuilder[1];
         builder[0] = fake(Scheduler.TaskBuilder.class, (p, m, a) -> switch (m.getName()) {
@@ -56,12 +55,26 @@ class VelocityAdapterTest {
 
     @Test
     void ticksBecomeMilliseconds() {
-        Stdlib.init(new Object(), proxy());
+        ScheduledTask task = fake(ScheduledTask.class, (p, m, a) -> m.getName().equals("status") ? TaskStatus.SCHEDULED : null);
+        Stdlib.init(new Object(), proxy(task));
         SCHEDULED.clear();
         Stdlib.scheduler().later(20, () -> { });
         var t = Stdlib.scheduler().repeat(2, 10, () -> { });
         assertThat(SCHEDULED).containsExactly("once after 1000", "every 500 after 100");
         assertThat(t.cancelled()).isFalse();
+    }
+
+    @Test
+    void aFinishedOneShotStaysUncancelledUntilTheWrapperIsCancelled() {
+        TaskStatus[] status = {TaskStatus.SCHEDULED};
+        ScheduledTask nativeTask = fake(ScheduledTask.class, (p, m, a) -> m.getName().equals("status") ? status[0] : null);
+        var task = new VelocityScheduler(new Object(), proxy(nativeTask)).later(1, () -> { });
+
+        status[0] = TaskStatus.FINISHED;
+        assertThat(task.cancelled()).isFalse();
+
+        task.cancel();
+        assertThat(task.cancelled()).isTrue();
     }
 
     @Test

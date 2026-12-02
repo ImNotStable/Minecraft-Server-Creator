@@ -43,6 +43,20 @@ class StdlibPaperTest {
         MockBukkit.unmock();
     }
 
+    @Test
+    void bulkCancellationDoesNotMarkTheWrapperCancelled() {
+        var scheduler = server.getScheduler();
+        var task = Stdlib.scheduler().later(20, () -> { });
+        var nativeTask = scheduler.getPendingTasks().getFirst();
+        scheduler.cancelTasks(plugin);
+
+        assertThat(nativeTask.isCancelled()).isTrue();
+        assertThat(task.cancelled()).isFalse();
+
+        task.cancel();
+        assertThat(task.cancelled()).isTrue();
+    }
+
     InventoryClickEvent click(PlayerMock p, ClickType type, int slot) {
         InventoryClickEvent e = new InventoryClickEvent(p.getOpenInventory(), InventoryType.SlotType.CONTAINER, slot,
                 type, InventoryAction.PICKUP_ALL);

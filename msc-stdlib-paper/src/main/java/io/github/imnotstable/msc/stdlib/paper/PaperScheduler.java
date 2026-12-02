@@ -42,14 +42,17 @@ public final class PaperScheduler implements Scheduler {
 
     private static Task wrap(BukkitTask t) {
         return new Task() {
+            private volatile boolean cancelled;
+
             @Override
             public void cancel() {
                 t.cancel();
+                cancelled = true;
             }
 
             @Override
             public boolean cancelled() {
-                return t.isCancelled();
+                return cancelled;
             }
         };
     }

@@ -45,14 +45,17 @@ public final class MinestomScheduler implements Scheduler {
 
     private static Task wrap(net.minestom.server.timer.Task t) {
         return new Task() {
+            private volatile boolean cancelled;
+
             @Override
             public void cancel() {
                 t.cancel();
+                cancelled = true;
             }
 
             @Override
             public boolean cancelled() {
-                return !t.isAlive();
+                return cancelled;
             }
         };
     }
