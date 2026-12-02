@@ -2,6 +2,7 @@ package io.github.imnotstable.msc.stdlib.paper;
 
 import io.github.imnotstable.msc.stdlib.ui.Feedback;
 import io.github.imnotstable.msc.stdlib.geom.Region;
+import io.papermc.paper.event.player.PlayerFlowerPotManipulateEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -17,6 +18,7 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockDispenseEvent;
@@ -28,15 +30,18 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
+import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.hanging.HangingBreakEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -65,7 +70,7 @@ import java.util.function.Consumer;
  * }</pre>
  * Players with {@code <regions bypass permission>} ({@link Area#bypass}) ignore the build rule. {@code noBuild} stops
  * breaking and placing blocks, using buckets, and damaging or editing item frames, paintings and armor stands.
- * It also protects against fire, pistons, explosions, dispensers and water or lava flowing in from outside.
+ * It also protects farmland, signs and flower pots, and blocks fire, pistons, explosions, dispensers and liquid inflow.
  */
 public final class Regions {
     private static final Map<String, Area> AREAS = new ConcurrentHashMap<>();
@@ -94,8 +99,8 @@ public final class Regions {
 
         /**
          * Stops block break and place in the area.
-         * Platform: also buckets, fire, pistons, explosions, dispensers, item frames, paintings and armour stands,
-         * plus water and lava flowing in from outside.
+         * Platform: also buckets, fire, pistons, explosions, dispensers, item frames, paintings, armour stands,
+         * water and lava inflow, farmland, signs, flower pots.
          */
         public Area noBuild() {
             this.noBuild = true;
@@ -249,14 +254,14 @@ public final class Regions {
 
             @EventHandler(ignoreCancelled = true)
             public void breakBlock(BlockBreakEvent e) {
-                if (denied(center(e.getBlock()), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
+                if (noBuildForPlayer(e.getBlock(), e.getPlayer())) {
                     e.setCancelled(true);
                 }
             }
 
             @EventHandler(ignoreCancelled = true)
             public void place(BlockPlaceEvent e) {
-                if (denied(center(e.getBlock()), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
+                if (noBuildForPlayer(e.getBlock(), e.getPlayer())) {
                     e.setCancelled(true);
                 }
             }
@@ -272,8 +277,8 @@ public final class Regions {
             }
 
             private void bucket(PlayerBucketEvent e) {
-                if (denied(center(e.getBlock()), a -> a.noBuild && !bypasses(e.getPlayer(), a))
-                        || denied(center(e.getBlockClicked()), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
+                if (noBuildForPlayer(e.getBlock(), e.getPlayer())
+                        || noBuildForPlayer(e.getBlockClicked(), e.getPlayer())) {
                     e.setCancelled(true);
                 }
             }
@@ -344,6 +349,45 @@ public final class Regions {
                         && noBuild(e.getBlock().getRelative(data.getFacing()))) {
                     e.setCancelled(true);
                 }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void interactWithBlock(PlayerInteractEvent e) {
+                Block block = e.getClickedBlock();
+                if (block == null) {
+                    return;
+                }
+                if (e.getAction() == Action.PHYSICAL && block.getType() == Material.FARMLAND
+                        && noBuildForPlayer(block, e.getPlayer())) {
+                    e.setCancelled(true);
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void manipulateFlowerPot(PlayerFlowerPotManipulateEvent e) {
+                if (noBuildForPlayer(e.getFlowerpot(), e.getPlayer())) {
+                    e.setCancelled(true);
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void changeFarmland(EntityChangeBlockEvent e) {
+                Block block = e.getBlock();
+                if (block.getType() == Material.FARMLAND
+                        && (e.getEntity() instanceof Player player ? noBuildForPlayer(block, player) : noBuild(block))) {
+                    e.setCancelled(true);
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void editSign(SignChangeEvent e) {
+                if (noBuildForPlayer(e.getBlock(), e.getPlayer())) {
+                    e.setCancelled(true);
+                }
+            }
+
+            private boolean noBuildForPlayer(Block block, Player player) {
+                return denied(center(block), a -> a.noBuild && !bypasses(player, a));
             }
 
             private boolean noBuild(Block block) {

@@ -6,6 +6,7 @@ import io.github.imnotstable.msc.stdlib.geom.Cuboid;
 import io.github.imnotstable.msc.stdlib.geom.Vec3;
 import io.github.imnotstable.msc.stdlib.text.Messages;
 import io.github.imnotstable.msc.stdlib.text.Text;
+import io.papermc.paper.event.player.PlayerFlowerPotManipulateEvent;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import org.bukkit.ExplosionResult;
@@ -18,10 +19,13 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Directional;
+import org.bukkit.block.sign.Side;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Zombie;
+import org.bukkit.event.Event.Result;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDispenseEvent;
@@ -29,6 +33,8 @@ import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.SignChangeEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.hanging.HangingBreakEvent;
@@ -44,6 +50,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
@@ -348,6 +355,112 @@ class PaperToolkitTest {
         var bypassIgnition = new BlockIgniteEvent(inside, cause, player);
         server.getPluginManager().callEvent(bypassIgnition);
         assertThat(bypassIgnition.isCancelled()).isFalse();
+    }
+
+    @Test
+    void noBuildStopsSignEditsInsideUnlessPlayerBypasses() {
+        World world = server.addSimpleWorld("world");
+        PlayerMock player = server.addPlayer();
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(9, 100, 10))).noBuild().bypass("spawn.build");
+        Block sign = world.getBlockAt(9, 64, 3);
+        sign.setType(Material.OAK_SIGN);
+        List<Component> lines = List.of(Component.text("Edited"), Component.empty(), Component.empty(), Component.empty());
+
+        var protectedEdit = new SignChangeEvent(sign, player, lines, Side.FRONT);
+        server.getPluginManager().callEvent(protectedEdit);
+        assertThat(protectedEdit.isCancelled()).isTrue();
+
+        player.addAttachment(plugin, "spawn.build", true);
+        var bypassEdit = new SignChangeEvent(sign, player, lines, Side.FRONT);
+        server.getPluginManager().callEvent(bypassEdit);
+        assertThat(bypassEdit.isCancelled()).isFalse();
+    }
+
+    @Test
+    void noBuildStopsFarmlandTramplingInsideUnlessPlayerBypasses() {
+        World world = server.addSimpleWorld("world");
+        PlayerMock player = server.addPlayer();
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(9, 100, 10))).noBuild().bypass("spawn.build");
+        Block inside = world.getBlockAt(9, 64, 3);
+        Block outside = world.getBlockAt(10, 64, 3);
+        inside.setType(Material.FARMLAND);
+        outside.setType(Material.FARMLAND);
+
+        var protectedInteract = new PlayerInteractEvent(player, Action.PHYSICAL, null, inside, BlockFace.UP, null);
+        server.getPluginManager().callEvent(protectedInteract);
+        assertThat(protectedInteract.useInteractedBlock()).isEqualTo(Result.DENY);
+
+        var outsideInteract = new PlayerInteractEvent(player, Action.PHYSICAL, null, outside, BlockFace.UP, null);
+        server.getPluginManager().callEvent(outsideInteract);
+        assertThat(outsideInteract.useInteractedBlock()).isNotEqualTo(Result.DENY);
+
+        player.addAttachment(plugin, "spawn.build", true);
+        var bypassInteract = new PlayerInteractEvent(player, Action.PHYSICAL, null, inside, BlockFace.UP, null);
+        server.getPluginManager().callEvent(bypassInteract);
+        assertThat(bypassInteract.useInteractedBlock()).isNotEqualTo(Result.DENY);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FLOWER_POT, true", "POTTED_POPPY, false"})
+    void noBuildStopsFlowerPotManipulationInsideUnlessPlayerBypasses(Material material, boolean placing) {
+        World world = server.addSimpleWorld("world");
+        PlayerMock player = server.addPlayer();
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(9, 100, 10))).noBuild().bypass("spawn.build");
+        Block inside = world.getBlockAt(9, 64, 3);
+        Block outside = world.getBlockAt(10, 64, 3);
+        inside.setType(material);
+        outside.setType(material);
+        var poppy = new ItemStack(Material.POPPY);
+
+        var protectedManipulation = new PlayerFlowerPotManipulateEvent(player, inside, poppy, placing);
+        server.getPluginManager().callEvent(protectedManipulation);
+        assertThat(protectedManipulation.isCancelled()).isTrue();
+
+        var outsideManipulation = new PlayerFlowerPotManipulateEvent(player, outside, poppy, placing);
+        server.getPluginManager().callEvent(outsideManipulation);
+        assertThat(outsideManipulation.isCancelled()).isFalse();
+
+        player.addAttachment(plugin, "spawn.build", true);
+        var bypassManipulation = new PlayerFlowerPotManipulateEvent(player, inside, poppy, placing);
+        server.getPluginManager().callEvent(bypassManipulation);
+        assertThat(bypassManipulation.isCancelled()).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Material.class, names = {"FLOWER_POT", "POTTED_POPPY"})
+    void noBuildAllowsHeldItemUseWhenRightClickingProtectedFlowerPot(Material material) {
+        World world = server.addSimpleWorld("world");
+        PlayerMock player = server.addPlayer();
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(9, 100, 10))).noBuild();
+        Block pot = world.getBlockAt(9, 64, 3);
+        pot.setType(material);
+        player.setSneaking(true);
+
+        var interact = new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK, new ItemStack(Material.STONE),
+                pot, BlockFace.EAST, EquipmentSlot.HAND);
+        server.getPluginManager().callEvent(interact);
+        assertThat(interact.useInteractedBlock()).isNotEqualTo(Result.DENY);
+        assertThat(interact.useItemInHand()).isNotEqualTo(Result.DENY);
+    }
+
+    @Test
+    void noBuildStopsMobsChangingFarmlandAndAllowsPlayerBypass() {
+        World world = server.addSimpleWorld("world");
+        PlayerMock player = server.addPlayer();
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(9, 100, 10))).noBuild().bypass("spawn.build");
+        Block farmland = world.getBlockAt(9, 64, 3);
+        farmland.setType(Material.FARMLAND);
+        Zombie zombie = world.spawn(new Location(world, 9, 65, 3), Zombie.class);
+        var dirt = Material.DIRT.createBlockData();
+
+        var mobTrample = new EntityChangeBlockEvent(zombie, farmland, dirt);
+        server.getPluginManager().callEvent(mobTrample);
+        assertThat(mobTrample.isCancelled()).isTrue();
+
+        player.addAttachment(plugin, "spawn.build", true);
+        var bypassTrample = new EntityChangeBlockEvent(player, farmland, dirt);
+        server.getPluginManager().callEvent(bypassTrample);
+        assertThat(bypassTrample.isCancelled()).isFalse();
     }
 
     @Test
