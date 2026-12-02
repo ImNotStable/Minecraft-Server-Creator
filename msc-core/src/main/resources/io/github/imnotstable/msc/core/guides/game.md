@@ -32,6 +32,8 @@ FAIRNESS
 - Losing comes from a choice or a miss the player could have avoided, never from hidden rules, random kills or lag. Randomness changes the situation, not the result.
 - Decide the group sizes the game supports (solo, the smallest group, the largest) and what changes: teams, spawn count, arena size, the minimum to start. Say what happens when a player leaves mid round. Keep a leaving player's round under their UUID: a player who rejoins is a new Player object (on Minestom offline mode the UUID is the one the client sends: real clients and player_test send a stable one).
 - Nothing a player can do breaks the game for others: spawn camping, leaving to dodge a loss, blocks placed or broken where they should not be.
+- Use `Regions.define(name, ..., region)` with `onEnter` and `onLeave` for joining and leaving an arena or lobby. The callbacks fire within a tick of crossing the boundary, including by teleport. `onLeave` also fires for players inside when the area is removed.
+- For lobby and spawn safety, use the area's `noPvp`, `noDamage` and `noBuild` to handle damage and block protection, with `bypass(permission)` for staff.
 
 DECLARE OBJECTIVES FIRST
 - Before writing game code, save what a player must be able to do: msc_status objectives= (with plan= in the same call if you save one), one line per objective, "name: check", in your game's own words. Add a "spawn: x,y,z [world]" line with where players start. A block, item or score objective counts only when the run changes it, so reset it before replaying (RESET BEFORE EACH PLAYTHROUGH).
