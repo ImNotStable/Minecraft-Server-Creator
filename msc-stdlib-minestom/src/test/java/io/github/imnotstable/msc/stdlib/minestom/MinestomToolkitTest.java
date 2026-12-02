@@ -129,6 +129,46 @@ class MinestomToolkitTest {
     }
 
     @Test
+    void removingAreaFiresOnLeaveOnceForPlayersInside(Env env) {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        List<Player> left = new CopyOnWriteArrayList<>();
+        Regions.define("arena", world, Cuboid.of(Vec3.ZERO, new Vec3(10, 100, 10))).onLeave(left::add);
+        Player inside = env.createPlayer(world, new Pos(5, 42, 5));
+        env.createPlayer(world, new Pos(15, 42, 5));
+        env.tick();
+
+        Regions.remove("arena");
+        assertThat(left).containsExactly(inside);
+        Regions.remove("arena");
+        inside.teleport(new Pos(15, 42, 5)).join();
+        env.tick();
+
+        assertThat(left).containsExactly(inside);
+    }
+
+    @Test
+    void removingAreaAfterMovementRecordsDepartureStillFiresLeaveOnce(Env env) {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        List<Player> left = new ArrayList<>();
+        Regions.define("arena", world, Cuboid.of(Vec3.ZERO, new Vec3(10, 100, 10))).onLeave(left::add);
+        Regions.define("lobby", world, Cuboid.of(new Vec3(11, 0, 0), new Vec3(20, 100, 10)))
+                .onEnter(p -> Regions.remove("arena"));
+        Player player = env.createPlayer(world, new Pos(5, 42, 5));
+        env.tick();
+
+        // The enter callback removes the old definition after movement commits and before leave callbacks run.
+        player.teleport(new Pos(15, 42, 5)).join();
+        env.tick();
+
+        assertThat(Regions.get("arena")).isNull();
+        assertThat(left).containsExactly(player);
+        env.tick();
+        assertThat(left).containsExactly(player);
+    }
+
+    @Test
     void definingAnOverlappingRegionOnlyFiresTheNewEnterCallback(Env env) {
         Stdlib.init(env.process());
         Instance world = env.createFlatInstance();

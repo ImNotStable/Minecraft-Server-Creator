@@ -12,11 +12,11 @@ import net.minestom.server.event.player.PlayerDisconnectEvent;
 import net.minestom.server.event.player.PlayerSpawnEvent;
 import net.minestom.server.instance.Instance;
 
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -43,7 +43,7 @@ public final class Regions {
     private static final AtomicLong DEFINITIONS = new AtomicLong();
     private static Scheduler.Task poll;
 
-    private record Presence(Instance instance, Point point, Set<String> areas, long definitions) {}
+    private record Presence(Instance instance, Point point, Map<String, Area> areas, long definitions) {}
 
     private Regions() {}
 
@@ -127,8 +127,31 @@ public final class Regions {
         return a;
     }
 
+    /** Players inside get onLeave. */
     public static void remove(String name) {
-        AREAS.remove(name);
+        Area area = AREAS.remove(name);
+        if (area == null) {
+            return;
+        }
+        DEFINITIONS.incrementAndGet();
+        List<UUID> leaving = new ArrayList<>();
+        for (UUID id : INSIDE.keySet()) {
+            INSIDE.computeIfPresent(id, (key, current) -> {
+                if (!current.areas().containsKey(name)) {
+                    return current;
+                }
+                Map<String, Area> remaining = new HashMap<>(current.areas());
+                remaining.remove(name);
+                leaving.add(key);
+                return new Presence(current.instance(), current.point(), remaining, current.definitions());
+            });
+        }
+        for (UUID id : leaving) {
+            Player player = Stdlib.process().connection().getOnlinePlayerByUuid(id);
+            if (player != null) {
+                area.leave.forEach(action -> action.accept(player));
+            }
+        }
     }
 
     public static Area get(String name) {
@@ -150,18 +173,19 @@ public final class Regions {
                     && previous.definitions() == definitions && to.sameBlock(previous.point()))) {
                 return;
             }
-            Set<String> now = new HashSet<>();
-            AREAS.values().stream().filter(a -> a.contains(instance, to)).forEach(a -> now.add(a.name));
+            Map<String, Area> now = new HashMap<>();
+            AREAS.values().stream().filter(a -> a.contains(instance, to)).forEach(a -> now.put(a.name, a));
             Presence next = new Presence(instance, to, now, definitions);
             if (INSIDE.compute(id, (key, current) ->
                     current == previous && DEFINITIONS.get() == definitions ? next : current) != next) {
                 continue;
             }
             // Only the thread that recorded the transition runs its callbacks.
-            Set<String> before = previous == null ? Set.of() : previous.areas();
-            now.stream().filter(n -> !before.contains(n)).map(AREAS::get).filter(Objects::nonNull)
+            Map<String, Area> before = previous == null ? Map.of() : previous.areas();
+            now.keySet().stream().filter(n -> !before.containsKey(n)).map(AREAS::get).filter(Objects::nonNull)
                     .forEach(a -> a.enter.forEach(c -> c.accept(p)));
-            before.stream().filter(n -> !now.contains(n)).map(AREAS::get).filter(Objects::nonNull)
+            // A removed definition can still owe a callback for a transition we recorded.
+            before.values().stream().filter(a -> !now.containsKey(a.name))
                     .forEach(a -> a.leave.forEach(c -> c.accept(p)));
             return;
         }

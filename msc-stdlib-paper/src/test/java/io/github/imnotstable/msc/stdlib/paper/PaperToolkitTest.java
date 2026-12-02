@@ -21,6 +21,7 @@ import org.bukkit.block.data.Directional;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Player;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDispenseEvent;
@@ -217,6 +218,30 @@ class PaperToolkitTest {
                 Material.WATER_BUCKET, new ItemStack(Material.WATER_BUCKET), org.bukkit.inventory.EquipmentSlot.HAND);
         server.getPluginManager().callEvent(bypass);
         assertThat(bypass.isCancelled()).isFalse();
+    }
+
+    @Test
+    void removingAreaFiresOnLeaveOnceForPlayersInside() {
+        World world = server.addSimpleWorld("world");
+        PlayerMock inside = server.addPlayer();
+        PlayerMock outside = server.addPlayer();
+        List<Player> left = new ArrayList<>();
+        String name = "arena";
+        var bounds = Cuboid.of(Vec3.ZERO, new Vec3(10, 100, 10));
+        Regions.define(name, world.getName(), bounds).onLeave(left::add);
+        Location insideLocation = new Location(world, 5, 42, 5);
+        Regions.update(inside, insideLocation);
+        Regions.update(outside, new Location(world, 15, 42, 5));
+
+        Regions.remove(name);
+        assertThat(left).containsExactly(inside);
+        Regions.remove(name);
+        List<Player> entered = new ArrayList<>();
+        Regions.define(name, world.getName(), bounds).onEnter(entered::add);
+        Regions.update(inside, insideLocation);
+
+        assertThat(left).containsExactly(inside);
+        assertThat(entered).containsExactly(inside);
     }
 
     @Test

@@ -2,6 +2,7 @@ package io.github.imnotstable.msc.stdlib.paper;
 
 import io.github.imnotstable.msc.stdlib.ui.Feedback;
 import io.github.imnotstable.msc.stdlib.geom.Region;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Tag;
@@ -41,6 +42,7 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -162,8 +164,24 @@ public final class Regions {
         return a;
     }
 
+    /** Players inside get onLeave. */
     public static void remove(String name) {
-        AREAS.remove(name);
+        Area area = AREAS.remove(name);
+        if (area == null) {
+            return;
+        }
+        List<UUID> leaving = new ArrayList<>();
+        INSIDE.forEach((id, areas) -> {
+            if (areas.remove(name)) {
+                leaving.add(id);
+            }
+        });
+        for (UUID id : leaving) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null) {
+                area.leave.forEach(action -> action.accept(player));
+            }
+        }
     }
 
     public static Area get(String name) {
@@ -187,10 +205,14 @@ public final class Regions {
                 now.add(a.name);
             }
         }
-        Set<String> before = INSIDE.getOrDefault(p.getUniqueId(), Set.of());
+        Set<String> before = INSIDE.put(p.getUniqueId(), new HashSet<>(now));
+        if (before == null) {
+            before = Set.of();
+        }
         for (String n : now) {
-            if (!before.contains(n)) {
-                AREAS.get(n).enter.forEach(c -> c.accept(p));
+            Area a = AREAS.get(n);
+            if (a != null && !before.contains(n)) {
+                a.enter.forEach(c -> c.accept(p));
             }
         }
         for (String n : before) {
@@ -199,7 +221,6 @@ public final class Regions {
                 a.leave.forEach(c -> c.accept(p));
             }
         }
-        INSIDE.put(p.getUniqueId(), now);
     }
 
     private static synchronized void listen() {

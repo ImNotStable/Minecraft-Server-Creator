@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,11 +59,56 @@ class RegionsTickTest {
         }
     }
 
+    @Test
+    void removingAreaFiresOnLeaveOnceForPlayersInside() throws Exception {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        Stdlib.init();
+
+        var server = allocate(DedicatedServer.class);
+        var players = allocate(DedicatedPlayerList.class);
+        var level = allocate(ServerLevel.class);
+        var inside = allocate(ServerPlayer.class);
+        var outside = allocate(ServerPlayer.class);
+        inside.setUUID(UUID.randomUUID());
+        outside.setUUID(UUID.randomUUID());
+        setField(Level.class, level, "dimension", Level.OVERWORLD);
+        setField(Entity.class, inside, "level", level);
+        setField(Entity.class, outside, "level", level);
+        setField(PlayerList.class, players, "playersByUUID",
+                Map.of(inside.getUUID(), inside, outside.getUUID(), outside));
+        setField(PlayerList.class, players, "players", List.of(inside, outside));
+        server.setPlayerList(players);
+
+        String name = "remove-arena";
+        List<ServerPlayer> left = new ArrayList<>();
+        Regions.define(name, Level.OVERWORLD, Cuboid.of(Vec3.ZERO, new Vec3(10, 100, 10))).onLeave(left::add);
+        try {
+            setPosition(outside, new Vec3(15, 42, 5));
+            tick(server, inside, new Vec3(5, 42, 5));
+
+            Regions.remove(name);
+            assertThat(left).singleElement().isSameAs(inside);
+            Regions.remove(name);
+            tick(server, inside, new Vec3(15, 42, 5));
+
+            assertThat(left).singleElement().isSameAs(inside);
+        } finally {
+            Regions.left(inside.getUUID());
+            Regions.left(outside.getUUID());
+            Regions.remove(name);
+        }
+    }
+
     private static void tick(DedicatedServer server, ServerPlayer player, Vec3 position) throws ReflectiveOperationException {
+        setPosition(player, position);
+        ServerTickEvents.END_SERVER_TICK.invoker().onEndTick(server);
+    }
+
+    private static void setPosition(ServerPlayer player, Vec3 position) throws ReflectiveOperationException {
         var at = Locations.minecraft(position);
         setField(Entity.class, player, "position", at);
         setField(Entity.class, player, "blockPosition", BlockPos.containing(at));
-        ServerTickEvents.END_SERVER_TICK.invoker().onEndTick(server);
     }
 
     private static <T> T allocate(Class<T> type) throws ReflectiveOperationException {

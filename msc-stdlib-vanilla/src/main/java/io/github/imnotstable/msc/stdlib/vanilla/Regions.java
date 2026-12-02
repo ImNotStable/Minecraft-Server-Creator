@@ -19,6 +19,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -133,9 +134,29 @@ public final class Regions {
         return a;
     }
 
+    /** Players inside get onLeave. */
     public static void remove(String name) {
-        AREAS.remove(name);
+        Area area = AREAS.remove(name);
         LAST_POSITIONS.clear();
+        if (area == null) {
+            return;
+        }
+        List<UUID> leaving = new ArrayList<>();
+        INSIDE.forEach((id, areas) -> {
+            if (areas.remove(name)) {
+                leaving.add(id);
+            }
+        });
+        MinecraftServer currentServer = server;
+        if (currentServer == null) {
+            return;
+        }
+        for (UUID id : leaving) {
+            ServerPlayer player = currentServer.getPlayerList().getPlayer(id);
+            if (player != null) {
+                area.leave.forEach(action -> action.accept(player));
+            }
+        }
     }
 
     public static Area get(String name) {
@@ -226,8 +247,9 @@ public final class Regions {
         Set<String> now = new HashSet<>();
         AREAS.values().stream().filter(a -> a.contains(dim, at)).forEach(a -> now.add(a.name));
         Set<String> before = INSIDE.getOrDefault(id, Set.of());
-        INSIDE.put(id, now);
-        now.stream().filter(n -> !before.contains(n)).forEach(n -> AREAS.get(n).enter.forEach(c -> c.accept(player)));
+        INSIDE.put(id, new HashSet<>(now));
+        now.stream().filter(n -> !before.contains(n)).map(AREAS::get).filter(java.util.Objects::nonNull)
+                .forEach(a -> a.enter.forEach(c -> c.accept(player)));
         before.stream().filter(n -> !now.contains(n)).map(AREAS::get).filter(java.util.Objects::nonNull)
                 .forEach(a -> a.leave.forEach(c -> c.accept(player)));
     }
