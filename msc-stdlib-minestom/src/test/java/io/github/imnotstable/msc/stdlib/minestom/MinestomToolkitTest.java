@@ -129,6 +129,78 @@ class MinestomToolkitTest {
     }
 
     @Test
+    void definingAnOverlappingRegionOnlyFiresTheNewEnterCallback(Env env) {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        Cuboid bounds = Cuboid.of(Vec3.ZERO, new Vec3(10, 100, 10));
+        List<Player> spawnEntered = new ArrayList<>();
+        Regions.define("spawn", world, bounds).onEnter(spawnEntered::add);
+        Pos position = new Pos(5, 42, 5);
+        Player player = env.createPlayer(world, position);
+        env.tick();
+        assertThat(spawnEntered).containsExactly(player);
+
+        List<Player> arenaEntered = new ArrayList<>();
+        Regions.define("arena", world, bounds).onEnter(arenaEntered::add);
+        assertThat(arenaEntered).isEmpty();
+        env.tick();
+        assertThat(player.getPosition()).isEqualTo(position);
+        assertThat(spawnEntered).containsExactly(player);
+        assertThat(arenaEntered).containsExactly(player);
+    }
+
+    @Test
+    void leavingAnAreaAfterDefiningAnotherFiresLeaveOnce(Env env) {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        Cuboid bounds = Cuboid.of(Vec3.ZERO, new Vec3(10, 100, 10));
+        List<Player> left = new ArrayList<>();
+        Regions.define("arena", world, bounds).onLeave(left::add);
+        Player player = env.createPlayer(world, new Pos(5, 42, 5));
+        env.tick();
+
+        Regions.define("spawn", world, bounds);
+        player.teleport(new Pos(15, 42, 5)).join();
+        env.tick();
+        assertThat(left).containsExactly(player);
+        env.tick();
+        assertThat(left).containsExactly(player);
+    }
+
+    @Test
+    void redefiningAnAreaDuringTheFirstScanRechecksThePlayer(Env env) {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        Pos position = new Pos(5, 42, 5);
+        Player player = env.createPlayer(world, position);
+        Cuboid bounds = Cuboid.of(Vec3.ZERO, new Vec3(10, 100, 10));
+        List<Player> entered = new ArrayList<>();
+        Regions.define("arena", world, new Region() {
+            @Override
+            public boolean contains(Vec3 point) {
+                // Replace the area after the update picked up the old definition.
+                Regions.define("arena", world, bounds).onEnter(entered::add);
+                return false;
+            }
+
+            @Override
+            public Vec3 center() {
+                return bounds.center();
+            }
+
+            @Override
+            public Vec3 randomPoint(RandomGenerator random) {
+                return bounds.randomPoint(random);
+            }
+        });
+
+        env.process().eventHandler().call(new PlayerSpawnEvent(player, world, false));
+        env.tick();
+        assertThat(player.getPosition()).isEqualTo(position);
+        assertThat(entered).containsExactly(player);
+    }
+
+    @Test
     void cancelledMoveDoesNotEnterOrLeave(Env env) {
         Stdlib.init(env.process());
         Instance world = env.createFlatInstance();

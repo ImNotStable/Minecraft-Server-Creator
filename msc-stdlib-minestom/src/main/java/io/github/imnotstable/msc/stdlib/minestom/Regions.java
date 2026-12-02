@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
@@ -39,9 +40,10 @@ import java.util.function.Consumer;
 public final class Regions {
     private static final Map<String, Area> AREAS = new ConcurrentHashMap<>();
     private static final Map<UUID, Presence> INSIDE = new ConcurrentHashMap<>();
+    private static final AtomicLong DEFINITIONS = new AtomicLong();
     private static Scheduler.Task poll;
 
-    private record Presence(Instance instance, Point point, Set<String> areas) {}
+    private record Presence(Instance instance, Point point, Set<String> areas, long definitions) {}
 
     private Regions() {}
 
@@ -120,6 +122,8 @@ public final class Regions {
         listen();
         Area a = new Area(name, instance, region);
         AREAS.put(name, a);
+        // Recheck stationary players while keeping their previous area memberships.
+        DEFINITIONS.incrementAndGet();
         return a;
     }
 
@@ -139,15 +143,18 @@ public final class Regions {
         UUID id = p.getUuid();
         while (true) {
             Presence previous = INSIDE.get(id);
+            long definitions = DEFINITIONS.get();
             Instance instance = p.getInstance();
             Point to = p.getPosition();
-            if (instance == null || (previous != null && previous.instance() == instance && to.sameBlock(previous.point()))) {
+            if (instance == null || (previous != null && previous.instance() == instance
+                    && previous.definitions() == definitions && to.sameBlock(previous.point()))) {
                 return;
             }
             Set<String> now = new HashSet<>();
             AREAS.values().stream().filter(a -> a.contains(instance, to)).forEach(a -> now.add(a.name));
-            Presence next = new Presence(instance, to, now);
-            if (INSIDE.compute(id, (key, current) -> current == previous ? next : current) != next) {
+            Presence next = new Presence(instance, to, now, definitions);
+            if (INSIDE.compute(id, (key, current) ->
+                    current == previous && DEFINITIONS.get() == definitions ? next : current) != next) {
                 continue;
             }
             // Only the thread that recorded the transition runs its callbacks.

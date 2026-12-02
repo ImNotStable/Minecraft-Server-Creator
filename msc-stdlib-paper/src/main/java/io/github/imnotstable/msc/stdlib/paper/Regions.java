@@ -118,8 +118,8 @@ public final class Regions {
         }
 
         /**
-         * Runs when the player enters. Platform: fires within one tick of the block change, also on teleport.
-         * Ignores moves another plugin cancelled.
+         * Runs when the player enters. Platform: fires within one tick of the block change, also on teleport,
+         * and ignores moves another plugin cancelled.
          */
         public Area onEnter(Consumer<Player> action) {
             enter.add(action);
@@ -127,8 +127,8 @@ public final class Regions {
         }
 
         /**
-         * Runs when the player leaves. Platform: fires within one tick of the block change, also on teleport.
-         * Ignores moves another plugin cancelled.
+         * Runs when the player leaves. Platform: fires within one tick of the block change, also on teleport,
+         * and ignores moves another plugin cancelled.
          */
         public Area onLeave(Consumer<Player> action) {
             leave.add(action);
