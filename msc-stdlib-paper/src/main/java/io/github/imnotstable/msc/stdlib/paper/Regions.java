@@ -6,7 +6,10 @@ import org.bukkit.Location;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Directional;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemFrame;
+import org.bukkit.entity.Painting;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
@@ -28,6 +31,10 @@ import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.hanging.HangingBreakByEntityEvent;
+import org.bukkit.event.hanging.HangingBreakEvent;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -53,8 +60,8 @@ import java.util.function.Consumer;
  * Regions.at(player.getLocation())   // regions a location is in
  * }</pre>
  * Players with {@code <regions bypass permission>} ({@link Area#bypass}) ignore the build rule. {@code noBuild} stops
- * break, place and buckets; fire spread, pistons, explosions and dispensers are not stopped: turn them off with game rules or your
- * own listener.
+ * breaking and placing blocks, using buckets, and damaging or editing item frames, paintings and armor stands.
+ * It also protects against fire, pistons, explosions and dispensers.
  */
 public final class Regions {
     private static final Map<String, Area> AREAS = new ConcurrentHashMap<>();
@@ -82,8 +89,8 @@ public final class Regions {
         }
 
         /**
-         * Stops block break and place in the area. Platform: also buckets, fire, pistons, explosions and
-         * dispensers; item frames and armour stands are not stopped.
+         * Stops block break and place in the area.
+         * Platform: also buckets, fire, pistons, explosions, dispensers, item frames, paintings and armour stands.
          */
         public Area noBuild() {
             this.noBuild = true;
@@ -312,6 +319,46 @@ public final class Regions {
             }
 
             @EventHandler(ignoreCancelled = true)
+            public void breakHanging(HangingBreakEvent e) {
+                if (!(e.getEntity() instanceof ItemFrame || e.getEntity() instanceof Painting)) {
+                    return;
+                }
+                Player player = e instanceof HangingBreakByEntityEvent byEntity ? attackingPlayer(byEntity.getRemover()) : null;
+                if (decorationProtected(e.getEntity(), player)) {
+                    e.setCancelled(true);
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void interactWithFrame(PlayerInteractEntityEvent e) {
+                if (e.getRightClicked() instanceof ItemFrame frame && decorationProtected(frame, e.getPlayer())) {
+                    e.setCancelled(true);
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void damageDecoration(EntityDamageByEntityEvent e) {
+                if (!(e.getEntity() instanceof ItemFrame || e.getEntity() instanceof ArmorStand)) {
+                    return;
+                }
+                Player player = attackingPlayer(e.getDamager());
+                if (player != null && decorationProtected(e.getEntity(), player)) {
+                    e.setCancelled(true);
+                }
+            }
+
+            @EventHandler(ignoreCancelled = true)
+            public void manipulateArmorStand(PlayerArmorStandManipulateEvent e) {
+                if (decorationProtected(e.getRightClicked(), e.getPlayer())) {
+                    e.setCancelled(true);
+                }
+            }
+
+            private boolean decorationProtected(Entity entity, Player player) {
+                return denied(entity.getLocation(), a -> a.noBuild && (player == null || !bypasses(player, a)));
+            }
+
+            @EventHandler(ignoreCancelled = true)
             public void pvp(EntityDamageByEntityEvent e) {
                 if (e.getEntity() instanceof Player victim && byPlayer(e.getDamager())
                         && denied(victim.getLocation(), a -> a.noPvp)) {
@@ -325,6 +372,12 @@ public final class Regions {
                         && denied(p.getLocation(), a -> a.noDamage)) {
                     e.setCancelled(true);
                 }
+                if (e.getEntity() instanceof ArmorStand stand && !(e instanceof EntityDamageByEntityEvent)
+                        && (e.getCause() == EntityDamageEvent.DamageCause.BLOCK_EXPLOSION
+                                || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_EXPLOSION)
+                        && decorationProtected(stand, null)) {
+                    e.setCancelled(true);
+                }
             }
         }, plugin);
     }
@@ -336,7 +389,14 @@ public final class Regions {
 
     /** A player, or a projectile a player shot. */
     static boolean byPlayer(Entity damager) {
-        return damager instanceof Player || damager instanceof Projectile pr && pr.getShooter() instanceof Player;
+        return attackingPlayer(damager) != null;
+    }
+
+    private static Player attackingPlayer(Entity damager) {
+        if (damager instanceof Player player) {
+            return player;
+        }
+        return damager instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter ? shooter : null;
     }
 
     /** Void and {@code /kill} go through {@code noDamage}, as vanilla's bypass-invulnerability damage does. */

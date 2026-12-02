@@ -9,6 +9,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
@@ -29,8 +32,9 @@ import java.util.function.Predicate;
 /**
  * Named areas of a dimension with rules and enter/leave actions: spawn protection, arenas, safe zones. Positions are
  * checked every tick; {@code Stdlib.init()} routes block breaks, placements, attacks and damage here. Players with the
- * {@link Area#bypass} permission ignore the build rule. {@code noBuild} stops break, place and buckets; fire spread,
- * pistons, explosions and dispensers are not stopped: turn them off with game rules or your own listener. {@code noPvp} also stops a
+ * {@link Area#bypass} permission ignore the build rule. {@code noBuild} stops breaking and placing blocks, using buckets,
+ * and attacking or interacting with item frames, paintings and armor stands. Fire spread, pistons, explosions and
+ * dispensers are not stopped: turn them off with game rules or your own listener. {@code noPvp} also stops a
  * player's projectiles, through the damage hooks ({@link #canBeDamaged}).
  *
  * <pre>{@code
@@ -65,7 +69,7 @@ public final class Regions {
             this.region = region;
         }
 
-        /** Stops block break and place in the area. Platform: also buckets; fire spread, pistons, explosions and dispensers are not stopped. */
+        /** Stops block break and place in the area. Platform: also buckets, item frames, paintings and armour stands; fire, pistons, explosions and dispensers are not stopped. */
         public Area noBuild() {
             this.noBuild = true;
             return this;
@@ -154,7 +158,22 @@ public final class Regions {
 
     /** Like {@link #canBuild(ResourceKey, BlockPos)} for a player, who may hold an area's {@link Area#bypass} permission. */
     public static boolean canBuild(Player player, BlockPos pos) {
-        return !denied(player.level().dimension(), Locations.vec(pos),
+        return canBuild(player, player.level().dimension(), Locations.vec(pos));
+    }
+
+    /** Whether the loader should allow a player to attack or interact with this entity. */
+    public static boolean canModifyDecoration(Player player, Entity target) {
+        return canModifyDecoration(player, target.level().dimension(), target.getType(), Locations.vec(target.position()));
+    }
+
+    static boolean canModifyDecoration(Player player, ResourceKey<Level> dim, EntityType<?> type, Vec3 position) {
+        return (type != EntityTypes.ITEM_FRAME && type != EntityTypes.GLOW_ITEM_FRAME
+                && type != EntityTypes.PAINTING && type != EntityTypes.ARMOR_STAND)
+                || canBuild(player, dim, position);
+    }
+
+    private static boolean canBuild(Player player, ResourceKey<Level> dim, Vec3 position) {
+        return !denied(dim, position,
                 a -> a.noBuild && !(player instanceof ServerPlayer sp && !a.bypass.isEmpty() && Cmd.permitted(sp, a.bypass)));
     }
 

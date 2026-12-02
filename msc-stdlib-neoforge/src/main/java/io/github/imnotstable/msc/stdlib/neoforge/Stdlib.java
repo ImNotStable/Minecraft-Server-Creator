@@ -60,15 +60,20 @@ public final class Stdlib {
             }
         });
         bus.addListener(net.neoforged.neoforge.event.RegisterCommandsEvent.class, e -> Hooks.commands(e.getDispatcher()));
+        // In 26.3 this event covers right-clicks on both item frames and armour stands.
         bus.addListener(PlayerInteractEvent.EntityInteract.class, e -> {
-            if (e.getHand() == InteractionHand.MAIN_HAND && e.getEntity() instanceof ServerPlayer p
+            if (!Regions.canModifyDecoration(e.getEntity(), e.getTarget())) {
+                e.setCanceled(true);
+                e.setCancellationResult(InteractionResult.FAIL);
+            } else if (e.getHand() == InteractionHand.MAIN_HAND && e.getEntity() instanceof ServerPlayer p
                     && Hooks.interact(p, e.getTarget())) {
                 e.setCanceled(true);
                 e.setCancellationResult(InteractionResult.SUCCESS);
             }
         });
         bus.addListener(AttackEntityEvent.class, e -> {
-            if (e.getTarget() instanceof ServerPlayer victim && !Regions.canAttack(victim)) {
+            if (!Regions.canModifyDecoration(e.getEntity(), e.getTarget())
+                    || e.getTarget() instanceof ServerPlayer victim && !Regions.canAttack(victim)) {
                 e.setCanceled(true);
                 return;
             }

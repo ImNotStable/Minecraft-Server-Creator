@@ -4,6 +4,8 @@ import io.github.imnotstable.msc.stdlib.geom.Cuboid;
 import io.github.imnotstable.msc.stdlib.geom.Region;
 import io.github.imnotstable.msc.stdlib.geom.Vec3;
 import io.github.imnotstable.msc.stdlib.text.Messages;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponentInitializers;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -11,6 +13,9 @@ import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -19,6 +24,8 @@ import net.minecraft.world.scores.TeamColor;
 import java.util.UUID;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.level.Level;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -99,6 +106,49 @@ class FabricToolkitTest {
     }
 
     @Test
+    void decorationAttackAndInteractionUseTheTargetsPosition() {
+        Regions.define("framespawn", Level.OVERWORLD, Cuboid.of(new Vec3(3000, 0, 3000), new Vec3(3010, 100, 3010))).noBuild();
+        try {
+            for (var type : java.util.List.of(EntityTypes.ITEM_FRAME, EntityTypes.GLOW_ITEM_FRAME,
+                    EntityTypes.PAINTING, EntityTypes.ARMOR_STAND)) {
+                assertThat(Regions.canModifyDecoration(null, Level.OVERWORLD, type, new Vec3(3005, 5, 3005))).isFalse();
+                assertThat(Regions.canModifyDecoration(null, Level.OVERWORLD, type, new Vec3(3050, 5, 3050))).isTrue();
+            }
+        } finally {
+            Regions.remove("framespawn");
+        }
+    }
+
+    @Test
+    void registeredDecorationCallbacksUseTheFramesPosition() throws ReflectiveOperationException {
+        Stdlib.init();
+        // The callbacks only read the frame's type, dimension and position.
+        var level = allocate(ServerLevel.class);
+        setField(Level.class, level, "dimension", Level.OVERWORLD);
+        var frame = allocate(ItemFrame.class);
+        setField(Entity.class, frame, "type", EntityTypes.ITEM_FRAME);
+        setField(Entity.class, frame, "level", level);
+
+        Regions.define("callbackspawn", Level.OVERWORLD, Cuboid.of(new Vec3(4000, 0, 4000), new Vec3(4010, 100, 4010)))
+                .noBuild();
+        try {
+            setField(Entity.class, frame, "position", Locations.minecraft(new Vec3(4005, 5, 4005)));
+            assertThat(UseEntityCallback.EVENT.invoker().interact(null, level, InteractionHand.MAIN_HAND, frame, null))
+                    .isEqualTo(InteractionResult.FAIL);
+            assertThat(AttackEntityCallback.EVENT.invoker().interact(null, level, InteractionHand.MAIN_HAND, frame, null))
+                    .isEqualTo(InteractionResult.FAIL);
+
+            setField(Entity.class, frame, "position", Locations.minecraft(new Vec3(4050, 5, 4050)));
+            assertThat(UseEntityCallback.EVENT.invoker().interact(null, level, InteractionHand.MAIN_HAND, frame, null))
+                    .isEqualTo(InteractionResult.PASS);
+            assertThat(AttackEntityCallback.EVENT.invoker().interact(null, level, InteractionHand.MAIN_HAND, frame, null))
+                    .isEqualTo(InteractionResult.PASS);
+        } finally {
+            Regions.remove("callbackspawn");
+        }
+    }
+
+    @Test
     void freeSlotsCountsStorageOnly() {
         SimpleContainer inv = new SimpleContainer(41);
         assertThat(Players.freeSlots(inv)).isEqualTo(36);
@@ -110,11 +160,7 @@ class FabricToolkitTest {
 
     @Test
     void hologramSettersReadBack() throws Exception {
-        var unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
-        unsafe.setAccessible(true);
-        // Reflection keeps javac's -Werror quiet about Unsafe; a text display needs a Level, which a unit test has none of.
-        var display = (Display.TextDisplay) unsafe.getType().getMethod("allocateInstance", Class.class)
-                .invoke(unsafe.get(null), Display.TextDisplay.class);
+        var display = allocate(Display.TextDisplay.class);
         var builder = new SynchedEntityData.Builder(display);
         // What Entity's constructor defines before the subclass does.
         var base = SynchedEntityData.Builder.class.getMethod("define", EntityDataAccessor.class, Object.class);
@@ -163,6 +209,19 @@ class FabricToolkitTest {
         removed.setAccessible(true);
         removed.set(display, Entity.RemovalReason.DISCARDED);
         assertThat(h.valid()).isFalse();
+    }
+
+    private static <T> T allocate(Class<T> type) throws ReflectiveOperationException {
+        // Allocate entities without a running server and without a compile-time reference to Unsafe.
+        var unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+        unsafe.setAccessible(true);
+        return type.cast(unsafe.getType().getMethod("allocateInstance", Class.class).invoke(unsafe.get(null), type));
+    }
+
+    private static void setField(Class<?> owner, Object target, String name, Object value) throws ReflectiveOperationException {
+        var field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(target, value);
     }
 
     private static Object read(Display d, Class<?> owner, String getter) throws Exception {

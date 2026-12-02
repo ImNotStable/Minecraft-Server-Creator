@@ -34,6 +34,7 @@ import java.util.function.Consumer;
  * {@link EntityDamageEvent}s a player or a player's projectile causes; a game that deals damage itself without that
  * event asks {@link #pvpAllowed}. Minestom has no bucket logic of its own, so {@code noBuild} covers what the server
  * does: break and place. Fire spread, pistons and explosions are not stopped: turn them off or add your own listener.
+ * Minestom has no built-in item frame, painting or armor stand interactions.
  */
 public final class Regions {
     private static final Map<String, Area> AREAS = new ConcurrentHashMap<>();

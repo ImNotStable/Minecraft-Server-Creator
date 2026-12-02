@@ -44,7 +44,8 @@ public final class Stdlib {
         UseItemCallback.EVENT.register((player, level, hand) ->
                 Regions.canUseBucket(player, player.getItemInHand(hand)) ? InteractionResult.PASS : InteractionResult.FAIL);
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-            if (entity instanceof ServerPlayer victim && !Regions.canAttack(victim)) {
+            if (!Regions.canModifyDecoration(player, entity)
+                    || entity instanceof ServerPlayer victim && !Regions.canAttack(victim)) {
                 return InteractionResult.FAIL;
             }
             if (player instanceof ServerPlayer sp) {
@@ -60,9 +61,13 @@ public final class Stdlib {
                         && !Regions.canBuild(player, hit.getBlockPos().relative(hit.getDirection()))
                         ? InteractionResult.FAIL : InteractionResult.PASS);
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> Hooks.commands(dispatcher));
-        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> hand == InteractionHand.MAIN_HAND
-                && player instanceof ServerPlayer sp && Hooks.interact(sp, entity) ? InteractionResult.SUCCESS
-                : InteractionResult.PASS);
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (!Regions.canModifyDecoration(player, entity)) {
+                return InteractionResult.FAIL;
+            }
+            return hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer sp && Hooks.interact(sp, entity)
+                    ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        });
         ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) ->
                 !Prompt.answer(sender.getUUID(), message.signedContent()));
     }

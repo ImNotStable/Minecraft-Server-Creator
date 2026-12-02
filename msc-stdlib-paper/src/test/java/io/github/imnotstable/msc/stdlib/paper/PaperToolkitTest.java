@@ -18,12 +18,18 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Directional;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.hanging.HangingBreakByEntityEvent;
+import org.bukkit.event.hanging.HangingBreakEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -37,12 +43,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.ItemFrameMock;
+import org.mockbukkit.mockbukkit.entity.LeashHitchMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -205,6 +214,74 @@ class PaperToolkitTest {
                 Material.WATER_BUCKET, new ItemStack(Material.WATER_BUCKET), org.bukkit.inventory.EquipmentSlot.HAND);
         server.getPluginManager().callEvent(bypass);
         assertThat(bypass.isCancelled()).isFalse();
+    }
+
+    @Test
+    void noBuildStopsPlayerBreakingFrameInsideUnlessPlayerBypasses() {
+        World world = server.addSimpleWorld("world");
+        PlayerMock player = server.addPlayer();
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(10, 100, 10))).noBuild().bypass("spawn.build");
+        var frame = new ItemFrameMock(server, UUID.randomUUID());
+        var damage = DamageSource.builder(DamageType.PLAYER_ATTACK).withCausingEntity(player).build();
+
+        frame.setLocation(new Location(world, 3, 64, 3));
+        var inside = new HangingBreakByEntityEvent(frame, player, damage);
+        server.getPluginManager().callEvent(inside);
+        assertThat(inside.isCancelled()).isTrue();
+
+        frame.setLocation(new Location(world, 50, 64, 50));
+        var outside = new HangingBreakByEntityEvent(frame, player, damage);
+        server.getPluginManager().callEvent(outside);
+        assertThat(outside.isCancelled()).isFalse();
+
+        frame.setLocation(new Location(world, 3, 64, 3));
+        player.addAttachment(plugin, "spawn.build", true);
+        var bypass = new HangingBreakByEntityEvent(frame, player, damage);
+        server.getPluginManager().callEvent(bypass);
+        assertThat(bypass.isCancelled()).isFalse();
+    }
+
+    @Test
+    void noBuildStopsExplosionBreakingFrame() {
+        World world = server.addSimpleWorld("world");
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(10, 100, 10))).noBuild();
+        var frame = new ItemFrameMock(server, UUID.randomUUID());
+        frame.setLocation(new Location(world, 3, 64, 3));
+        var explosion = new HangingBreakEvent(frame, HangingBreakEvent.RemoveCause.EXPLOSION);
+
+        server.getPluginManager().callEvent(explosion);
+
+        assertThat(explosion.isCancelled()).isTrue();
+    }
+
+    @Test
+    void noBuildAllowsBreakingLeashHitchInside() {
+        World world = server.addSimpleWorld("world");
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(10, 100, 10))).noBuild();
+        var hitch = new LeashHitchMock(server, UUID.randomUUID());
+        hitch.setLocation(new Location(world, 3, 64, 3));
+        var event = new HangingBreakEvent(hitch, HangingBreakEvent.RemoveCause.PHYSICS);
+
+        server.getPluginManager().callEvent(event);
+
+        assertThat(event.isCancelled()).isFalse();
+    }
+
+    @Test
+    @SuppressWarnings("removal") // the only constructors that take a DamageSource
+    void noBuildStopsBlockExplosionDamagingArmourStandInside() {
+        World world = server.addSimpleWorld("world");
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(10, 100, 10))).noBuild();
+        var stand = world.spawn(new Location(world, 3, 64, 3), ArmorStand.class);
+        var source = DamageSource.builder(DamageType.EXPLOSION).build();
+        var inside = new EntityDamageEvent(stand, EntityDamageEvent.DamageCause.BLOCK_EXPLOSION, source, 4);
+        server.getPluginManager().callEvent(inside);
+        assertThat(inside.isCancelled()).isTrue();
+
+        stand.teleport(new Location(world, 50, 64, 50));
+        var outside = new EntityDamageEvent(stand, EntityDamageEvent.DamageCause.BLOCK_EXPLOSION, source, 4);
+        server.getPluginManager().callEvent(outside);
+        assertThat(outside.isCancelled()).isFalse();
     }
 
     @Test

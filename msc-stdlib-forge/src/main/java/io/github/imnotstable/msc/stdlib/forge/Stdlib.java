@@ -3,6 +3,7 @@ package io.github.imnotstable.msc.stdlib.forge;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraftforge.event.ServerChatEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
@@ -50,11 +51,18 @@ public final class Stdlib {
         PlayerInteractEvent.RightClickItem.BUS.addListener((Predicate<PlayerInteractEvent.RightClickItem>) e ->
                 !Regions.canUseBucket(e.getEntity(), e.getItemStack()));
         net.minecraftforge.event.RegisterCommandsEvent.BUS.addListener(e -> Hooks.commands(e.getDispatcher()));
-        PlayerInteractEvent.EntityInteractSpecific.BUS.addListener((Predicate<PlayerInteractEvent.EntityInteractSpecific>) e ->
-                e.getHand() == InteractionHand.MAIN_HAND && e.getEntity() instanceof ServerPlayer p
-                        && Hooks.interact(p, e.getTarget()));
+        // In 26.3 this event covers right-clicks on both item frames and armour stands.
+        PlayerInteractEvent.EntityInteractSpecific.BUS.addListener((Predicate<PlayerInteractEvent.EntityInteractSpecific>) e -> {
+            if (!Regions.canModifyDecoration(e.getEntity(), e.getTarget())) {
+                e.setCancellationResult(InteractionResult.FAIL);
+                return true;
+            }
+            return e.getHand() == InteractionHand.MAIN_HAND && e.getEntity() instanceof ServerPlayer p
+                    && Hooks.interact(p, e.getTarget());
+        });
         AttackEntityEvent.BUS.addListener((Predicate<AttackEntityEvent>) e -> {
-            if (e.getTarget() instanceof ServerPlayer victim && !Regions.canAttack(victim)) {
+            if (!Regions.canModifyDecoration(e.getEntity(), e.getTarget())
+                    || e.getTarget() instanceof ServerPlayer victim && !Regions.canAttack(victim)) {
                 return true;
             }
             if (e.getEntity() instanceof ServerPlayer p) {
