@@ -5,12 +5,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.imnotstable.msc.stdlib.cmd.CommandTree;
 import io.github.imnotstable.msc.stdlib.text.Messages;
 import java.lang.reflect.Proxy;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.CommandSender;
+import net.md_5.bungee.api.Title;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
 import net.md_5.bungee.api.plugin.TabExecutor;
@@ -67,6 +71,48 @@ class BungeeAdapterTest {
         BaseComponent c = BungeeText.mm("<green>Hi <bold><name></bold>", "name", "Alex");
         assertThat(c.toPlainText()).isEqualTo("Hi Alex");
         assertThat(c.toLegacyText()).contains("§a").contains("§l");
+    }
+
+    @Test
+    void titleSendsParsedLinesAndTimingsInTicks() {
+        Map<String, Object> settings = new HashMap<>();
+        Title title = fake(Title.class, (proxy, method, args) -> {
+            settings.put(method.getName(), args[0]);
+            return proxy;
+        });
+        List<Title> sent = new ArrayList<>();
+        ProxiedPlayer player = fake(ProxiedPlayer.class, (proxy, method, args) -> {
+            if (method.getName().equals("sendTitle")) {
+                sent.add((Title) args[0]);
+            }
+            return null;
+        });
+
+        Feedback.title(player, title, "<gold>Arena", "<green><name>", Duration.ofMillis(150),
+                Duration.ofSeconds(3), Duration.ofMillis(700), "name", "Alex");
+
+        assertThat(sent).hasSize(1);
+        assertThat(sent.getFirst()).isSameAs(title);
+        assertThat(settings).containsEntry("fadeIn", 3).containsEntry("stay", 60).containsEntry("fadeOut", 14);
+        assertThat(((BaseComponent) settings.get("title")).toLegacyText()).contains("§6Arena");
+        assertThat(((BaseComponent) settings.get("subTitle")).toLegacyText()).contains("§aAlex");
+    }
+
+    @Test
+    void actionBarSendsParsedTextAboveTheHotbar() {
+        List<Object> sent = new ArrayList<>();
+        ProxiedPlayer player = fake(ProxiedPlayer.class, (proxy, method, args) -> {
+            if (method.getName().equals("sendMessage")) {
+                sent.addAll(List.of(args));
+            }
+            return null;
+        });
+
+        Feedback.actionBar(player, "<green><name>", "name", "Alex");
+
+        assertThat(sent).hasSize(2);
+        assertThat(sent.getFirst()).isEqualTo(ChatMessageType.ACTION_BAR);
+        assertThat(((BaseComponent) sent.get(1)).toLegacyText()).contains("§aAlex");
     }
 
     @Test
