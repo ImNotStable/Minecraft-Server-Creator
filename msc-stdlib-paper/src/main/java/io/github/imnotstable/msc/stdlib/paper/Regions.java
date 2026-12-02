@@ -108,15 +108,18 @@ public final class Regions {
         }
 
         /**
-         * Runs when the player enters; leaving is {@link #onLeave}. Platform: both fire when the player's block changes and on
-         * teleport, and ignore moves another plugin cancelled.
+         * Runs when the player enters. Platform: fires within one tick of the block change, also on teleport.
+         * Ignores moves another plugin cancelled.
          */
         public Area onEnter(Consumer<Player> action) {
             enter.add(action);
             return this;
         }
 
-        /** Runs when the player leaves; see {@link #onEnter} for when it fires on this platform. */
+        /**
+         * Runs when the player leaves. Platform: fires within one tick of the block change, also on teleport.
+         * Ignores moves another plugin cancelled.
+         */
         public Area onLeave(Consumer<Player> action) {
             leave.add(action);
             return this;

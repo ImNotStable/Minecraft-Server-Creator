@@ -28,7 +28,7 @@ import java.util.function.Predicate;
 
 /**
  * Named areas of a dimension with rules and enter/leave actions: spawn protection, arenas, safe zones. Positions are
- * checked every 5 ticks; {@code Stdlib.init()} routes block breaks, placements and attacks and damage here. Players with the
+ * checked every tick; {@code Stdlib.init()} routes block breaks, placements, attacks and damage here. Players with the
  * {@link Area#bypass} permission ignore the build rule. {@code noBuild} stops break, place and buckets; fire spread,
  * pistons, explosions and dispensers are not stopped: turn them off with game rules or your own listener. {@code noPvp} also stops a
  * player's projectiles, through the damage hooks ({@link #canBeDamaged}).
@@ -41,8 +41,10 @@ import java.util.function.Predicate;
 public final class Regions {
     private static final Map<String, Area> AREAS = new ConcurrentHashMap<>();
     private static final Map<UUID, Set<String>> INSIDE = new ConcurrentHashMap<>();
-    private static int ticks;
+    private static final Map<UUID, Position> LAST_POSITIONS = new ConcurrentHashMap<>();
     private static volatile MinecraftServer server;
+
+    private record Position(ResourceKey<Level> dimension, BlockPos block) {}
 
     private Regions() {}
 
@@ -87,15 +89,14 @@ public final class Regions {
         }
 
         /**
-         * Runs when the player enters; leaving is {@link #onLeave}. Platform: both come from a poll every 5 ticks, up to 250 ms late,
-         * and a fast crossing can be missed; cancelled moves still count.
+         * Runs when the player enters. Platform: fires within one tick of the block change, also on teleport.
          */
         public Area onEnter(Consumer<ServerPlayer> action) {
             enter.add(action);
             return this;
         }
 
-        /** Runs when the player leaves; see {@link #onEnter} for when it fires on this platform. */
+        /** Runs when the player leaves. Platform: fires within one tick of the block change, also on teleport. */
         public Area onLeave(Consumer<ServerPlayer> action) {
             leave.add(action);
             return this;
@@ -124,11 +125,13 @@ public final class Regions {
     public static Area define(String name, ResourceKey<Level> dimension, Region region) {
         Area a = new Area(name, dimension, region);
         AREAS.put(name, a);
+        LAST_POSITIONS.clear();
         return a;
     }
 
     public static void remove(String name) {
         AREAS.remove(name);
+        LAST_POSITIONS.clear();
     }
 
     public static Area get(String name) {
@@ -192,28 +195,37 @@ public final class Regions {
         return !denied(dim, p, a -> (a.noDamage && !bypassesInvulnerability) || (a.noPvp && byPlayer));
     }
 
-    static void update(ServerPlayer player, ResourceKey<Level> dim, Vec3 at) {
+    static void checkPosition(ServerPlayer player, ResourceKey<Level> dim, BlockPos block,
+                              net.minecraft.world.phys.Vec3 position) {
+        UUID id = player.getUUID();
+        Position previous = LAST_POSITIONS.get(id);
+        if (previous != null && previous.dimension().equals(dim) && previous.block().equals(block)) {
+            return;
+        }
+        LAST_POSITIONS.put(id, new Position(dim, block));
+        Vec3 at = Locations.vec(position);
         Set<String> now = new HashSet<>();
         AREAS.values().stream().filter(a -> a.contains(dim, at)).forEach(a -> now.add(a.name));
-        Set<String> before = INSIDE.getOrDefault(player.getUUID(), Set.of());
+        Set<String> before = INSIDE.getOrDefault(id, Set.of());
+        INSIDE.put(id, now);
         now.stream().filter(n -> !before.contains(n)).forEach(n -> AREAS.get(n).enter.forEach(c -> c.accept(player)));
         before.stream().filter(n -> !now.contains(n)).map(AREAS::get).filter(java.util.Objects::nonNull)
                 .forEach(a -> a.leave.forEach(c -> c.accept(player)));
-        INSIDE.put(player.getUUID(), now);
     }
 
-    /** Called every server tick by {@code Stdlib}: checks positions every 5. */
+    /** Called every server tick by {@code Stdlib}. */
     static void tick(MinecraftServer server) {
         Regions.server = server;
-        if (AREAS.isEmpty() || ++ticks % 5 != 0) {
+        if (AREAS.isEmpty()) {
             return;
         }
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            update(p, p.level().dimension(), Locations.vec(p.position()));
+            checkPosition(p, p.level().dimension(), p.blockPosition(), p.position());
         }
     }
 
     static void left(UUID player) {
         INSIDE.remove(player);
+        LAST_POSITIONS.remove(player);
     }
 }

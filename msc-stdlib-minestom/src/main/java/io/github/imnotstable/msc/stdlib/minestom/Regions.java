@@ -1,6 +1,7 @@
 package io.github.imnotstable.msc.stdlib.minestom;
 
 import io.github.imnotstable.msc.stdlib.geom.Region;
+import io.github.imnotstable.msc.stdlib.sched.Scheduler;
 import net.minestom.server.coordinate.Point;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.damage.DamageType;
@@ -8,12 +9,13 @@ import net.minestom.server.event.entity.EntityDamageEvent;
 import net.minestom.server.event.player.PlayerBlockBreakEvent;
 import net.minestom.server.event.player.PlayerBlockPlaceEvent;
 import net.minestom.server.event.player.PlayerDisconnectEvent;
-import net.minestom.server.event.player.PlayerMoveEvent;
+import net.minestom.server.event.player.PlayerSpawnEvent;
 import net.minestom.server.instance.Instance;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,8 +37,10 @@ import java.util.function.Consumer;
  */
 public final class Regions {
     private static final Map<String, Area> AREAS = new ConcurrentHashMap<>();
-    private static final Map<UUID, Set<String>> INSIDE = new ConcurrentHashMap<>();
-    private static boolean listening;
+    private static final Map<UUID, Presence> INSIDE = new ConcurrentHashMap<>();
+    private static Scheduler.Task poll;
+
+    private record Presence(Instance instance, Point point, Set<String> areas) {}
 
     private Regions() {}
 
@@ -80,15 +84,14 @@ public final class Regions {
         }
 
         /**
-         * Runs when the player enters; leaving is {@link #onLeave}. Platform: both fire when the player's block changes, not on a
-         * teleport (the next move notices), and cancelled moves still count.
+         * Runs when the player enters. Platform: fires within one tick of the block change, also on teleport.
          */
         public Area onEnter(Consumer<Player> action) {
             enter.add(action);
             return this;
         }
 
-        /** Runs when the player leaves; see {@link #onEnter} for when it fires on this platform. */
+        /** Runs when the player leaves. Platform: fires within one tick of the block change, also on teleport. */
         public Area onLeave(Consumer<Player> action) {
             leave.add(action);
             return this;
@@ -131,14 +134,29 @@ public final class Regions {
         return AREAS.values().stream().filter(a -> a.contains(instance, p)).toList();
     }
 
-    static void update(Player p, Instance instance, Point to) {
-        Set<String> now = new HashSet<>();
-        AREAS.values().stream().filter(a -> a.contains(instance, to)).forEach(a -> now.add(a.name));
-        Set<String> before = INSIDE.getOrDefault(p.getUuid(), Set.of());
-        now.stream().filter(n -> !before.contains(n)).forEach(n -> AREAS.get(n).enter.forEach(c -> c.accept(p)));
-        before.stream().filter(n -> !now.contains(n)).map(AREAS::get).filter(java.util.Objects::nonNull)
-                .forEach(a -> a.leave.forEach(c -> c.accept(p)));
-        INSIDE.put(p.getUuid(), now);
+    private static void update(Player p) {
+        UUID id = p.getUuid();
+        while (true) {
+            Presence previous = INSIDE.get(id);
+            Instance instance = p.getInstance();
+            Point to = p.getPosition();
+            if (instance == null || (previous != null && previous.instance() == instance && to.sameBlock(previous.point()))) {
+                return;
+            }
+            Set<String> now = new HashSet<>();
+            AREAS.values().stream().filter(a -> a.contains(instance, to)).forEach(a -> now.add(a.name));
+            Presence next = new Presence(instance, to, now);
+            if (INSIDE.compute(id, (key, current) -> current == previous ? next : current) != next) {
+                continue;
+            }
+            // Only the thread that recorded the transition runs its callbacks.
+            Set<String> before = previous == null ? Set.of() : previous.areas();
+            now.stream().filter(n -> !before.contains(n)).map(AREAS::get).filter(Objects::nonNull)
+                    .forEach(a -> a.enter.forEach(c -> c.accept(p)));
+            before.stream().filter(n -> !now.contains(n)).map(AREAS::get).filter(Objects::nonNull)
+                    .forEach(a -> a.leave.forEach(c -> c.accept(p)));
+            return;
+        }
     }
 
     private static boolean denied(Instance in, Point p, java.util.function.Predicate<Area> rule) {
@@ -150,17 +168,20 @@ public final class Regions {
     }
 
     private static synchronized void listen() {
-        if (listening) {
+        if (poll != null) {
             return;
         }
-        listening = true;
         var events = Stdlib.events();
-        events.addListener(PlayerMoveEvent.class, e -> {
-            if (!e.getNewPosition().sameBlock(e.getPlayer().getPosition())) {
-                update(e.getPlayer(), e.getInstance(), e.getNewPosition());
+        events.addListener(PlayerSpawnEvent.class, e -> update(e.getPlayer()));
+        events.addListener(PlayerDisconnectEvent.class, e -> INSIDE.remove(e.getPlayer().getUuid()));
+        // Move events describe proposed positions. Poll the applied position after acceptance.
+        poll = Stdlib.scheduler().repeat(1, 1, () -> {
+            if (!AREAS.isEmpty()) {
+                for (Player p : Stdlib.process().connection().getOnlinePlayers()) {
+                    update(p);
+                }
             }
         });
-        events.addListener(PlayerDisconnectEvent.class, e -> INSIDE.remove(e.getPlayer().getUuid()));
         events.addListener(PlayerBlockBreakEvent.class, e -> {
             if (denied(e.getInstance(), e.getBlockPosition().add(0.5, 0.5, 0.5), a -> a.noBuild && !bypasses(e.getPlayer(), a))) {
                 e.setCancelled(true);
@@ -192,7 +213,10 @@ public final class Regions {
     }
 
     static synchronized void reset() {
-        listening = false;
+        if (poll != null) {
+            poll.cancel();
+            poll = null;
+        }
         AREAS.clear();
         INSIDE.clear();
     }

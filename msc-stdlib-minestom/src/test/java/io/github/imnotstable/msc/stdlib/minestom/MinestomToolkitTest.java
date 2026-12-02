@@ -2,6 +2,7 @@ package io.github.imnotstable.msc.stdlib.minestom;
 
 import io.github.imnotstable.msc.stdlib.cmd.CommandTree;
 import io.github.imnotstable.msc.stdlib.geom.Cuboid;
+import io.github.imnotstable.msc.stdlib.geom.Region;
 import io.github.imnotstable.msc.stdlib.geom.Vec3;
 import io.github.imnotstable.msc.stdlib.text.Messages;
 import io.github.imnotstable.msc.stdlib.text.Text;
@@ -17,10 +18,14 @@ import net.minestom.server.entity.Player;
 import net.minestom.server.entity.PlayerHand;
 import net.minestom.server.entity.metadata.display.AbstractDisplayMeta;
 import net.minestom.server.entity.metadata.display.TextDisplayMeta;
+import net.minestom.server.event.player.PlayerMoveEvent;
+import net.minestom.server.event.player.PlayerSpawnEvent;
 import net.minestom.server.event.player.PlayerUseItemEvent;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
+import net.minestom.server.listener.PlayerPositionListener;
+import net.minestom.server.network.packet.client.play.ClientPlayerPositionPacket;
 import net.minestom.server.potion.Potion;
 import net.minestom.server.potion.PotionEffect;
 import net.minestom.server.network.packet.server.play.SystemChatPacket;
@@ -32,6 +37,11 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.random.RandomGenerator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -92,6 +102,105 @@ class MinestomToolkitTest {
         } finally {
             Cmd.permissions(null);
         }
+    }
+
+    @Test
+    void teleportEntersAndLeavesOnTheNextTick(Env env) {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        List<String> seen = new ArrayList<>();
+        Regions.define("arena", world, Cuboid.of(Vec3.ZERO, new Vec3(10, 100, 10)))
+                .onEnter(p -> seen.add("enter")).onLeave(p -> seen.add("leave"));
+        Player p = env.createPlayer(world, new Pos(15, 42, 5));
+        env.tick();
+        assertThat(seen).isEmpty();
+
+        p.teleport(new Pos(5, 42, 5)).join();
+        env.tick();
+        assertThat(seen).containsExactly("enter");
+
+        p.teleport(new Pos(6, 42, 5)).join();
+        env.tick();
+        assertThat(seen).containsExactly("enter");
+
+        p.teleport(new Pos(15, 42, 5)).join();
+        env.tick();
+        assertThat(seen).containsExactly("enter", "leave");
+    }
+
+    @Test
+    void cancelledMoveDoesNotEnterOrLeave(Env env) {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        List<String> seen = new ArrayList<>();
+        Regions.define("arena", world, Cuboid.of(Vec3.ZERO, new Vec3(10, 100, 10)))
+                .onEnter(p -> seen.add("enter")).onLeave(p -> seen.add("leave"));
+        Pos outside = new Pos(15, 42, 5);
+        Pos inside = new Pos(5, 42, 5);
+        Player player = env.createPlayer(world, outside);
+        env.tick();
+        List<Pos> cancelled = new ArrayList<>();
+        Stdlib.events().addListener(PlayerMoveEvent.class, event -> {
+            cancelled.add(event.getNewPosition());
+            event.setCancelled(true);
+        });
+
+        player.refreshReceivedTeleportId(player.getLastSentTeleportId());
+        PlayerPositionListener.playerPositionListener(new ClientPlayerPositionPacket(inside, true, false), player);
+
+        assertThat(cancelled).containsExactly(inside);
+        assertThat(player.getPosition()).isEqualTo(outside);
+        env.tick();
+        assertThat(seen).isEmpty();
+    }
+
+    @Test
+    void overlappingSpawnAndPollEnterOnce(Env env) throws Exception {
+        Stdlib.init(env.process());
+        Instance world = env.createFlatInstance();
+        Player player = env.createPlayer(world, new Pos(5, 42, 5));
+        CountDownLatch samplingSpawn = new CountDownLatch(1);
+        CountDownLatch finishSpawn = new CountDownLatch(1);
+        Thread tickThread = Thread.currentThread();
+        Cuboid bounds = Cuboid.of(Vec3.ZERO, new Vec3(10, 100, 10));
+        List<Player> entered = new CopyOnWriteArrayList<>();
+        Regions.define("arena", world, new Region() {
+            @Override
+            public boolean contains(Vec3 point) {
+                if (Thread.currentThread() != tickThread) {
+                    samplingSpawn.countDown();
+                    try {
+                        if (!finishSpawn.await(5, TimeUnit.SECONDS)) {
+                            throw new AssertionError("Spawn sample was not released");
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new AssertionError(e);
+                    }
+                }
+                return bounds.contains(point);
+            }
+
+            @Override
+            public Vec3 center() {
+                return bounds.center();
+            }
+
+            @Override
+            public Vec3 randomPoint(RandomGenerator random) {
+                return bounds.randomPoint(random);
+            }
+        }).onEnter(entered::add);
+        var spawn = CompletableFuture.runAsync(() ->
+                env.process().eventHandler().call(new PlayerSpawnEvent(player, world, false)));
+        try {
+            assertThat(samplingSpawn.await(5, TimeUnit.SECONDS)).isTrue();
+            env.tick();
+        } finally {
+            finishSpawn.countDown();
+        }
+        spawn.get(5, TimeUnit.SECONDS);
+        assertThat(entered).containsExactly(player);
     }
 
     @Test
@@ -156,9 +265,8 @@ class MinestomToolkitTest {
         }
         Regions.define("spawn", world, Cuboid.of(Vec3.ZERO, new Vec3(10, 100, 10))).noPvp()
                 .onEnter(pl -> seen.add("enter")).onLeave(pl -> seen.add("leave"));
-        Regions.update(p, world, new Pos(5, 42, 5));
-        Regions.update(p, world, new Pos(50, 42, 5));
-        assertThat(Regions.pvpAllowed(p)).isFalse(); // the player still stands at 0 42 0, inside
+        env.tick();
+        assertThat(Regions.pvpAllowed(p)).isFalse();
         // noPvp cancels a player's damage by itself, a mob's or the void's goes through
         Player attacker = env.createPlayer(world, new Pos(50, 42, 50));
         var byPlayer = new net.minestom.server.event.entity.EntityDamageEvent(p,
@@ -171,6 +279,8 @@ class MinestomToolkitTest {
         env.process().eventHandler().call(byVoid);
         assertThat(byVoid.isCancelled()).isFalse();
 
+        p.teleport(new Pos(50, 42, 5)).join();
+        env.tick();
         Prompt.ask(p, "Name?", Duration.ofSeconds(30), a -> seen.add("answer " + a), () -> seen.add("cancel"));
         assertThat(Prompt.answer(p, "Castle")).isTrue();
         env.tick();
