@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
@@ -25,7 +26,12 @@ import java.util.UUID;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.food.FoodData;
 import net.minecraft.world.level.Level;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -159,9 +165,22 @@ class FabricToolkitTest {
     }
 
     @Test
-    void hologramSettersReadBack() throws Exception {
-        var display = allocate(Display.TextDisplay.class);
-        var builder = new SynchedEntityData.Builder(display);
+    void healClearsAccumulatedFallDistance() throws ReflectiveOperationException {
+        var player = allocate(ServerPlayer.class);
+        initializeEntityData(player, Player.class);
+        setField(LivingEntity.class, player, "attributes", new AttributeMap(Player.createAttributes().build()));
+        setField(Player.class, player, "foodData", new FoodData());
+        setField(Player.class, player, "abilities", new Abilities());
+        player.fallDistance = 12.0;
+
+        Players.heal(player);
+
+        assertThat(player.fallDistance).isZero();
+    }
+
+    private static void initializeEntityData(Entity entity, Class<? extends Entity> dataOwner)
+            throws ReflectiveOperationException {
+        var builder = new SynchedEntityData.Builder(entity);
         // What Entity's constructor defines before the subclass does.
         var base = SynchedEntityData.Builder.class.getMethod("define", EntityDataAccessor.class, Object.class);
         Object[][] defaults = {{"DATA_SHARED_FLAGS_ID", (byte) 0}, {"DATA_AIR_SUPPLY_ID", 300},
@@ -173,12 +192,16 @@ class FabricToolkitTest {
             f.setAccessible(true);
             base.invoke(builder, f.get(null), d[1]);
         }
-        var define = Display.TextDisplay.class.getDeclaredMethod("defineSynchedData", SynchedEntityData.Builder.class);
+        var define = dataOwner.getDeclaredMethod("defineSynchedData", SynchedEntityData.Builder.class);
         define.setAccessible(true);
-        define.invoke(display, builder);
-        var data = Entity.class.getDeclaredField("entityData");
-        data.setAccessible(true);
-        data.set(display, builder.build());
+        define.invoke(entity, builder);
+        setField(Entity.class, entity, "entityData", builder.build());
+    }
+
+    @Test
+    void hologramSettersReadBack() throws Exception {
+        var display = allocate(Display.TextDisplay.class);
+        initializeEntityData(display, Display.TextDisplay.class);
         var ctor = Hologram.class.getDeclaredConstructor(Display.TextDisplay.class);
         ctor.setAccessible(true);
         Hologram h = ctor.newInstance(display);

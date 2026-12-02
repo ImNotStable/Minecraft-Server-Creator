@@ -44,11 +44,13 @@ public final class Players {
         return free;
     }
 
+    /** Full health, food and saturation, no fire, no fall distance. */
     public static void heal(ServerPlayer player) {
         player.setHealth(player.getMaxHealth());
         player.getFoodData().setFoodLevel(20);
         player.getFoodData().setSaturation(20);
         player.clearFire();
+        player.resetFallDistance();
     }
 
     /** Healed, no effects, empty inventory, no XP, given game mode. */
