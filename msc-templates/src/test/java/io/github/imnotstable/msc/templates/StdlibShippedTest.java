@@ -45,6 +45,9 @@ class StdlibShippedTest {
         }
 
         String api = Files.readString(root.resolve("libs/stdlib/API.md"));
+        assertThat(api.lines().filter(line -> line.contains("Platform:")))
+                .as("a Platform: note is over 200 characters; shorten its Javadoc sentence")
+                .noneMatch(line -> line.contains("…"));
         assertThat(api).startsWith("# msc-stdlib API: about 60k characters. Grep this file for a type or method name; do not read it whole. api_search finds the same entries.\n")
                 .contains("## db.Repository<T extends Record>", "- static <T extends Record> Repository<T> of(",
                         "# " + adapter + " " + version);

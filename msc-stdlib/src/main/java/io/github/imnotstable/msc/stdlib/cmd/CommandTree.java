@@ -151,8 +151,8 @@ public final class CommandTree {
     }
 
     /**
-     * Only players may run this command. Platform: each command checks its own flag, so a parent's {@code playerOnly} does not cover
-     * its subs (set it on each sub) and the tab list hides subs the sender lacks permission for; Paper's {@code Cmd} covers subs and lists all.
+     * Only players may run this command. Platform: set {@code playerOnly} per subcommand, and tab completion hides
+     * subcommands the sender lacks permission to run, while Paper's {@code Cmd} applies the flag to subcommands and lists them all.
      */
     public CommandTree playerOnly() {
         this.playerOnly = true;
