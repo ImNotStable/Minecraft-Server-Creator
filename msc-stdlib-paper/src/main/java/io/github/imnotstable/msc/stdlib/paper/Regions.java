@@ -8,6 +8,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
+import org.bukkit.block.Sign;
 import org.bukkit.block.data.Directional;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
@@ -46,6 +47,7 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -361,6 +363,16 @@ public final class Regions {
                         && noBuildForPlayer(block, e.getPlayer())) {
                     e.setCancelled(true);
                 }
+                if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getItem() instanceof ItemStack item
+                        && changesSign(item.getType()) && block.getState() instanceof Sign
+                        && noBuildForPlayer(block, e.getPlayer())) {
+                    e.setCancelled(true);
+                }
+            }
+
+            private boolean changesSign(Material material) {
+                return material == Material.GLOW_INK_SAC || material == Material.INK_SAC
+                        || material == Material.HONEYCOMB || material.name().endsWith("_DYE");
             }
 
             @EventHandler(ignoreCancelled = true)

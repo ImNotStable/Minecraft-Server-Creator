@@ -376,6 +376,38 @@ class PaperToolkitTest {
         assertThat(bypassEdit.isCancelled()).isFalse();
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Material.class, names = {"RED_DYE", "GLOW_INK_SAC", "INK_SAC", "HONEYCOMB"})
+    void noBuildStopsSignItemChangesInsideUnlessPlayerBypasses(Material material) {
+        World world = server.addSimpleWorld("world");
+        PlayerMock player = server.addPlayer();
+        Regions.define("spawn", "world", Cuboid.of(new Vec3(0, 0, 0), new Vec3(9, 100, 10))).noBuild().bypass("spawn.build");
+        Block inside = world.getBlockAt(9, 64, 3);
+        Block outside = world.getBlockAt(10, 64, 3);
+        inside.setType(Material.OAK_SIGN);
+        outside.setType(Material.OAK_SIGN);
+        var item = new ItemStack(material);
+
+        var protectedClick = new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK, item,
+                inside, BlockFace.UP, EquipmentSlot.HAND);
+        server.getPluginManager().callEvent(protectedClick);
+        assertThat(protectedClick.useInteractedBlock()).isEqualTo(Result.DENY);
+        assertThat(protectedClick.useItemInHand()).isEqualTo(Result.DENY);
+
+        var outsideClick = new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK, item,
+                outside, BlockFace.UP, EquipmentSlot.HAND);
+        server.getPluginManager().callEvent(outsideClick);
+        assertThat(outsideClick.useInteractedBlock()).isNotEqualTo(Result.DENY);
+        assertThat(outsideClick.useItemInHand()).isNotEqualTo(Result.DENY);
+
+        player.addAttachment(plugin, "spawn.build", true);
+        var bypassClick = new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK, item,
+                inside, BlockFace.UP, EquipmentSlot.HAND);
+        server.getPluginManager().callEvent(bypassClick);
+        assertThat(bypassClick.useInteractedBlock()).isNotEqualTo(Result.DENY);
+        assertThat(bypassClick.useItemInHand()).isNotEqualTo(Result.DENY);
+    }
+
     @Test
     void noBuildStopsFarmlandTramplingInsideUnlessPlayerBypasses() {
         World world = server.addSimpleWorld("world");
