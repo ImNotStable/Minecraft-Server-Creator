@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Consumer;
@@ -32,22 +34,43 @@ public final class ToolLogReader {
         if (!Files.isRegularFile(log)) {
             return ToolStats.NONE;
         }
+        try {
+            return read(log, warnings, null);
+        } catch (IOException e) {
+            return ToolStats.NONE;
+        }
+    }
+
+    /** The totals and the calls that contributed to them, in file order. */
+    public record Summary(ToolStats stats, List<Call> calls) {
+    }
+
+    /** Reads the totals and details together for the {@code stats} command. */
+    public static Summary readWithCalls(Path log, Consumer<String> warnings) throws IOException {
+        List<Call> calls = new ArrayList<>();
+        ToolStats stats = read(log, warnings, calls);
+        return new Summary(stats, List.copyOf(calls));
+    }
+
+    private static ToolStats read(Path log, Consumer<String> warnings, List<Call> details) throws IOException {
         String text;
         try {
             text = Text.read(log);
         } catch (IOException e) {
             warnings.accept("warning: tool log " + Quoted.path(log.toString()) + " could not be read, its calls are not "
                     + "counted: " + Quoted.message(StepFailed.describe(e)));
-            return ToolStats.NONE;
+            throw e;
         }
         Sum sum = new Sum();
         int skipped = 0;
-        for (String line : text.lines().toList()) {
+        var lines = text.lines().iterator();
+        for (int n = 1; lines.hasNext(); n++) {
+            String line = lines.next();
             if (line.isBlank()) {
                 continue;
             }
             try {
-                sum.add(JsonParser.parseString(line).getAsJsonObject());
+                sum.add(JsonParser.parseString(line).getAsJsonObject(), n, details);
             } catch (RuntimeException e) {
                 skipped++;
             }
@@ -63,28 +86,7 @@ public final class ToolLogReader {
     public record Call(int line, String tool, boolean ok, long resultChars, long durationMs, String error) {
     }
 
-    /** The readable calls of {@code log} in file order; a line {@link #read} would leave out is left out here too. */
-    public static java.util.List<Call> calls(Path log) throws IOException {
-        java.util.List<Call> out = new java.util.ArrayList<>();
-        int n = 0;
-        for (String text : Text.read(log).lines().toList()) {
-            n++;
-            try {
-                JsonObject o = JsonParser.parseString(text).getAsJsonObject();
-                if (o.has("v") && o.get("v").getAsInt() != FORMAT_VERSION) {
-                    continue;
-                }
-                out.add(new Call(n, o.has("tool") ? Sum.string(o.get("tool")) : "?",
-                        !o.has("ok") || o.get("ok").getAsBoolean(), Sum.amount(o, "resultChars", 0),
-                        Sum.amount(o, "durationMs", 0), o.has("error") ? errorText(o.get("error")) : ""));
-            } catch (RuntimeException e) {
-                // unreadable line: skipped, as read() does
-            }
-        }
-        return out;
-    }
-
-    /** A string error as is; any other JSON value (read() ignores the field) as its JSON text, so the line is still listed. */
+    /** A string error as is, or any other JSON value as its JSON text. */
     private static String errorText(JsonElement e) {
         return e.isJsonPrimitive() && e.getAsJsonPrimitive().isString() ? e.getAsString() : e.toString();
     }
@@ -103,7 +105,7 @@ public final class ToolLogReader {
         private long duration;
         private final Map<String, ToolStats.PerTool> perTool = new TreeMap<>();
 
-        void add(JsonObject o) {
+        void add(JsonObject o, int line, List<Call> details) {
             if (o.has("v") && o.get("v").getAsInt() != FORMAT_VERSION) {
                 return;
             }
@@ -126,6 +128,10 @@ public final class ToolLogReader {
             within(ToolStats.PerTool.CALLS, after.calls());
             within(ToolStats.AMOUNT, after.tokens());
             within(ToolStats.AMOUNT, after.durationMs());
+            if (details != null) {
+                String error = failed && o.has("error") ? errorText(o.get("error")) : "";
+                details.add(new Call(line, tool, !failed, resultChars, ms, error));
+            }
             calls++;
             errors = newErrors;
             chars = newChars;

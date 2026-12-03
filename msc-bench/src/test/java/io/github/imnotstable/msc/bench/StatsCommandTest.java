@@ -38,4 +38,22 @@ class StatsCommandTest {
                 .contains("- line 4 build_batch: bad block")
                 .contains("- line 6 pack: {\"code\":7}");
     }
+
+    @Test
+    void listsOnlyCallsCountedInTheHeadline() throws IOException {
+        Path log = dir.resolve("tool-calls.jsonl");
+        Files.writeString(log, """
+                {"v":1,"tool":"rejected","ok":false,"durationMs":100,"resultChars":9000,"resultTokens":-1,"error":"invalid row"}
+                {"v":1,"tool":"pack","ok":false,"durationMs":5,"resultChars":20,"error":{"code":7}}
+                """);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        int code = Main.stats(log, new PrintStream(bytes, true, StandardCharsets.UTF_8));
+        String text = bytes.toString(StandardCharsets.UTF_8);
+        assertThat(code).isEqualTo(Main.OK);
+        assertThat(text).contains("1 line could not be read as a tool call and is not counted")
+                .contains("Calls: 1, tool time 5 ms, result chars 20, errors 1")
+                .contains("- pack: 1 calls, 5 ms, 1 errors")
+                .doesNotContain("rejected")
+                .contains("Largest results (chars):%n- line 2 pack: 20%nErrors:%n- line 2 pack: {\"code\":7}%n".formatted());
+    }
 }

@@ -557,8 +557,9 @@ public final class Main {
         if (!Files.isRegularFile(log)) {
             throw new IOException("tool log " + log.toAbsolutePath() + " does not exist or is not a file");
         }
-        ToolStats stats = ToolLogReader.read(log, out::println);
-        List<ToolLogReader.Call> calls = ToolLogReader.calls(log);
+        ToolLogReader.Summary summary = ToolLogReader.readWithCalls(log, out::println);
+        ToolStats stats = summary.stats();
+        List<ToolLogReader.Call> calls = summary.calls();
         out.println("Calls: " + stats.calls() + ", tool time " + stats.durationMs() + " ms, result chars "
                 + stats.resultChars() + ", errors " + stats.errors());
         out.println("Top tools (calls, tool ms, errors):");
