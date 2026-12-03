@@ -24,6 +24,7 @@ MENUS (Gui)
 
 WORLD AND MOMENTS
 - Holograms (TextDisplay) over NPCs, shops and objectives; particles to mark interactables and paths (ParticleEffect along shapes).
+- Paper and Minestom holograms take MiniMessage strings, while Fabric, NeoForge and Forge take native text components.
 - Big moments get a sequence: title, sound, particles, a short delay, then the reward message.
 - A player leaves a game as they came: snapshot on join, restore on leave and on quit.
 - First join: a welcome title, a short guided first objective, and a starter kit, not a wall of chat.
